@@ -10,6 +10,10 @@ permissions:
 jobs:
   frontend-and-tests:
     runs-on: ubuntu-latest
+    # Placeholders, not secrets: the Supabase client needs a URL and key to load; nothing here calls it.
+    env:
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_ANON_KEY: ci-dummy-anon-key
     steps:
       - uses: actions/checkout@v5
 
@@ -33,9 +37,6 @@ jobs:
         run: npm test
 
       - name: Dry-run Vite production build (isolated dummy env)
-        env:
-          VITE_SUPABASE_URL: http://127.0.0.1:54321
-          VITE_SUPABASE_ANON_KEY: ci-dummy-anon-key
         run: npx vite build --outDir /tmp/curios-ci-build
 
   edge-functions-typecheck:
