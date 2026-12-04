@@ -7,7 +7,6 @@ import ReverseImageSearch, { type ReverseImageSearchHandle, type ReverseImageAtt
 import ButtonBar from './ButtonBar.tsx';
 import SignInModal from '../auth/SignInModal.tsx';
 import { useSession } from '../../hooks/useSession.ts';
-import { useAccentColor } from '../../hooks/useAccentColor.ts';
 import { useTranslation } from '../../hooks/useTranslation.ts';
 import { uploadMultipleImages } from '../../utils/imageUpload.ts';
 import { logger } from '../../utils/logger.ts';
@@ -49,7 +48,6 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
   const reverseImageRef = useRef<ReverseImageSearchHandle>(null);
   const { session } = useSession();
   const { autoDetect, followQuestion, currentLanguage } = useLanguage();
-  const accentColor = useAccentColor();
   const { isRecording, startRecording, stopRecording } = useVoiceRecording();
   const [isTranscribing, setIsTranscribing] = useState(false);
 
@@ -257,68 +255,12 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
 
   return (
     <div className="w-full max-w-3xl mx-auto">
-      {/* Retroillumination wrapper for 3D glow effect */}
-      <div
-        className="relative transition-all duration-300"
-        style={{
-          filter: 'drop-shadow(0 0 0 transparent)',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.filter = `drop-shadow(0 0 20px ${accentColor.primary}40) drop-shadow(0 0 40px ${accentColor.primary}20)`;
-        }}
-        onMouseLeave={(e) => {
-          const searchBox = e.currentTarget.querySelector('[data-search-box]');
-          const isFocused = searchBox?.contains(document.activeElement);
-          if (!isFocused) {
-            e.currentTarget.style.filter = 'drop-shadow(0 0 0 transparent)';
-          }
-        }}
-      >
-        {/* Unified container with border encompassing input and button bar */}
+      {/* The floating composer (src/styles/home.css): glass surface, hairline ring, bottom glow;
+          hover and focus are pure CSS. */}
+      <div className="relative">
         <div
           data-search-box
-          className={`relative border transition-all duration-300 flex flex-col ${imageAttachments.length > 0 ? '' : 'pt-3'}`}
-          style={{
-            borderColor: 'var(--ui-border-default)',
-            backgroundColor: 'var(--ui-bg-elevated)',
-            boxShadow: `0 8px 24px rgba(0, 0, 0, 0.08), inset 0 0 0 1px ${accentColor.primary}15`,
-            borderRadius: '16px',
-            transform: 'translateY(0)',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-4px)';
-            e.currentTarget.style.boxShadow = `0 16px 40px rgba(0, 0, 0, 0.12), inset 0 0 0 1px ${accentColor.primary}30, 0 0 0 1px ${accentColor.primary}30`;
-          }}
-          onMouseLeave={(e) => {
-            const isFocused = e.currentTarget.contains(document.activeElement);
-            if (!isFocused) {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = `0 8px 24px rgba(0, 0, 0, 0.08), inset 0 0 0 1px ${accentColor.primary}15`;
-              e.currentTarget.style.borderColor = 'var(--ui-border-default)';
-            }
-          }}
-          onFocus={(e) => {
-            if (e.currentTarget.contains(e.target)) {
-              e.currentTarget.style.borderColor = accentColor.primary;
-              e.currentTarget.style.transform = 'translateY(-4px)';
-              e.currentTarget.style.boxShadow = `0 16px 40px rgba(0, 0, 0, 0.12), inset 0 0 0 1px ${accentColor.primary}40, 0 0 0 1px ${accentColor.primary}50`;
-              const wrapper = e.currentTarget.parentElement;
-              if (wrapper) {
-                wrapper.style.filter = `drop-shadow(0 0 20px ${accentColor.primary}40) drop-shadow(0 0 40px ${accentColor.primary}20)`;
-              }
-            }
-          }}
-          onBlur={(e) => {
-            if (e.currentTarget.contains(e.relatedTarget as Node) === false) {
-              e.currentTarget.style.borderColor = 'var(--ui-border-default)';
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = `0 8px 24px rgba(0, 0, 0, 0.08), inset 0 0 0 1px ${accentColor.primary}15`;
-              const wrapper = e.currentTarget.parentElement;
-              if (wrapper) {
-                wrapper.style.filter = 'drop-shadow(0 0 0 transparent)';
-              }
-            }
-          }}
+          className={`home-composer flex flex-col ${imageAttachments.length > 0 ? '' : 'pt-3 sm:pt-4'}`}
         >
         {/* Reverse image attachments */}
         <ReverseImageSearch
@@ -332,7 +274,7 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
         />
 
         {/* Text input area */}
-        <div className="relative px-4 pb-3">
+        <div className="relative px-4 sm:px-5 pb-2 min-h-[64px] sm:min-h-[88px]">
           <SearchTextArea
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -341,12 +283,6 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
             rotateHint={rotateHint}
           />
         </div>
-
-        {/* Divider between input and button bar */}
-        <div
-          className="border-t mx-4"
-          style={{ borderColor: 'var(--ui-border-subtle)' }}
-        />
 
         {/* Button bar with mode selector and action buttons */}
         <ButtonBar

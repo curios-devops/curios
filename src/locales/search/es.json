@@ -19,5 +19,7 @@
   "exploreExplainLine": "Creada para entender {topic}",
   "followUps": "Preguntas de seguimiento",
   "searchingSources": "Buscando fuentes confiables...",
-  "analyzingSource": "Analizando"
+  "analyzingSource": "Analizando",
+  "tabOverview": "Resumen",
+  "tabVideos": "Videos"
 }

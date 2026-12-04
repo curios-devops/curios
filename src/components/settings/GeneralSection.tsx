@@ -1,17 +1,14 @@
 import { useState } from 'react';
-import { Moon, Sun, Monitor, type LucideIcon } from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
 import CreditsSetting from './CreditsSetting';
 import ToggleSwitch from './ToggleSwitch';
+import ThemePicker from '../theme/ThemePicker.tsx';
 import LanguageSelector from './LanguageSelector';
 import NarratorVoiceSelect from './NarratorVoiceSelect';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
 import { useTranslation } from '../../hooks/useTranslation';
-import { accentColors } from '../../config/themeColors';
-import { THEME_NAMES, VISITOR_THEMES } from '../../config/appSettings';
 
-// Themes offered to visitors (app-settings.md → THEMES).
-const ACCENT_OPTIONS = VISITOR_THEMES;
 
 type CookieOption = 'all' | 'necessary' | 'none';
 
@@ -56,10 +53,9 @@ function Segmented<T extends string>({ options, value, onChange }: {
 }
 
 export default function GeneralSection() {
-  const { theme, setTheme, accentColor: selectedAccentColor, setAccentColor, dayNightAuto, setDayNightAuto } = useTheme();
+  const { accentColor, dayNightAuto, setDayNightAuto } = useTheme();
   const { autoDetect, setAutoDetect } = useLanguage();
   const { t } = useTranslation();
-  const isDarkMode = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   const [cookieChoice, setCookieChoice] = useState<CookieOption>(() => {
     const stored = localStorage.getItem('cookieConsent');
@@ -70,20 +66,6 @@ export default function GeneralSection() {
     setCookieChoice(choice);
     localStorage.setItem('cookieConsent', choice);
   };
-
-  const themeOptions: SegmentedOption<'light' | 'dark' | 'system'>[] = [
-    { key: 'light', label: 'Light', icon: Sun },
-    { key: 'system', label: 'System', icon: Monitor },
-    { key: 'dark', label: 'Dark', icon: Moon },
-  ];
-  // Auto (every theme): light at sunrise, dark at sunset.
-  const autoSwitch = (
-    <label className="flex items-center gap-2 text-sm font-medium cursor-pointer" style={{ color: 'var(--ui-text-secondary)' }}>
-      Auto
-      <ToggleSwitch checked={dayNightAuto} onChange={setDayNightAuto} />
-      <span className="w-6 text-xs">{dayNightAuto ? 'On' : 'Off'}</span>
-    </label>
-  );
 
   const cookieOptions: SegmentedOption<CookieOption>[] = [
     { key: 'all', label: 'All' },
@@ -96,43 +78,22 @@ export default function GeneralSection() {
       <h2 className="text-xl font-semibold" style={{ color: 'var(--ui-text-primary)' }}>General</h2>
       <div className="rounded-xl border" style={{ backgroundColor: 'var(--ui-bg-elevated)', borderColor: 'var(--ui-border-default)' }}>
         <div className="divide-y mx-6" style={{ borderColor: 'var(--ui-border-subtle)' }}>
-          {/* Same rows as the Settings window, for every theme (a theme changes looks, not controls). */}
-          {/* Appearance … Auto (right); the description; then light / dark / system. */}
+          {/* Theme: one card per theme (a theme changes looks, not controls). */}
           <div className="py-6">
-            <div className="flex items-center justify-between gap-4">
-              <h3 className="font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('appearance')}</h3>
-              {autoSwitch}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('theme')}</h3>
+              {/* Auto (light at sunrise, dark at sunset) belongs to Space. */}
+              {accentColor === 'space' && (
+                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer" style={{ color: 'var(--ui-text-secondary)' }}>
+                  Auto
+                  <ToggleSwitch checked={dayNightAuto} onChange={setDayNightAuto} />
+                  <span className="w-6">{dayNightAuto ? 'On' : 'Off'}</span>
+                </label>
+              )}
             </div>
-            <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{t('settingsThemeDesc')}</p>
-            <div className="mt-3 flex">
-              <Segmented options={themeOptions} value={theme} onChange={setTheme} />
-            </div>
-          </div>
-
-          {/* Themes: title, description, then the dots. */}
-          <div className="py-6">
-            <h3 className="font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('accentColor')}</h3>
             <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{t('themeDesc')}</p>
-            <div className="flex gap-2 mt-3">
-              {ACCENT_OPTIONS.map((color) => {
-                const colorConfig = accentColors[color][isDarkMode ? 'dark' : 'light'];
-                const isSelected = selectedAccentColor === color;
-                return (
-                  <button
-                    key={color}
-                    type="button"
-                    onClick={() => setAccentColor(color)}
-                    className={`w-6 h-6 rounded-full transition-transform ${isSelected ? 'border-2 border-gray-400 scale-110' : 'border border-transparent hover:scale-110'}`}
-                    style={{
-                      backgroundColor: colorConfig.primary,
-                      boxShadow: isSelected ? '0 1px 3px rgba(0,0,0,0.2)' : undefined,
-                    }}
-                    title={THEME_NAMES[color]}
-                    aria-label={THEME_NAMES[color]}
-                    aria-pressed={isSelected}
-                  />
-                );
-              })}
+            <div className="mt-3">
+              <ThemePicker />
             </div>
           </div>
 

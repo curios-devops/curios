@@ -53,20 +53,20 @@ THEME_COLOR = SPACE
 ```
 
 ### Theme colors — edit any hex to retune a theme (hover / soft tints are derived)
-TERRA = xerj.org ochre (DAY) · TERRA_NIGHT = xerj.org yellow (NIGHT) · OCEAN = Pamba blue
+TERRA = poffle.app copper (DAY) · TERRA_NIGHT = lighter copper (NIGHT) · OCEAN = Pamba blue
 NEBULA = Singularity Hub violet (light) · NEBULA_NIGHT = Upcomers violet (dark)
 SPACE = black buttons (light) · SPACE_NIGHT = white buttons (dark) — black & white only, no color
-FIRE = Claude-like orange · BOREALIS = teal · CLASSIC_BLUE = our original blue (pinned)
+FIRE = claudia.gallery orange · BOREALIS = teal · CLASSIC_BLUE = our original blue (pinned)
 Terra, Nebula and Space also bring their own grounds, fonts and corners — see DESIGN.md → Themes.
 ```
-TERRA = #7F5200
-TERRA_NIGHT = #FFC400
+TERRA = #B4643C
+TERRA_NIGHT = #DE8E62
 NEBULA = #6633FF
 NEBULA_NIGHT = #9945FF
 SPACE = #050505
 SPACE_NIGHT = #FFFFFF
 OCEAN = #1C8BFD
-FIRE = #D97757
+FIRE = #F2784B
 BOREALIS = #12A88C
 CLASSIC_BLUE = #4F6FE0
 ```

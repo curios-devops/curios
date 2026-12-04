@@ -37,7 +37,8 @@ function lazyRetry(importer: Parameters<typeof lazy>[0]) {
 import { logger } from './utils/logger.ts';
 import './index.css';
 import { applyThemeColors, type AccentColor } from './config/themeColors';
-import { appSettings, VISITOR_THEMES } from './config/appSettings.ts';
+import { appSettings } from './config/appSettings.ts';
+import { PRESET_IDS, RETIRED_THEMES } from './config/themePresets.ts';
 
 // Dev only: /?reset=1 wipes this browser's app data (guest credits, session, "known user")
 // and reloads clean — "start the day" in the VS Code preview. Never shipped to production.
@@ -63,8 +64,8 @@ if (import.meta.env.DEV && window.location.hash.startsWith('#dev_session=')) {
   // app-settings default); this runs pre-hydration to avoid a flash of the
   // wrong accent, ThemeContext.tsx is the source of truth once React mounts.
   const accent = localStorage.getItem('accentTheme');
-  const validAccents: string[] = [...VISITOR_THEMES, 'classic_blue'];
-  const safeAccent = (accent && validAccents.includes(accent) ? accent : appSettings.themes.default) as AccentColor;
+  const named = accent && RETIRED_THEMES[accent] ? RETIRED_THEMES[accent] : accent;
+  const safeAccent = (named && PRESET_IDS.includes(named as AccentColor) ? named : appSettings.themes.default) as AccentColor;
   const effectiveTheme: 'light' | 'dark' =
     stored === 'system'
       ? window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'

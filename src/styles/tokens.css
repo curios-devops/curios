@@ -46,6 +46,18 @@
   --chart-4: #eda100;
   --chart-5: #e87ba4;
   --chart-other: #9ca3af;
+  /* Brand light (DESIGN.md → Home): the Ocean blue of the logo mark and a restrained cyan. Only the Home
+     composer glow, the tile light and the send ring use them; themes with a colored accent glow in it. */
+  --brand-blue: #1C8BFD;
+  --brand-cyan: #5CC8F2;
+  --home-glow-a: var(--accent-primary, var(--brand-blue));
+  --home-glow-b: color-mix(in oklab, var(--accent-primary, var(--brand-blue)) 62%, white);
+}
+/* Black-and-white themes have no color of their own: they glow in the CuriosAI blue. */
+html[data-accent="space"],
+html[data-accent="gray"] {
+  --home-glow-a: var(--brand-blue);
+  --home-glow-b: var(--brand-cyan);
 }
 /* The same hues stepped for dark surfaces (validated there, not a flip). */
 .dark {

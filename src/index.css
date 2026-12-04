@@ -1,6 +1,7 @@
 @import './styles/typography.css';
 @import './styles/tokens.css';
 @import './styles/themes.css';
+@import './styles/home.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

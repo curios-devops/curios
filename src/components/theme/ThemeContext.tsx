@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
 import { AccentColor, applyThemeColors } from '../../config/themeColors';
-import { appSettings, VISITOR_THEMES } from '../../config/appSettings.ts';
+import { appSettings } from '../../config/appSettings.ts';
+import { PRESET_IDS, RETIRED_THEMES } from '../../config/themePresets.ts';
 import { supabase } from '../../lib/supabase.ts';
 import { readerGeo } from '../../utils/readerGeo.ts';
 import { isDaytime } from '../../utils/sunTimes.ts';
@@ -26,9 +27,9 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 // hide the new default theme.
 const THEME_STORAGE_KEY = 'accentTheme';
 const PROFILE_PREFIX = 'theme:';
-const validThemes: AccentColor[] = [...VISITOR_THEMES, 'classic_blue'];
-// Retired from Settings → the theme that replaced it (Space's purple is now Nebula).
-const RENAMED: Record<string, AccentColor> = { sky: 'nebula' };
+const validThemes: AccentColor[] = PRESET_IDS;
+// Retired from the picker → the theme that replaced it.
+const RENAMED: Record<string, AccentColor> = RETIRED_THEMES;
 const AUTO_KEY = 'dayNightAuto';
 
 function normalizeAccentColor(value: string | null | undefined): AccentColor | null {
@@ -51,7 +52,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme);
   const [accentColor, setAccentColorState] = useState<AccentColor>(getInitialAccentColor);
   const [dayNightAuto, setDayNightAutoState] = useState(() => localStorage.getItem(AUTO_KEY) === 'on');
-  const followSun = dayNightAuto;
+  // Auto (follow the sun) belongs to Space; the other themes keep their own light or dark.
+  const followSun = dayNightAuto && accentColor === 'space';
   // Store only userId (stable string) — not the full session object.
   // This means Supabase TOKEN_REFRESHED events won't cascade through context.
   const [userId, setUserId] = useState<string | null>(null);
