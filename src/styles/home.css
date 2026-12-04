@@ -12,9 +12,16 @@
   overflow: hidden;
   pointer-events: none;
   z-index: -1; /* Home is isolate: above its ground, under all content */
-  /* Fades into the page so the tiles never reach the Discover posts. */
-  -webkit-mask-image: radial-gradient(120% 80% at 50% 0%, #000 35%, transparent 95%);
-  mask-image: radial-gradient(120% 80% at 50% 0%, #000 35%, transparent 95%);
+  /* The tiles show along the top and the sides, clear out behind the headline and the composer
+     (centre ≈ 290px down), and fade away before the Discover posts. */
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0, #000 140px, rgb(0 0 0 / 0.5) 330px, transparent 520px),
+    radial-gradient(600px 270px at 50% 290px, transparent 60%, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 0, #000 140px, rgb(0 0 0 / 0.5) 330px, transparent 520px),
+    radial-gradient(600px 270px at 50% 290px, transparent 60%, #000 100%);
+  mask-composite: intersect;
   --tile-face: color-mix(in srgb, var(--ui-text-primary) 2.5%, var(--ui-bg-primary));
   --tile-edge: color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
   background: color-mix(in srgb, var(--ui-text-primary) 4%, var(--ui-bg-primary));
