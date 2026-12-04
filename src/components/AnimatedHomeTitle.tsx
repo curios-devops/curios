@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { useTranslation, type TranslationKey } from '../hooks/useTranslation.ts';
 import { localWeather, peekLocalWeather } from '../utils/localWeather.ts';
 
@@ -6,7 +6,7 @@ interface AnimatedHomeTitleProps {
   name: string | null;
   className?: string;
   style?: CSSProperties;
-  /** Fires once the question has finished typing. */
+  /** Fires once both lines have landed. */
   onDone?: () => void;
 }
 
@@ -47,18 +47,16 @@ function buildSalutations(name: string | null, t: (key: TranslationKey) => strin
   return greetings;
 }
 
-type Phase = 'sal-typing' | 'sal-pausing' | 'sal-deleting' | 'q-typing' | 'done';
-
 const HOME_PROMPTS = 9; // homePrompt_1 … homePrompt_9 in locales/home
 
 /**
- * Two-beat headline: types a random time-based greeting, deletes it, then types
- * one of the open prompts ("Where should we begin?", "What should we explore?"…) and stops. (The blinking accent dot was removed
- * in the 2026 redesign — too distracting.)
+ * Two-line editorial headline: a time-of-day greeting (now and then the weather in the reader's city)
+ * over one of the open prompts ("Where should we begin?"), each line rising out of a mask. Replaces
+ * the 2025 typewriter; the words and their rotation are the same.
  */
 export default function AnimatedHomeTitle({ name, className, style, onDone }: AnimatedHomeTitleProps) {
   const { t } = useTranslation();
-  // Second beat: one of a few open prompts ("Where should we begin?"), picked per visit.
+  // Second line: one of a few open prompts ("Where should we begin?"), picked per visit.
   const QUESTION = useMemo(() => t(`homePrompt_${1 + Math.floor(Math.random() * HOME_PROMPTS)}` as never), [t]);
   const salutation = useMemo(() => {
     const all = buildSalutations(name, t);
@@ -69,86 +67,25 @@ export default function AnimatedHomeTitle({ name, className, style, onDone }: An
   // City and weather for a later greeting (and the Character), looked up in the background.
   useEffect(() => { void localWeather(); }, []);
 
-  const [display, setDisplay] = useState('');
-  // The question beat may take its own color (Terra: the accent, like xerj's second line).
-  const [asking, setAsking] = useState(false);
-
-  const charRef = useRef(0);
-  const phaseRef = useRef<Phase>('sal-typing');
-
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
+  // The placeholder hints start rotating once both lines have landed.
   useEffect(() => {
-    if (prefersReduced) {
-      setDisplay(QUESTION);
-      setAsking(true);
-      onDoneRef.current?.();
-      return;
-    }
-
-    charRef.current = 0;
-    phaseRef.current = 'sal-typing';
-    setDisplay('');
-    setAsking(false);
-
-    let timer: ReturnType<typeof setTimeout>;
-
-    const tick = () => {
-      switch (phaseRef.current) {
-        case 'sal-typing': {
-          charRef.current += 1;
-          setDisplay(salutation.slice(0, charRef.current));
-          if (charRef.current >= salutation.length) {
-            phaseRef.current = 'sal-pausing';
-            timer = setTimeout(tick, 1700);
-          } else {
-            timer = setTimeout(tick, 55 + Math.random() * 45);
-          }
-          break;
-        }
-        case 'sal-pausing': {
-          phaseRef.current = 'sal-deleting';
-          timer = setTimeout(tick, 300);
-          break;
-        }
-        case 'sal-deleting': {
-          charRef.current -= 1;
-          setDisplay(salutation.slice(0, Math.max(0, charRef.current)));
-          if (charRef.current <= 0) {
-            phaseRef.current = 'q-typing';
-            charRef.current = 0;
-            setAsking(true);
-            timer = setTimeout(tick, 450);
-          } else {
-            timer = setTimeout(tick, 28);
-          }
-          break;
-        }
-        case 'q-typing': {
-          charRef.current += 1;
-          setDisplay(QUESTION.slice(0, charRef.current));
-          if (charRef.current >= QUESTION.length) {
-            phaseRef.current = 'done';
-            onDoneRef.current?.();
-          } else {
-            timer = setTimeout(tick, 55 + Math.random() * 45);
-          }
-          break;
-        }
-        default:
-          break;
-      }
-    };
-
-    timer = setTimeout(tick, 450);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => onDoneRef.current?.(), reduced ? 0 : 1250);
     return () => clearTimeout(timer);
-  }, [salutation, QUESTION, prefersReduced]);
+  }, []);
 
   return (
-    <h1 className={className} style={{ minHeight: '1.4em', ...style }} aria-label={QUESTION}>
-      <span style={asking ? { color: 'var(--home-question-color, inherit)' } : undefined}>{display}</span>
+    <h1 className={className} style={style} aria-label={`${salutation}. ${QUESTION}`}>
+      <span className="home-line-mask" aria-hidden>
+        <span className="home-line home-title__greeting" style={{ animationDelay: '200ms', fontSize: '0.56em', marginBottom: '0.2em' }}>
+          {salutation}
+        </span>
+      </span>
+      <span className="home-line-mask" aria-hidden>
+        <span className="home-line" style={{ animationDelay: '290ms', color: 'var(--home-question-color, inherit)' }}>
+          {QUESTION}
+        </span>
+      </span>
     </h1>
   );
 }

@@ -23,6 +23,7 @@ import EnhancedVideoCard from '../services/movie/components/EnhancedVideoCard.ts
 import AnimatedHomeTitle from '../components/AnimatedHomeTitle.tsx';
 import CuriosLogo from '../components/common/CuriosLogo.tsx';
 import DayNightToggle from '../components/theme/DayNightToggle.tsx';
+import HomeTiles from '../components/home/HomeTiles.tsx';
 import { getUserFirstName } from '../utils/userName.ts';
 import { useWelcomeScreen } from '../hooks/useWelcomeScreen.ts';
 
@@ -148,27 +149,15 @@ export default function Home() {
 
   return (
     <div
-      className="nebula-sky min-h-screen relative transition-colors duration-200"
+      className="nebula-sky min-h-screen relative isolate transition-colors duration-200"
       style={{
         backgroundColor: 'var(--ui-bg-primary)',
         color: 'var(--ui-text-primary)',
-        paddingTop: '160px',
+        paddingTop: 'clamp(112px, 17vh, 168px)',
       }}
     >
-      {/* Calm on-brand entrance for the title + search box (replaces the old
-          flying-in look): a subtle rise + fade, lightly staggered. */}
-      <style>{`
-        @keyframes homeRise {
-          from { opacity: 0; transform: translateY(14px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .home-rise { animation: homeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
-        .home-rise-delay { animation-delay: 0.12s; }
-        @media (prefers-reduced-motion: reduce) {
-          .home-rise { animation: none; }
-        }
-      `}</style>
-
+      {/* Tiles lit from behind (src/styles/home.css); decorative, under everything. */}
+      <HomeTiles />
       {/* Top right: Login and Get Started buttons. Theme is now chosen from the
           sidebar (icons next to the logo); accent color moved to Settings
           (signed-in only) — see Sidebar.tsx / GeneralSection.tsx. */}
@@ -291,11 +280,12 @@ export default function Home() {
       <EnhancedVideoCard />
 
       <div className="max-w-[720px] mx-auto px-6 sm:px-8">
-        <div className="relative flex flex-col items-center justify-center mb-10 home-rise">
+        <div className="relative flex flex-col items-center justify-center">
           {/* Big logo mark above the title, only on the welcome screen (first time on Home this
               visit) — absolute so the title/input keep their position. */}
           {isWelcome && (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-6" data-logo-mark>
+              <div className="home-enter">
               <CuriosLogo
                 size={56}
                 frameColor={appSettings.logoMark.iconColor}
@@ -304,6 +294,7 @@ export default function Home() {
                 ping={appSettings.logoMark.dotPulse && logoEffect === 'ping'}
                 eyes={logoEffect === 'eyes'}
               />
+              </div>
             </div>
           )}
           <AnimatedHomeTitle
@@ -313,20 +304,23 @@ export default function Home() {
             // to end": Bricolage Grotesque 36px/700, −0.9px). To revert, swap
             // "font-bricolage" for "font-space-grotesk" (previous) or
             // "font-legacy-home-title" (original).
-            className="text-center transition-opacity duration-300 font-bricolage"
+            className="home-title text-center font-bricolage"
             // Size and weight are tokens a theme can override (Terra: xerj's display caps).
             style={{
               color: 'var(--ui-text-primary)',
               fontWeight: 'var(--home-title-weight, 700)' as unknown as number,
               letterSpacing: 'var(--home-title-tracking, -0.025em)',
-              lineHeight: 'var(--home-title-leading, 1.05)',
-              fontSize: 'var(--home-title-size, clamp(28px, 6vw, 36px))',
+              lineHeight: 'var(--home-title-leading, 1.02)',
+              fontSize: 'var(--home-title-size, clamp(34px, 7.2vw, 60px))',
             }}
           />
+          <p className="home-subtitle home-enter mt-4 sm:mt-5 max-w-[34rem] text-center text-base sm:text-lg" style={{ animationDelay: '520ms' }}>
+            {t('homeSubtitle')}
+          </p>
         </div>
         {/* relative z-30: the box's mode menu can open downward over the Discover cards (this
             wrapper's animation transform would otherwise trap it below them). */}
-        <div className="home-rise home-rise-delay relative z-30">
+        <div className="home-composer-enter relative z-30 mt-8 sm:mt-10">
           <InputContainer onModeChange={setCurrentMode} rotateHint={rotateHint} />
         </div>
       </div>

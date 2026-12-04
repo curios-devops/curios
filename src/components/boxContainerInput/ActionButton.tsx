@@ -34,15 +34,13 @@ export default function ActionButton({
         onClick={onClick}
         disabled={disabled}
         className={`
-          w-8 h-8 rounded-full flex items-center justify-center transition-colors duration-200
+          w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-colors duration-200
           ${
             accent
-              ? 'text-[var(--ui-text-on-accent)] hover:shadow-lg'
+              ? 'home-send text-[var(--ui-text-on-accent)]'
               : disabled
               ? 'text-gray-600 cursor-not-allowed'
-              : isActive
-              ? 'bg-gray-100 dark:bg-transparent hover:bg-gray-200 dark:hover:bg-night-750'
-              : 'text-gray-500 bg-gray-100 dark:bg-transparent hover:bg-gray-200 dark:hover:bg-night-750'
+              : 'text-[var(--ui-text-secondary)] hover:bg-[color-mix(in_srgb,var(--ui-text-primary)_7%,transparent)] active:scale-95'
           }
           ${className || ''}
         `}
@@ -63,7 +61,7 @@ export default function ActionButton({
         }}
         aria-label={label}
       >
-        <Icon size={16} />
+        <Icon size={18} strokeWidth={1.75} />
       </button>
       
       {tooltip && (

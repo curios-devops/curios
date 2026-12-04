@@ -52,6 +52,9 @@ themes. Read it before writing any UI. Every line here should change what you bu
 - **Text on an accent fill** uses `var(--ui-text-on-accent)` (white for most themes, dark on
   Terra's yellow NIGHT) — never `text-white`.
 - Text passes 4.5:1 on its background.
+- **Brand light** (`tokens.css`): `--brand-blue #1C8BFD` (the logo mark's Ocean blue) and `--brand-cyan
+  #5CC8F2`, read through `--home-glow-a/-b`. Themes with a colored accent glow in their accent; Space
+  and Gray (no color of their own) glow in the CuriosAI blue → cyan. Only the Home hero uses them.
 
 ## Typography
 - **Display** (`.font-bricolage`, `--font-display`): headlines, the Home title, the wordmark.
@@ -67,7 +70,7 @@ themes. Read it before writing any UI. Every line here should change what you bu
 
   | Role | Classes | Where |
   |---|---|---|
-  | Display | Bricolage 700, `--home-title-size` (28–36px) | the Home title only |
+  | Display | Bricolage 700 at 92 % width, `--home-title-size` (34–60px) | the Home title only |
   | Headline | `font-bricolage text-2xl sm:text-4xl font-bold leading-tight tracking-tight` | what a results page is about: the answer's question, a shared answer, an animation |
   | Page / dialog title | `text-2xl font-semibold` | Settings, Library, fact pages, Character; sign-in, Pro, quota dialogs |
   | Bar title | `text-base sm:text-lg font-semibold` | the query in a results top bar, song pages |
@@ -102,6 +105,18 @@ themes. Read it before writing any UI. Every line here should change what you bu
 - Dropdowns: elevated surface, 1px border, `shadow-lg`; the active item in the accent with a dot.
 - Primary button: accent fill, `var(--ui-text-on-accent)` text, `rounded-full` pill or `rounded-lg`.
 - Icons: `lucide-react` strokes, 14–20px.
+- **Tabs** (`PillTabs`): the default. A hairline pill holds the tabs; a raised pill (`night-800` /
+  white, 1px ring) slides to the active one, whose icon takes the accent. Scrolls sideways on phones.
+  Results pages use it in `TopBar`.
+- **Home hero** (`src/styles/home.css`, after DeepThink / Draftwise / Fastshot, 2026-12): a two-line
+  editorial headline (greeting in secondary ink at 0.56em over the question), a short subtitle, then the
+  composer. The composer floats: glass surface, a hairline ring lit from the top-left into blue → cyan
+  at the bottom, a thin glow line hugging its bottom edge that widens on focus, chip controls (attach,
+  mode) and a send button whose ring carries a slow light only while it waits to be pressed. Behind it,
+  rounded tiles in the page color lit faintly from behind (follows the pointer on desktop, drifts on
+  touch, still with reduced motion). Entrance once per visit: lines rise out of a mask, subtitle and
+  composer lift in, then the glow opens. These are the second and third places the design uses
+  gradients and glow for effect; nothing else on Home may.
 - Home mode menu, every theme: the Tesla Roadster lift-off — four chrome nozzles just outside its
   left and right edges, all firing down a short dotted core into billowing smoke (white at night,
   graphite by day), one 3D spin with a small settle wobble, then a slow hover (`.rocket-menu` in
@@ -201,5 +216,5 @@ block in `themes.css` overriding tokens (never component classes) — then docum
 - Don't add a hex, font, radius or shadow that isn't here — extend the tokens and this file first.
 - Don't use `text-white` on an accent fill, a fixed `bg-[#…]`, or a pixel radius in inline styles.
 - Don't add gradients, emoji icons or a new color to make something "pop" (the logo's "AI"
-  gradient is the one exception).
+  gradient, the rocket menu and the Home hero above are the exceptions).
 - Don't put "premium" crowns on free features.

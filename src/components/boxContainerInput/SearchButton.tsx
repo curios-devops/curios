@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { useAccentColor } from '../../hooks/useAccentColor';
 
 interface SearchButtonProps {
@@ -16,15 +16,12 @@ export default function SearchButton({ onClick, disabled, isRouting = false }: S
       onClick={onClick}
       disabled={disabled}
       className={`
-        w-8 h-8 rounded-full 
-        transition-all duration-250 ease-in-out
+        home-send w-9 h-9 sm:w-10 sm:h-10 rounded-full
         flex items-center justify-center
-        ${disabled 
-          ? 'opacity-50 cursor-not-allowed' 
-          : 'hover:shadow-lg'
-        }
-        !opacity-100
+        ${disabled ? 'cursor-not-allowed' : ''}
       `}
+      // The slow ring of light only while it waits to be pressed (not while routing).
+      data-ring={!disabled && !isRouting}
       style={{
         backgroundColor: accentColor.primary,
       }}
@@ -43,8 +40,9 @@ export default function SearchButton({ onClick, disabled, isRouting = false }: S
       {isRouting ? (
         <div className="w-4 h-4 border-2 border-[var(--ui-text-on-accent)] border-t-transparent rounded-full animate-spin" />
       ) : (
-        <ArrowRight
+        <ArrowUp
           size={18}
+          strokeWidth={2}
           className="transition-colors duration-250 ease-in-out text-[var(--ui-text-on-accent)]"
         />
       )}

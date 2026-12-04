@@ -1,0 +1,234 @@
+/* Home hero (DESIGN.md → Home): the tile field, the editorial entrance, the floating composer and its
+   send ring. Looks only: every color is a token, so themes and light / dark keep working. */
+
+/* ── Tile field ─────────────────────────────────────────────────────────────────────────────
+   Rounded tiles in the page color over a faint light: the light shows through the joints and
+   tints the tiles a little, as if lit from behind. It follows the pointer on desktop and drifts by
+   itself on touch screens. */
+.home-tiles {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: min(760px, 92vh);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1; /* Home is isolate: above its ground, under all content */
+  /* Fades into the page so the tiles never reach the Discover posts. */
+  -webkit-mask-image: radial-gradient(120% 80% at 50% 0%, #000 35%, transparent 95%);
+  mask-image: radial-gradient(120% 80% at 50% 0%, #000 35%, transparent 95%);
+  --tile-joint: color-mix(in srgb, var(--ui-text-primary) 4.5%, var(--ui-bg-primary));
+  --tile-edge: color-mix(in srgb, var(--ui-text-primary) 5.5%, transparent);
+  background: var(--tile-joint);
+}
+.home-tiles__light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--home-glow-a) 55%, transparent),
+    color-mix(in srgb, var(--home-glow-b) 22%, transparent) 45%,
+    transparent 100%);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  will-change: transform;
+}
+.home-tiles[data-lit='true'] .home-tiles__light { opacity: 0.9; }
+/* A standing glow behind the headline, so the field has depth before anyone moves. */
+.home-tiles__ambient {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: 900px;
+  height: 420px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--home-glow-a) 16%, transparent), transparent);
+}
+.home-tiles svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.home-tiles__tile {
+  fill: color-mix(in srgb, var(--ui-bg-primary) 94%, transparent);
+  stroke: var(--tile-edge);
+  stroke-width: 1;
+  rx: var(--radius-xl);
+}
+html[data-theme='light'] .home-tiles { --tile-joint: color-mix(in srgb, var(--ui-text-primary) 3%, var(--ui-bg-primary)); --tile-edge: color-mix(in srgb, var(--ui-text-primary) 4%, transparent); }
+html[data-theme='light'] .home-tiles[data-lit='true'] .home-tiles__light { opacity: 0.55; }
+
+/* Touch screens: no pointer to follow, so the light wanders slowly on its own. */
+@media (hover: none) {
+  .home-tiles__light {
+    opacity: 0.42;
+    animation: home-tiles-drift 26s ease-in-out infinite alternate;
+  }
+  html[data-theme='light'] .home-tiles__light { opacity: 0.3; }
+}
+@keyframes home-tiles-drift {
+  0%   { transform: translate(15vw, 120px); }
+  35%  { transform: translate(80vw, 220px); }
+  70%  { transform: translate(55vw, 420px); }
+  100% { transform: translate(20vw, 330px); }
+}
+
+/* ── Editorial entrance (once per visit to Home, about 1.6 s) ──────────────────────────────── */
+.home-enter { animation: home-lift 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.home-line-mask {
+  display: block;
+  overflow: hidden;
+  /* Room for accents (¿, É) and descenders while the line is masked. */
+  padding: 0.12em 0.04em 0.16em;
+  margin: -0.12em -0.04em -0.16em;
+}
+.home-line {
+  display: block;
+  animation: home-line 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.home-composer-enter { animation: home-composer 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.64s both; }
+@keyframes home-lift {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes home-line {
+  0%   { opacity: 0; transform: translate3d(0, 108%, 0); }
+  14%  { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes home-composer {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* The headline: display type, a touch condensed where the face allows it. */
+.home-title {
+  font-stretch: 92%;
+  font-variation-settings: 'wdth' 92, 'opsz' 96;
+  text-wrap: balance;
+}
+.home-title__greeting { color: var(--ui-text-secondary); }
+.home-subtitle {
+  color: var(--ui-text-muted);
+  text-wrap: balance;
+}
+
+/* ── Composer ───────────────────────────────────────────────────────────────────────────────── */
+.home-composer {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-2xl);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ui-text-primary) 3%, transparent), transparent 45%),
+    color-mix(in srgb, var(--ui-bg-elevated) 92%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--ui-text-primary) 5%, transparent),
+    0 24px 60px -28px var(--ui-shadow-elevated);
+  transition: box-shadow 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Hairline ring: light from the top-left, the brand blue → cyan along the bottom. */
+.home-composer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(165deg,
+    color-mix(in srgb, var(--ui-text-primary) 22%, transparent) 0%,
+    color-mix(in srgb, var(--ui-text-primary) 8%, transparent) 38%,
+    color-mix(in srgb, var(--home-glow-a) 40%, transparent) 80%,
+    color-mix(in srgb, var(--home-glow-b) 60%, transparent) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  opacity: 0.85;
+  transition: opacity 0.35s ease;
+}
+/* Ambient light hugging the bottom edge. */
+.home-composer::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -1px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, var(--home-glow-a) 22%, var(--home-glow-b) 78%, transparent);
+  box-shadow:
+    0 0 16px 1px color-mix(in srgb, var(--home-glow-a) 45%, transparent),
+    0 10px 44px 8px color-mix(in srgb, var(--home-glow-b) 14%, transparent);
+  pointer-events: none;
+  opacity: 0.7;
+  transition: opacity 0.35s ease, left 0.5s cubic-bezier(0.22, 1, 0.36, 1), right 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: home-glow-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.94s both;
+}
+.home-composer:hover { transform: translateY(-1px); }
+.home-composer:hover::before { opacity: 1; }
+.home-composer:focus-within {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--ui-text-primary) 6%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--home-glow-a) 38%, transparent),
+    0 0 48px -10px color-mix(in srgb, var(--home-glow-a) 42%, transparent),
+    0 30px 80px -30px color-mix(in srgb, var(--home-glow-b) 34%, transparent);
+}
+.home-composer:focus-within::before { opacity: 1; }
+.home-composer:focus-within::after { opacity: 1; left: 4%; right: 4%; }
+html[data-theme='light'] .home-composer::after { opacity: 0.45; }
+html[data-theme='light'] .home-composer:focus-within::after { opacity: 0.75; }
+@keyframes home-glow-in {
+  from { opacity: 0; clip-path: inset(0 40% 0 40%); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+
+/* Chips (attach, mode) and round icon buttons: a hairline, a hint of fill, a soft spring. */
+.home-chip {
+  border: 1px solid color-mix(in srgb, var(--ui-text-primary) 14%, transparent);
+  background: color-mix(in srgb, var(--ui-text-primary) 3%, transparent);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease,
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.home-chip:hover {
+  background: color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--ui-text-primary) 24%, transparent);
+}
+.home-chip:active { transform: scale(0.95); }
+.home-chip:focus-visible,
+.home-send:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--home-glow-a) 70%, transparent);
+  outline-offset: 2px;
+}
+
+/* Send / voice: the one continuous motion — a slow light around the ring while it waits. */
+.home-send {
+  position: relative;
+  isolation: isolate;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+}
+.home-send:hover { filter: brightness(1.08); }
+.home-send:active { transform: scale(0.94); }
+.home-send[data-ring='true']::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  z-index: -1;
+  background: conic-gradient(from 0deg, var(--home-glow-a), var(--home-glow-b), transparent 35%, transparent 65%, var(--home-glow-a));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  animation: home-send-sweep 8s linear 1.8s infinite;
+  opacity: 0.9;
+}
+.home-send[data-ring='true']:hover::before,
+.home-send[data-ring='true']:active::before { animation-play-state: paused; }
+@keyframes home-send-sweep { to { transform: rotate(360deg); } }
+
+/* ── Reduced motion: everything in place, no drift, no sweep. ───────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .home-enter, .home-line, .home-composer-enter, .home-composer::after { animation: none; }
+  .home-tiles__light { animation: none; transition: none; }
+  .home-tiles[data-lit='true'] .home-tiles__light { opacity: 0; }
+  .home-send[data-ring='true']::before { animation: none; }
+  .home-composer, .home-chip, .home-send { transition: none; }
+  .home-composer:hover { transform: none; }
+}

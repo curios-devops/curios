@@ -155,7 +155,7 @@ export default function ButtonBar({
   };
 
   return (
-    <div className="flex items-center justify-between px-4 py-1.5">
+    <div className="flex items-center justify-between gap-2 px-3 sm:px-4 pt-1 pb-3">
       {/* Left side: Plus button for file uploads only */}
       <div className="flex items-center gap-2 sm:gap-2.5 md:gap-3 min-w-0">
         {/* Plus button with dropdown - only file uploads */}
@@ -165,6 +165,7 @@ export default function ButtonBar({
             label={t('uploadPhotosAndFiles')}
             tooltip={t('uploadPhotosAndFiles')}
             onClick={() => setShowAttachMenu(!showAttachMenu)}
+            className="home-chip"
           />
 
           {/* Dropdown menu with file upload option only */}
@@ -206,7 +207,7 @@ export default function ButtonBar({
           <button
             type="button"
             onClick={toggleModeMenu}
-            className="h-8 px-3 rounded-full flex items-center gap-1.5 transition-colors duration-200 text-gray-500 bg-gray-100 dark:bg-transparent hover:bg-gray-200 dark:hover:bg-night-750"
+            className="home-chip h-9 sm:h-10 px-3.5 rounded-full flex items-center gap-1.5 text-[var(--ui-text-secondary)]"
             onMouseEnter={(e) => {
               e.currentTarget.style.color = accentColor.primary;
             }}
