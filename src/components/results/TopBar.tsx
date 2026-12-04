@@ -2,6 +2,8 @@ import { Clock, Search, Image, Video, Newspaper, ArrowLeft, User } from 'lucide-
 import type { ReactNode } from 'react';
 import { useGoBack } from '../../hooks/useGoBack.ts';
 import ShareMenu from '../ShareMenu';
+import PillTabs from '../common/PillTabs.tsx';
+import { useTranslation } from '../../hooks/useTranslation.ts';
 
 interface TopBarProps {
   query: string;
@@ -29,13 +31,14 @@ export default function TopBar({
   rightSlot
 }: TopBarProps) {
   const goBack = useGoBack();
+  const { t } = useTranslation();
   
   const tabs = [
-    { id: 'avatar', label: 'Avatar', icon: User },
-    { id: 'answer', label: 'Overview', icon: Search },
-    { id: 'images', label: 'Images', icon: Image },
-    { id: 'videos', label: 'Videos', icon: Video },
-    { id: 'news', label: 'Sources', icon: Newspaper },
+    { id: 'avatar', label: t('avatar'), icon: User },
+    { id: 'answer', label: t('tabOverview'), icon: Search },
+    { id: 'images', label: t('images'), icon: Image },
+    { id: 'videos', label: t('tabVideos'), icon: Video },
+    { id: 'news', label: t('sources'), icon: Newspaper },
   ];
 
   return (
@@ -71,35 +74,11 @@ export default function TopBar({
         </div>
       </div>
       
-      {/* Tab navigation */}
+      {/* Tab navigation — the default pill tabs (DESIGN.md → Components) */}
       {onTabChange && (
-        <div className="px-4 sm:px-6">
+        <div className="px-4 sm:px-6 pb-3">
           <div className="max-w-7xl mx-auto">
-            <nav className="flex space-x-4 sm:space-x-8 overflow-x-auto scrollbar-hide">
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => onTabChange(tab.id)}
-                    className={`flex items-center gap-2 py-3 px-1 border-b-2 font-medium text-sm transition-colors cursor-pointer whitespace-nowrap flex-shrink-0 ${
-                      isActive
-                        ? ''
-                        : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
-                    }`}
-                    style={isActive ? { 
-                      borderColor: 'var(--accent-primary)', 
-                      color: 'var(--accent-primary)' 
-                    } : undefined}
-                  >
-                    <Icon size={16} />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </nav>
+            <PillTabs tabs={tabs} active={activeTab} onChange={onTabChange} />
           </div>
         </div>
       )}

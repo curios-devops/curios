@@ -19,5 +19,7 @@
   "exploreExplainLine": "{topic}を理解するための曲",
   "followUps": "フォローアップ",
   "searchingSources": "信頼できる情報源を検索中...",
-  "analyzingSource": "分析中"
+  "analyzingSource": "分析中",
+  "tabOverview": "概要",
+  "tabVideos": "動画"
 }
