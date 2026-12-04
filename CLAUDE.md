@@ -16,6 +16,8 @@ Before implementing:
 - Frontend is in Netfily
 - Edge functions run primarly on supabse and then netfily
 - Make deployment through GitHub not Netfily
+- "Test on my phone" means: merge the work to `main` on GitHub (via its PR, CI green) so Netlify
+  updates the live site. No preview links. That request is the go-ahead to merge to `main`.
  
 
 
