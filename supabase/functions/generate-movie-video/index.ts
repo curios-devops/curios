@@ -25,16 +25,27 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import {
+  buildCorsHeaders,
+  checkRateLimit,
+  getAllowedOrigins,
+  isOriginAllowed,
+  isUuid,
+  resolveCaller,
+  timingSafeEqual,
+} from "../_shared/security.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+// @ts-ignore: Deno env
+const env = (k: string) => Deno.env.get(k);
+let activeCorsHeaders: Record<string, string> = {
+  "Access-Control-Allow-Origin": "https://curiosai.com",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const json = (payload: unknown, status = 200) =>
+const json = (payload: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...activeCorsHeaders, "Content-Type": "application/json", ...extraHeaders },
   });
 
 type Body = {
@@ -214,6 +225,19 @@ async function startRunPodJob(body: Body): Promise<Response | null> {
 // Webhook from RunPod when the job finishes. Auth: unguessable row id in the URL, the
 // payload's job id must match the row, and we re-fetch the result with our own API key.
 async function handleWebhook(rowId: string, req: Request): Promise<Response> {
+  if (!isUuid(rowId)) {
+    return json({ error: "invalid job id" }, 400);
+  }
+  const webhookSecret = env("RUNPOD_WEBHOOK_SECRET");
+  if (webhookSecret) {
+    const provided =
+      req.headers.get("x-webhook-secret") ||
+      new URL(req.url).searchParams.get("secret") ||
+      "";
+    if (!provided || !timingSafeEqual(provided, webhookSecret)) {
+      return json({ error: "unauthorized webhook" }, 401);
+    }
+  }
   const payload = await req.json().catch(() => null);
   const runpodJobId = payload?.id as string | undefined;
 
@@ -431,26 +455,17 @@ async function runWavespeed(body: Body, duration: number): Promise<Response> {
 }
 
 serve(async (req) => {
+  activeCorsHeaders = buildCorsHeaders(req, env, "GET, POST, OPTIONS");
+
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: activeCorsHeaders });
   }
 
   const url = new URL(req.url);
   const webhookJobId = url.searchParams.get("job");
 
   if (req.method === "GET") {
-    const warnings: string[] = [];
-    if (!PRUNA_API_KEY) warnings.push("PRUNA_API_KEY not configured (LTX-only mode)");
-    if (!Deno.env.get("WAVESPEED_API_KEY")) warnings.push("WAVESPEED_API_KEY not configured");
-    if (!runpodConfigured) warnings.push("RunPod not configured (Wavespeed-only mode)");
-    return json({
-      ok: true,
-      primary: PRUNA_API_KEY ? `pruna:p-video-2 (${JSON.stringify(prunaQuality())})` : null,
-      backend: runpodConfigured
-        ? "runpod:ltx-2-distilled async (fallback wavespeed:ltx-2-fast)"
-        : "wavespeed:ltx-2-fast/image-to-video",
-      warnings,
-    });
+    return json({ ok: true });
   }
 
   if (req.method !== "POST") {
@@ -458,16 +473,19 @@ serve(async (req) => {
   }
 
   // RunPod webhook — no Supabase JWT (deployed with --no-verify-jwt); authenticated by
-  // row id + runpod job id match + re-fetching the result with our own API key.
+  // UUID row id + optional webhook secret + runpod job id match + re-fetching with our own API key.
   if (webhookJobId) {
     return await handleWebhook(webhookJobId, req);
   }
 
-  // Every other branch is client-facing: require an Authorization header (supabase-js
-  // always sends one), since JWT verification is disabled at the platform level.
-  const authHeader = req.headers.get("authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return json({ error: "Missing authorization" }, 401);
+  if (!isOriginAllowed(req.headers.get("origin"), getAllowedOrigins(env))) {
+    return json({ error: "Origin not allowed" }, 403);
+  }
+
+  // Every other branch is client-facing: verify user JWT when present, or allow Guest within strict limits.
+  const caller = await resolveCaller(req, env, { allowGuest: true, requireBearerHeader: true });
+  if (!caller.ok) {
+    return json({ error: caller.error }, caller.status);
   }
 
   const body = (await req.json().catch(() => null)) as Body | null;
@@ -476,6 +494,12 @@ serve(async (req) => {
   // Warm-up ping — start a RunPod worker so weights load while the user's movie is still
   // in the research/storyboard phase.
   if (body.warmup === true) {
+    const warmupLimit = checkRateLimit("movie-video:warmup", caller.actorKey, 6, 60_000);
+    if (!warmupLimit.allowed) {
+      return json({ error: "Rate limit exceeded" }, 429, {
+        "Retry-After": String(warmupLimit.retryAfterSeconds),
+      });
+    }
     if (!runpodConfigured) return json({ ok: true, warmed: false, reason: "runpod not configured" });
     try {
       const res = await fetch(`${RUNPOD_BASE}/run`, {
@@ -505,6 +529,18 @@ serve(async (req) => {
       executeModelCall: false,
       warning: "Video call prepared but not executed (executeModelCall=false).",
       backend: runpodConfigured ? "runpod" : "wavespeed",
+    });
+  }
+
+  const genLimit = checkRateLimit(
+    "movie-video:gen",
+    caller.actorKey,
+    caller.kind === "user" ? 20 : 10,
+    3_600_000,
+  );
+  if (!genLimit.allowed) {
+    return json({ error: "Video generation rate limit exceeded" }, 429, {
+      "Retry-After": String(genLimit.retryAfterSeconds),
     });
   }
 

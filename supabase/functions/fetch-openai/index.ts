@@ -2,18 +2,22 @@
 // Simplified Supabase Edge Function for OpenAI API calls
 // Supports both streaming and non-streaming modes for chat completions
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import {
+  buildCorsHeaders,
+  checkRateLimit,
+  getAllowedOrigins,
+  isOriginAllowed,
+  resolveCaller,
+} from "../_shared/security.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
-};
-
-const streamingCorsHeaders = {
-  ...corsHeaders,
-  "Content-Type": "text/event-stream",
-  "Cache-Control": "no-cache",
-  "Connection": "keep-alive"
-};
+// @ts-ignore: Deno.env is available in Supabase Edge Functions runtime
+const env = (k: string) => Deno.env.get(k);
+const ALLOWED_IMAGE_BUCKETS = new Set([
+  "movie-assets",
+  "story-images",
+  "curios-images",
+  "reverse-image-searches",
+]);
 
 // @ts-ignore: Deno.env is available in Supabase Edge Functions runtime
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
@@ -196,18 +200,73 @@ function shouldRetryForIncompleteMaxTokens(
 
 // @ts-ignore: Deno.serve is the entry point for Supabase Edge Functions
 Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req, env, "POST, OPTIONS");
+  const streamingCorsHeaders = {
+    ...corsHeaders,
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+  };
+
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  // Require Authorization header
-  const authHeader = req.headers.get('authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return new Response(JSON.stringify({ error: 'Missing authorization' }), {
-      status: 401,
-      headers: corsHeaders
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+  }
+
+  if (!isOriginAllowed(req.headers.get("origin"), getAllowedOrigins(env))) {
+    return new Response(JSON.stringify({ error: "Origin not allowed" }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  // Verify caller identity (verified user JWT, or Guest via public anon key within rate/cost limits)
+  const caller = await resolveCaller(req, env, { allowGuest: true, requireBearerHeader: true });
+  if (!caller.ok) {
+    return new Response(JSON.stringify({ error: caller.error }), {
+      status: caller.status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const perMin = checkRateLimit(
+    "fetch-openai:min",
+    caller.actorKey,
+    caller.kind === "user" ? 80 : 60,
+    60_000,
+  );
+  if (!perMin.allowed) {
+    return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+      status: 429,
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "application/json",
+        "Retry-After": String(perMin.retryAfterSeconds),
+      },
+    });
+  }
+
+  // The app sends the anon key even for signed-in viewers, so these "guest" limits cover everyone behind
+  // one IP (a phone carrier's NAT included): sized to stop abuse, not a reader.
+  if (caller.kind === "guest") {
+    const perHour = checkRateLimit("fetch-openai:hour", caller.actorKey, 600, 3_600_000);
+    if (!perHour.allowed) {
+      return new Response(JSON.stringify({ error: "Guest rate limit exceeded" }), {
+        status: 429,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+          "Retry-After": String(perHour.retryAfterSeconds),
+        },
+      });
+    }
   }
 
   try {
@@ -215,13 +274,27 @@ Deno.serve(async (req: Request) => {
     
     // Check if this is an image generation request
     if (body.imageGeneration) {
-      // Build gpt-image-1 payload
+      if (caller.kind === "guest") {
+        const imgRate = checkRateLimit("fetch-openai:guest-img", caller.actorKey, 60, 3_600_000);
+        if (!imgRate.allowed) {
+          return new Response(JSON.stringify({ error: "Guest image generation limit reached" }), {
+            status: 429,
+            headers: {
+              ...corsHeaders,
+              "Content-Type": "application/json",
+              "Retry-After": String(imgRate.retryAfterSeconds),
+            },
+          });
+        }
+      }
+
+      // Build gpt-image-1 payload (Guests capped to low quality & n=1)
       const imagePayload = {
         model: body.model || "gpt-image-1",
-        prompt: body.prompt,
+        prompt: String(body.prompt || "").slice(0, 4000),
         size: body.size || "1024x1536",
-        quality: body.quality || "low",
-        n: body.n || 1
+        quality: caller.kind === "guest" ? "low" : (body.quality || "low"),
+        n: caller.kind === "guest" ? 1 : Math.min(4, Math.max(1, Number(body.n) || 1)),
       };
 
       // Call OpenAI Image API with timeout
@@ -270,9 +343,17 @@ Deno.serve(async (req: Request) => {
       // Otherwise fall back to a data URL so the caller still gets a usable image.
       if (!imageUrl && first.b64_json) {
         if (body.storageBucket) {
+          if (typeof body.storageBucket !== "string" || !ALLOWED_IMAGE_BUCKETS.has(body.storageBucket)) {
+            return new Response(JSON.stringify({ error: "Invalid storageBucket" }), {
+              status: 400,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
           const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
           const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-          const path = body.storagePath || `ai-images/${crypto.randomUUID()}.png`;
+          const rawPath = typeof body.storagePath === "string" ? body.storagePath.replace(/^\/+/, "") : "";
+          const safePath = rawPath && !rawPath.includes("..") ? rawPath : `ai-images/${crypto.randomUUID()}.png`;
+          const path = safePath;
           const bytes = Uint8Array.from(atob(first.b64_json), (c) => c.charCodeAt(0));
           const supabase = createClient(supabaseUrl, serviceKey);
           const { error: upErr } = await supabase.storage
@@ -397,8 +478,13 @@ Deno.serve(async (req: Request) => {
     }
 
     // GPT-5 family on Responses API uses max_output_tokens.
+    const maxAllowedTokens = caller.kind === "guest" ? 4000 : 16000;
+    const requestedTokens = Math.min(
+      maxAllowedTokens,
+      Math.max(64, Number(parsedPrompt.max_output_tokens) || 2000),
+    );
     if (gpt5 && useResponsesApi) {
-      payload.max_output_tokens = parsedPrompt.max_output_tokens || 2000;
+      payload.max_output_tokens = requestedTokens;
       payload.reasoning = normalizeReasoning(model, parsedPrompt.reasoning);
       // JSON mode on the Responses API lives under text.format (works streamed too: Movie's
       // storyboard streams so each swipe's frame can start as soon as that swipe is written).
@@ -411,10 +497,10 @@ Deno.serve(async (req: Request) => {
         payload.tools = parsedPrompt.tools;
       }
     } else if (gpt5) {
-      payload.max_completion_tokens = parsedPrompt.max_output_tokens || 2000;
+      payload.max_completion_tokens = requestedTokens;
     } else {
       payload.temperature = parsedPrompt.temperature || 0.7;
-      payload.max_tokens = parsedPrompt.max_output_tokens || 2000;
+      payload.max_tokens = requestedTokens;
     }
 
     // Only add response_format for non-streaming requests (JSON mode not compatible with streaming)

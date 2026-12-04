@@ -249,7 +249,8 @@ policy = "oneshot"
 # Port to attach the Chrome inspector for debugging edge functions.
 inspector_port = 8083
 
-# Use these configurations to customize your Edge Function.
+# Public / Guest-capable functions below enforce origin allowlists, JWT verification when
+# signed in, per-actor rate limiting, and input/SSRF guards via _shared/security.ts.
 [functions.brave-search]
 enabled = true
 verify_jwt = false
@@ -269,6 +270,10 @@ verify_jwt = false
 [functions.get-anam-token]
 enabled = true
 verify_jwt = false
+
+[functions.test-openai-key]
+enabled = true
+verify_jwt = true
 
 # Public so social crawlers (LinkedIn/Facebook/X bots) can fetch OG meta tags.
 [functions.social-share]

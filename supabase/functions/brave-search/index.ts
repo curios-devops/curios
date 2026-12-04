@@ -1,192 +1,178 @@
-// Supabase Edge Function for Brave Search API
-// This function handles Brave Search API calls server-side for security
+// Supabase Edge Function for Brave Search API (server-side proxy with Guest & User rate limiting)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import {
+  buildCorsHeaders,
+  checkRateLimit,
+  getAllowedOrigins,
+  isOriginAllowed,
+  resolveCaller,
+} from "../_shared/security.ts";
 
 // @ts-ignore: Deno is available in Supabase Edge Functions runtime
-declare const Deno: any;
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-requested-with',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const env = (k: string) => Deno.env.get(k);
+const VALID_TYPES = new Set(["web", "images", "news", "videos"]);
 
 // @ts-ignore
 Deno.serve(async (req: Request) => {
-  // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+  const corsHeaders = buildCorsHeaders(req, env, "POST, OPTIONS");
+
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
-  console.log('🚀 Edge Function called:', {
-    method: req.method,
-    url: req.url,
-    headers: Object.fromEntries(req.headers.entries())
-  });
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const origin = req.headers.get("origin");
+  if (!isOriginAllowed(origin, getAllowedOrigins(env))) {
+    return new Response(JSON.stringify({ error: "Origin not allowed" }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   try {
-    // Get the Brave API key from environment
-    const braveApiKey = Deno.env.get('BRAVE_API_KEY');
-    console.log('🔑 API Key check:', {
-      hasKey: !!braveApiKey,
-      keyLength: braveApiKey?.length || 0
-    });
-
-    if (!braveApiKey) {
-      console.error('❌ BRAVE_API_KEY environment variable not found');
-      return new Response(
-        JSON.stringify({ error: 'Brave API key not configured' }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      );
+    const caller = await resolveCaller(req, env, { allowGuest: false }); // no screen of the app calls this one: no guests
+    if (!caller.ok) {
+      return new Response(JSON.stringify({ error: caller.error }), {
+        status: caller.status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    // Check for authorization header or allow anonymous access for API functions
-    const authHeader = req.headers.get('Authorization');
-    const apiKey = req.headers.get('apikey');
+    const perMinuteLimit = caller.kind === "user" ? 60 : 20;
+    const rate = checkRateLimit("brave-search:min", caller.actorKey, perMinuteLimit, 60_000);
+    if (!rate.allowed) {
+      return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+        status: 429,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+          "Retry-After": String(rate.retryAfterSeconds),
+        },
+      });
+    }
 
-    console.log('🔐 Auth check:', {
-      hasAuthHeader: !!authHeader,
-      hasApiKey: !!apiKey,
-      authHeaderPrefix: authHeader?.substring(0, 20) + '...',
-      apiKeyPrefix: apiKey?.substring(0, 10) + '...'
-    });
+    if (caller.kind === "guest") {
+      const hourly = checkRateLimit("brave-search:hour", caller.actorKey, 80, 3_600_000);
+      if (!hourly.allowed) {
+        return new Response(JSON.stringify({ error: "Guest hourly search limit reached" }), {
+          status: 429,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "Retry-After": String(hourly.retryAfterSeconds),
+          },
+        });
+      }
+    }
 
-    // Allow the request to proceed (anonymous access for API functions)
-    console.log('✅ Authentication passed - allowing anonymous access for API function');
+    const braveApiKey = env("BRAVE_API_KEY")?.trim();
+    if (!braveApiKey) {
+      return new Response(JSON.stringify({ error: "Brave API key not configured" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-    // Parse request body
-    let requestBody;
+    let requestBody: { query?: unknown; types?: unknown; type?: unknown };
     try {
       requestBody = await req.json();
-      console.log('📝 Request body parsed:', requestBody);
-    } catch (parseError) {
-      console.error('❌ Failed to parse request body:', parseError);
-      return new Response(
-        JSON.stringify({ error: 'Invalid JSON in request body' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      );
+    } catch {
+      return new Response(JSON.stringify({ error: "Invalid JSON in request body" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    let query, types;
-    if (typeof requestBody === 'object' && Array.isArray(requestBody.types)) {
-      query = requestBody.query;
-      types = requestBody.types;
-    } else {
-      query = requestBody.query;
-      types = [requestBody.type || 'web'];
+    const rawQuery = typeof requestBody?.query === "string" ? requestBody.query.trim() : "";
+    if (!rawQuery) {
+      return new Response(JSON.stringify({ error: "Query parameter is required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
+    const query = rawQuery.slice(0, 400);
 
-    if (!query) {
-      console.error('❌ Query parameter missing');
-      return new Response(
-        JSON.stringify({ error: 'Query parameter is required' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      );
-    }
+    const requestedTypes = Array.isArray(requestBody?.types)
+      ? requestBody.types
+      : [typeof requestBody?.type === "string" ? requestBody.type : "web"];
+    const types = requestedTypes
+      .filter((t): t is string => typeof t === "string" && VALID_TYPES.has(t))
+      .slice(0, 4);
+    if (types.length === 0) types.push("web");
 
-    if (!Array.isArray(types) || types.length === 0) {
-      types = ['web'];
-    }
-
-    console.log(`🔍 Processing multi-type search for query: "${query}", types: ${types.join(', ')}`);
-
-    // Helper to build Brave API URL for each type
-    const getApiUrl = (type: string, query: string): string => {
-      if (type === 'web') {
-        return `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&text_decorations=false&extra_snippets=true`;
-      } else if (type === 'images') {
-        return `https://api.search.brave.com/res/v1/images/search?q=${encodeURIComponent(query)}&safesearch=strict&count=20&search_lang=en&country=us&spellcheck=1`;
-      } else if (type === 'news') {
-        return `https://api.search.brave.com/res/v1/news/search?q=${encodeURIComponent(query)}&count=20&search_lang=en&country=us&spellcheck=1`;
-      } else if (type === 'videos') {
-        return `https://api.search.brave.com/res/v1/videos/search?q=${encodeURIComponent(query)}&count=20&search_lang=en&country=us&spellcheck=1`;
+    const getApiUrl = (type: string, q: string): string => {
+      if (type === "web") {
+        return `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&text_decorations=false&extra_snippets=true`;
       }
-      return '';
+      if (type === "images") {
+        return `https://api.search.brave.com/res/v1/images/search?q=${encodeURIComponent(q)}&safesearch=strict&count=20&search_lang=en&country=us&spellcheck=1`;
+      }
+      if (type === "news") {
+        return `https://api.search.brave.com/res/v1/news/search?q=${encodeURIComponent(q)}&count=20&search_lang=en&country=us&spellcheck=1`;
+      }
+      if (type === "videos") {
+        return `https://api.search.brave.com/res/v1/videos/search?q=${encodeURIComponent(q)}&count=20&search_lang=en&country=us&spellcheck=1`;
+      }
+      return "";
     };
 
-    // Fetch all types in parallel
-    const results: Record<string, any> = {};
-    const errors: Record<string, any> = {};
-    await Promise.all(types.map(async (type) => {
-      const apiUrl = getApiUrl(type, query);
-      if (!apiUrl) {
-        errors[type] = 'Invalid type';
-        return;
-      }
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
-      try {
-        const response = await fetch(apiUrl, {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-            'X-Subscription-Token': braveApiKey
-          },
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        if (!response.ok) {
-          const errorText = await response.text();
-          errors[type] = { status: response.status, details: errorText };
+    const results: Record<string, unknown> = {};
+    const errors: Record<string, unknown> = {};
+    await Promise.all(
+      types.map(async (type) => {
+        const apiUrl = getApiUrl(type, query);
+        if (!apiUrl) {
+          errors[type] = "Invalid type";
           return;
         }
-        const data = await response.json();
-        // Print a preview (first 1000 chars) of the Brave API response for this type
-        const dataStr = JSON.stringify(data, null, 2);
-        console.log(
-          `🟢 Brave API PREVIEW for type '${type}':\n` +
-          dataStr.substring(0, 1000) +
-          (dataStr.length > 1000 ? '\n...TRUNCATED...' : '')
-        );
-        results[type] = data;
-      } catch (fetchError) {
-        clearTimeout(timeoutId);
-        if (fetchError instanceof Error) {
-          errors[type] = fetchError.message;
-        } else {
-          errors[type] = String(fetchError) || 'Unknown error';
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30_000);
+        try {
+          const response = await fetch(apiUrl, {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              "X-Subscription-Token": braveApiKey,
+            },
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          if (!response.ok) {
+            errors[type] = { status: response.status };
+            return;
+          }
+          results[type] = await response.json();
+        } catch (fetchError) {
+          clearTimeout(timeoutId);
+          errors[type] = fetchError instanceof Error ? fetchError.message : "Unknown error";
         }
-      }
-    }));
+      }),
+    );
 
-    // Return all results
-    return new Response(JSON.stringify({
-      success: true,
-      query,
-      types,
-      results,
-      errors: Object.keys(errors).length > 0 ? errors : undefined
-    }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
-
-  } catch (error) {
-    console.error('💥 Edge function error:', error);
-    let details = 'Unknown error';
-    if (error instanceof Error) {
-      details = error.message;
-    } else if (typeof error === 'string') {
-      details = error;
-    }
     return new Response(
       JSON.stringify({
-        error: 'Internal server error',
-        details
+        success: true,
+        query,
+        types,
+        results,
+        errors: Object.keys(errors).length > 0 ? errors : undefined,
       }),
       {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      }
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
     );
+  } catch (error) {
+    console.error("brave-search error:", error instanceof Error ? error.message : String(error));
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });
