@@ -1,10 +1,10 @@
 /* Home hero (DESIGN.md → Home): the tile field, the editorial entrance, the floating composer and its
    send ring. Looks only: every color is a token, so themes and light / dark keep working. */
 
-/* ── Tile field ─────────────────────────────────────────────────────────────────────────────
-   Rounded tiles in the page color over a faint light: the light shows through the joints and
-   tints the tiles a little, as if lit from behind. It follows the pointer on desktop and drifts by
-   itself on touch screens. */
+/* ── Tile field (after motionsites.ai's tile wall) ───────────────────────────────────────────
+   Rounded tiles in front of a light. HomeTiles.tsx pulls the tiles near the pointer out of the
+   screen (translateZ + a dome tilt, in perspective), so they spread and the light leaks through
+   the joints; --l (0–1, how far a tile is pulled) lights its edge. */
 .home-tiles {
   position: absolute;
   inset: 0 0 auto 0;
@@ -15,60 +15,52 @@
   /* Fades into the page so the tiles never reach the Discover posts. */
   -webkit-mask-image: radial-gradient(120% 80% at 50% 0%, #000 35%, transparent 95%);
   mask-image: radial-gradient(120% 80% at 50% 0%, #000 35%, transparent 95%);
-  --tile-joint: color-mix(in srgb, var(--ui-text-primary) 4.5%, var(--ui-bg-primary));
-  --tile-edge: color-mix(in srgb, var(--ui-text-primary) 5.5%, transparent);
-  background: var(--tile-joint);
+  --tile-face: color-mix(in srgb, var(--ui-text-primary) 2.5%, var(--ui-bg-primary));
+  --tile-edge: color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
+  background: color-mix(in srgb, var(--ui-text-primary) 4%, var(--ui-bg-primary));
 }
-.home-tiles__light {
+/* The light behind the wall: a tight hot core under the headline fading through the glow colors. */
+.home-tiles__backlight {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 560px;
-  height: 560px;
-  margin: -280px 0 0 -280px;
-  border-radius: 9999px;
-  background: radial-gradient(closest-side,
-    color-mix(in srgb, var(--home-glow-a) 55%, transparent),
-    color-mix(in srgb, var(--home-glow-b) 22%, transparent) 45%,
-    transparent 100%);
-  opacity: 0;
-  transition: opacity 0.6s ease;
+  inset: 0;
+  background:
+    radial-gradient(circle at var(--light-x, 50%) var(--light-y, 34%),
+      color-mix(in srgb, var(--home-glow-b) 70%, white) 0,
+      color-mix(in srgb, var(--home-glow-a) 75%, transparent) 40px,
+      color-mix(in srgb, var(--home-glow-a) 32%, transparent) 150px,
+      color-mix(in srgb, var(--home-glow-a) 10%, transparent) 340px,
+      transparent 560px);
+  opacity: 0.85;
+}
+html[data-theme='light'] .home-tiles__backlight { opacity: 0.5; }
+.home-tiles__grid {
+  position: absolute;
+  inset: 0;
+  perspective-origin: var(--light-x, 50%) var(--light-y, 34%);
+}
+.home-tile {
+  position: absolute;
+  width: var(--tile, 56px);
+  height: var(--tile, 56px);
+  transform: translate(-50%, -50%);
+  border-radius: 14%;
+  /* Face lit from the top-left; the edge picks up the light as the tile is pulled out. */
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ui-text-primary) 4%, var(--tile-face)), var(--tile-face) 60%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--home-glow-a) calc(var(--l, 0) * 70%), var(--tile-edge)),
+    0 calc(var(--l, 0) * 18px) calc(var(--l, 0) * 30px) calc(var(--l, 0) * -6px) rgb(0 0 0 / 0.45);
+  backface-visibility: hidden;
   will-change: transform;
 }
-.home-tiles[data-lit='true'] .home-tiles__light { opacity: 0.9; }
-/* A standing glow behind the headline, so the field has depth before anyone moves. */
-.home-tiles__ambient {
-  position: absolute;
-  left: 50%;
-  top: 34%;
-  width: 900px;
-  height: 420px;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--home-glow-a) 16%, transparent), transparent);
+html[data-theme='light'] .home-tiles {
+  --tile-face: color-mix(in srgb, var(--ui-text-primary) 1.5%, var(--ui-bg-primary));
+  --tile-edge: color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
+  background: color-mix(in srgb, var(--ui-text-primary) 5%, var(--ui-bg-primary));
 }
-.home-tiles svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.home-tiles__tile {
-  fill: color-mix(in srgb, var(--ui-bg-primary) 94%, transparent);
-  stroke: var(--tile-edge);
-  stroke-width: 1;
-  rx: var(--radius-xl);
-}
-html[data-theme='light'] .home-tiles { --tile-joint: color-mix(in srgb, var(--ui-text-primary) 3%, var(--ui-bg-primary)); --tile-edge: color-mix(in srgb, var(--ui-text-primary) 4%, transparent); }
-html[data-theme='light'] .home-tiles[data-lit='true'] .home-tiles__light { opacity: 0.55; }
-
-/* Touch screens: no pointer to follow, so the light wanders slowly on its own. */
-@media (hover: none) {
-  .home-tiles__light {
-    opacity: 0.42;
-    animation: home-tiles-drift 26s ease-in-out infinite alternate;
-  }
-  html[data-theme='light'] .home-tiles__light { opacity: 0.3; }
-}
-@keyframes home-tiles-drift {
-  0%   { transform: translate(15vw, 120px); }
-  35%  { transform: translate(80vw, 220px); }
-  70%  { transform: translate(55vw, 420px); }
-  100% { transform: translate(20vw, 330px); }
+html[data-theme='light'] .home-tile {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--home-glow-a) calc(var(--l, 0) * 60%), var(--tile-edge)),
+    0 calc(var(--l, 0) * 16px) calc(var(--l, 0) * 26px) calc(var(--l, 0) * -8px) rgb(0 0 0 / 0.18);
 }
 
 /* ── Editorial entrance (once per visit to Home, about 1.6 s) ──────────────────────────────── */
@@ -226,8 +218,6 @@ html[data-theme='light'] .home-composer:focus-within::after { opacity: 0.75; }
 /* ── Reduced motion: everything in place, no drift, no sweep. ───────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .home-enter, .home-line, .home-composer-enter, .home-composer::after { animation: none; }
-  .home-tiles__light { animation: none; transition: none; }
-  .home-tiles[data-lit='true'] .home-tiles__light { opacity: 0; }
   .home-send[data-ring='true']::before { animation: none; }
   .home-composer, .home-chip, .home-send { transition: none; }
   .home-composer:hover { transform: none; }
