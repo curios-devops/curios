@@ -1,4 +1,4 @@
-import { type LucideIcon, AudioLines, Plus, Image as ImageIcon, Search, ChevronDown } from 'lucide-react';
+import { type LucideIcon, AudioLines, Plus, Image as ImageIcon, Search, ChevronDown, Rocket } from 'lucide-react';
 import AutoModeIcon from '../icons/AutoModeIcon.tsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -10,6 +10,7 @@ import SongListener from '../../services/music/listen/SongListener.tsx';
 import type { ReverseImageSearchHandle } from './ReverseImageSearch.tsx';
 import { useTranslation } from '../../hooks/useTranslation.ts';
 import { useAccentColor } from '../../hooks/useAccentColor.ts';
+import { useTheme } from '../theme/ThemeContext.tsx';
 
 // SVG for mic icon, styled to match lucide-react icons
 const MicIcon = React.forwardRef<SVGSVGElement, React.SVGProps<SVGSVGElement>>((props, ref) => (
@@ -72,6 +73,9 @@ export default function ButtonBar({
   const { t } = useTranslation();
   const navigate = useNavigate(); // Voice mode → live Character with the mic open
   const accentColor = useAccentColor();
+  // Space flies the Roadster menu and says "Auto"; the other themes open a plain menu and show the
+  // rocket instead of the word (looks only — same modes, same behavior).
+  const rocket = useTheme().accentColor === 'space';
   const [showModeMenu, setShowModeMenu] = useState(false);
   // Music mode: "listen" recognizes the song playing around the phone (Shazam-like). Auto's voice
   // button listens for anything: a song opens its page, someone talking opens the Character.
@@ -83,7 +87,7 @@ export default function ButtonBar({
   const selectMode = (mode: ModeType) => {
     if (spinningRef.current) return;
     onModeSelect(mode);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!rocket || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     spinningRef.current = true;
     setSpinning(true);
     window.setTimeout(() => {
@@ -215,10 +219,19 @@ export default function ButtonBar({
               e.currentTarget.style.color = '';
             }}
           >
-            {selectedMode === 'auto' ? <AutoModeIcon size={15} /> : <Search size={15} />}
-            <span className="text-[13px] font-medium whitespace-nowrap">
-              {getModeLabel(selectedMode)}
-            </span>
+            {selectedMode === 'auto' && !rocket ? (
+              <>
+                <Rocket size={15} aria-hidden />
+                <span className="sr-only">{getModeLabel(selectedMode)}</span>
+              </>
+            ) : (
+              <>
+                {selectedMode === 'auto' ? <AutoModeIcon size={15} /> : <Search size={15} />}
+                <span className="text-[13px] font-medium whitespace-nowrap">
+                  {getModeLabel(selectedMode)}
+                </span>
+              </>
+            )}
             <ChevronDown size={14} />
           </button>
 
@@ -226,8 +239,8 @@ export default function ButtonBar({
           {/* The menu is the Tesla Roadster: it lifts off on four smoking thrusters, does a barrel
               roll, hovers, and rolls again when a mode is picked (CSS in themes.css → .rocket-menu). */}
           {showModeMenu && (
-            <div className={`rocket-menu absolute ${menuPlacement.up ? 'bottom-full mb-2' : 'top-full mt-2'} left-0 z-50`}>
-              <div className={`rocket-body relative${spinning ? ' is-spinning' : ''}`}>
+            <div className={`${rocket ? 'rocket-menu' : 'theme-menu'} absolute ${menuPlacement.up ? 'bottom-full mb-2' : 'top-full mt-2'} left-0 z-50`}>
+              <div className={`${rocket ? 'rocket-body ' : ''}relative${spinning ? ' is-spinning' : ''}`}>
                 <div
                   className="rounded-lg shadow-lg border overflow-x-hidden overflow-y-auto min-w-[220px]"
                   style={{
@@ -244,7 +257,7 @@ export default function ButtonBar({
                     onClose={() => { if (!spinningRef.current) setShowModeMenu(false); }}
                   />
                 </div>
-                {(['tl', 'tr', 'bl', 'br'] as const).map((corner) => (
+                {rocket && (['tl', 'tr', 'bl', 'br'] as const).map((corner) => (
                   <span key={corner} className={`rocket-thruster rocket-thruster-${corner}`} aria-hidden>
                     {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} className="rocket-puff" />)}
                   </span>

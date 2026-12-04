@@ -1,4 +1,5 @@
 import { appSettings } from './appSettings';
+import { loadThemeFonts } from './themePresets';
 
 // New brand palette (design-kit.md, "Midnight + Aurora" direction) — nature-named
 // so no color reads as "generic AI blue". These are the ones offered in the
@@ -12,7 +13,7 @@ export type LegacyAccentColor = 'blue' | 'teal' | 'purple' | 'orange' | 'gray';
 
 // 2026 redesign themes (app-settings.md → THEMES). terra/classic_blue are new;
 // ocean is re-tuned (Pamba blue). The old purple 'sky' is gone — Nebula is the purple theme.
-export type CuriosThemeColor = 'terra' | 'nebula' | 'space' | 'ocean' | 'fire' | 'borealis' | 'classic_blue';
+export type CuriosThemeColor = 'terra' | 'nebula' | 'space' | 'ocean' | 'fire' | 'borealis' | 'classic_blue' | 'classic' | 'modern' | 'system';
 
 export type AccentColor = NatureAccentColor | LegacyAccentColor | CuriosThemeColor;
 export type ColorTemperature = 'cold' | 'warm' | 'neutral';
@@ -348,26 +349,53 @@ function curiosTheme(hex: string, darkBase: DesignColorSet): { light: DesignColo
   };
 }
 
-// Terra (DESIGN.md → Themes): xerj.org's DAY / NIGHT — warm paper with ochre, near-black with
-// yellow. Its neutrals, type and corners are CSS tokens in src/styles/themes.css.
+// Terra (DESIGN.md → Themes): poffle.app — warm paper, soft ink, a copper accent (the italic word
+// in its headlines). Night is the same paper turned down: warm near-black, bone text.
+// Its neutrals, type and corners are CSS tokens in src/styles/themes.css.
 function terraTheme(day: string, night: string): { light: DesignColorSet; dark: DesignColorSet } {
   return {
     light: {
-      bg: '#F6F4EE', surface: '#F6F4EE', border: '#CFCBBF', text: '#11120F', muted: '#696762', onAccent: '#F6F4EE',
+      bg: '#F7F1E8', surface: '#FCF8F2', border: '#E6DCCF', text: '#1F1C19', muted: '#6E655B', onAccent: '#FCF8F2',
       brandLight: mix(day, '#FFFFFF', 0.25),
       brand: day,
       brandDark: mix(day, '#000000', 0.18),
       brandSubtle: mix(day, '#FFFFFF', 0.88),
     },
     dark: {
-      bg: '#0B0B0D', surface: '#141412', border: '#3A3836', text: '#F4F2EC', muted: '#8A8680', onAccent: '#0B0B0D',
+      bg: '#14110E', surface: '#1D1915', border: '#352E27', text: '#F3ECE2', muted: '#9C9184', onAccent: '#14110E',
       brandLight: mix(night, '#FFFFFF', 0.4),
       brand: night,
       brandDark: mix(night, '#000000', 0.18),
-      brandSubtle: mix(night, '#0B0B0D', 0.85),
+      brandSubtle: mix(night, '#14110E', 0.85),
     },
   };
 }
+
+// Classic (pen.dev): cool light gray ground, white cards, black ink and black pill buttons.
+// Fire (claudia.gallery): near-black, bone text, one hot orange. Modern (inference.fluence.cloud):
+// deep night blue, white type, an electric indigo. System (marked.dev): plain black / white that
+// follows the device. Fixed hexes — these themes are not retuned from app-settings.md.
+function solidTheme(light: DesignColorSet, dark: DesignColorSet) {
+  return { light, dark };
+}
+const classicTheme = solidTheme(
+  { bg: '#EEF0F3', surface: '#FFFFFF', border: '#DDE0E5', text: '#111111', muted: '#666666', onAccent: '#FFFFFF', brandLight: '#444444', brand: '#111111', brandDark: '#000000', brandSubtle: '#E4E6EA' },
+  { bg: '#111214', surface: '#1A1B1E', border: '#2A2C30', text: '#F2F3F5', muted: '#9A9DA3', onAccent: '#111111', brandLight: '#D0D2D6', brand: '#F2F3F5', brandDark: '#FFFFFF', brandSubtle: '#232428' },
+);
+function fireTheme(hex: string) {
+  return solidTheme(
+    { bg: '#ECE9E2', surface: '#F5F3EE', border: '#D6D1C6', text: '#141210', muted: '#5F5A52', onAccent: '#141210', brandLight: mix(hex, '#FFFFFF', 0.25), brand: mix(hex, '#000000', 0.12), brandDark: mix(hex, '#000000', 0.25), brandSubtle: mix(hex, '#ECE9E2', 0.82) },
+    { bg: '#0E0D0C', surface: '#181614', border: '#2C2925', text: '#ECE9E2', muted: '#9A958C', onAccent: '#0E0D0C', brandLight: mix(hex, '#FFFFFF', 0.35), brand: hex, brandDark: mix(hex, '#000000', 0.15), brandSubtle: mix(hex, '#0E0D0C', 0.82) },
+  );
+}
+const modernTheme = solidTheme(
+  { bg: '#F6F7FB', surface: '#FFFFFF', border: '#E1E4EE', text: '#0B0D1A', muted: '#5A6075', onAccent: '#FFFFFF', brandLight: '#7C85FF', brand: '#3B46F1', brandDark: '#2C35C9', brandSubtle: '#E8EAFF' },
+  { bg: '#07081A', surface: '#0F1126', border: '#232744', text: '#FFFFFF', muted: '#9AA0BC', onAccent: '#FFFFFF', brandLight: '#8C94FF', brand: '#4F5BFF', brandDark: '#3B46F1', brandSubtle: '#161A3A' },
+);
+const systemTheme = solidTheme(
+  { bg: '#FFFFFF', surface: '#FFFFFF', border: '#E5E5E5', text: '#0A0A0A', muted: '#737373', onAccent: '#FFFFFF', brandLight: '#404040', brand: '#0A0A0A', brandDark: '#262626', brandSubtle: '#F5F5F5' },
+  { bg: '#000000', surface: '#111111', border: '#262626', text: '#FFFFFF', muted: '#A3A3A3', onAccent: '#000000', brandLight: '#D4D4D4', brand: '#FFFFFF', brandDark: '#E5E5E5', brandSubtle: '#1A1A1A' },
+);
 
 // Nebula (DESIGN.md → Themes): singularityhub.com + upcomers.com — true white / true black
 // grounds (never tinted purple), electric violet as the one accent. Its neutrals, type and
@@ -419,9 +447,12 @@ const curiosThemes: Record<CuriosThemeColor, { light: DesignColorSet; dark: Desi
   nebula: nebulaTheme(t.nebula, appSettings.themes.night.nebula ?? t.nebula),
   space: spaceTheme(t.space, appSettings.themes.night.space ?? '#FFFFFF'),
   ocean: curiosTheme(t.ocean, natureDesignSystemThemes.ocean.dark),
-  fire: curiosTheme(t.fire, natureDesignSystemThemes.fire.dark),
+  fire: fireTheme(t.fire),
   borealis: curiosTheme(t.borealis, natureDesignSystemThemes.borealis.dark),
   classic_blue: curiosTheme(t.classic_blue, natureDesignSystemThemes.sky.dark), // our original blue
+  classic: classicTheme,
+  modern: modernTheme,
+  system: systemTheme,
 };
 
 const designSystemThemes: Record<AccentColor, { light: DesignColorSet; dark: DesignColorSet }> = {
@@ -464,6 +495,9 @@ export const accentTemperatureMap: Record<AccentColor, ColorTemperature> = {
   nebula: 'cold',
   space: 'neutral',
   classic_blue: 'cold',
+  classic: 'neutral',
+  modern: 'cold',
+  system: 'neutral',
 };
 
 // Helper function to get current accent colors based on theme and selected color
@@ -552,4 +586,5 @@ export function applyThemeColors(
   root.setAttribute('data-temperature', temperature);
   // Theme-level token overrides (fonts, neutrals, corners) key off this: src/styles/themes.css.
   root.setAttribute('data-accent', accentColor);
+  loadThemeFonts(accentColor);
 }
