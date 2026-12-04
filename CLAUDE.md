@@ -76,6 +76,11 @@ If approaching budget, summarize and start fresh.
 Surface the breach. Do not silently overrun.
 When Task involve expending actual money in paid API specially  RUNPOD or WaveSpeead that are the more expensive please confirm before expend money. 
 
+**RunPod idle limit (GPU bills while it is up):** if a RunPod pod or serverless worker is brought up,
+it may sit idle at most 15 minutes; then stop/terminate the pod (or set the endpoint back to
+`workersMin = 0`, `idleTimeout` ≤ 900 s). Check `currentSpendPerHr` is 0 when the work is done. LTX on
+RunPod stays off (`LTX_RUNPOD` unset) unless the user asks for it.
+
 ## Rule 7 — Surface conflicts, don't average them
 If two patterns contradict, pick one (more recent / more tested).
 Explain why. Flag the other for cleanup.
