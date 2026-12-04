@@ -4,6 +4,7 @@
 
 import { logger } from '../../utils/logger';
 import type { SearxResult, ImageResult } from '../../types';
+import { edgeBearerToken } from '../../lib/edgeAuth';
 
 const BING_SERP_EDGE_FUNCTION_URL = import.meta.env.VITE_BING_REVERSE_IMAGE_API_URL ||
   `${import.meta.env.VITE_SUPABASE_URL || ''}/functions/v1/bing-reverse-image-search`;
@@ -46,7 +47,7 @@ export async function bingReverseImageSearchTool(imageUrl: string, query?: strin
     const response = await fetch(BING_SERP_EDGE_FUNCTION_URL, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Authorization': `Bearer ${await edgeBearerToken()}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ 

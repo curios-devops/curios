@@ -1,5 +1,6 @@
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
+import { edgeBearerToken } from '../../lib/edgeAuth';
 
 const ELEVENLABS_REALTIME_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
 
@@ -73,7 +74,7 @@ async function getRealtimeCredential(): Promise<string | null> {
     const response = await fetch(`${env.supabase.url}/functions/v1/get-elevenlabs-stt-token`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.supabase.anonKey}`,
+        Authorization: `Bearer ${await edgeBearerToken()}`,
         apikey: env.supabase.anonKey,
         'Content-Type': 'application/json',
       },

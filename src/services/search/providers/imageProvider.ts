@@ -7,6 +7,7 @@
 
 import { logger } from '../../../utils/logger';
 import { appSettings } from '../../../config/appSettings';
+import { edgeBearerToken } from '../../../lib/edgeAuth';
 
 const IMAGE_MODEL = appSettings.models.image;
 // 16:9 landscape header still.
@@ -50,7 +51,7 @@ export async function generateHeaderImage(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${anonKey}`,
+        Authorization: `Bearer ${await edgeBearerToken()}`,
       },
       body: JSON.stringify({
         imageGeneration: true,

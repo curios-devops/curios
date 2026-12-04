@@ -125,6 +125,75 @@ export interface ResolveCallerOptions {
   fetchImpl?: typeof fetch;
 }
 
+interface VerifiedUser {
+  ok: true;
+  userId: string;
+  email: string | null;
+}
+
+interface UnverifiedUser {
+  ok: false;
+  status: number;
+  error: string;
+}
+
+// Narration asks once per line; a short cache keeps that from becoming one Auth round trip per line.
+const verifiedTokens = new Map<string, { userId: string; email: string | null; until: number }>();
+const TOKEN_CACHE_MS = 60_000;
+const MAX_CACHED_TOKENS = 2000;
+
+function jwtExpiryMs(token: string): number | null {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const exp = (JSON.parse(atob(payload)) as { exp?: unknown }).exp;
+    return typeof exp === 'number' ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+async function verifyUserToken(
+  token: string,
+  supabaseUrl: string,
+  anonKey: string,
+  fetchImpl: typeof fetch,
+): Promise<VerifiedUser | UnverifiedUser> {
+  if (!isJwtShape(token)) {
+    return { ok: false, status: 401, error: 'Invalid authorization token' };
+  }
+  const now = Date.now();
+  const cached = verifiedTokens.get(token);
+  if (cached && cached.until > now) {
+    return { ok: true, userId: cached.userId, email: cached.email };
+  }
+  if (!supabaseUrl || !anonKey) {
+    return { ok: false, status: 500, error: 'Auth verification environment is not configured' };
+  }
+  try {
+    const res = await fetchImpl(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!res.ok) {
+      return { ok: false, status: 401, error: 'Invalid or expired authorization token' };
+    }
+    const user = (await res.json().catch(() => null)) as { id?: unknown; email?: unknown } | null;
+    const userId = typeof user?.id === 'string' && user.id.trim() ? user.id.trim() : null;
+    if (!userId) {
+      return { ok: false, status: 401, error: 'Invalid user session' };
+    }
+    const email = typeof user?.email === 'string' ? user.email.trim().toLowerCase() : null;
+    if (verifiedTokens.size >= MAX_CACHED_TOKENS) verifiedTokens.clear();
+    const exp = jwtExpiryMs(token);
+    verifiedTokens.set(token, { userId, email, until: Math.min(now + TOKEN_CACHE_MS, exp ?? now + TOKEN_CACHE_MS) });
+    return { ok: true, userId, email };
+  } catch {
+    return { ok: false, status: 502, error: 'Auth verification failed' };
+  }
+}
+
 export async function resolveCaller(
   req: Request,
   env: EnvGetter,
@@ -145,38 +214,21 @@ export async function resolveCaller(
 
   // If a token other than the public anon key is supplied, verify it with Supabase Auth.
   if (!isAnonToken) {
-    if (!isJwtShape(token)) {
-      return { ok: false, status: 401, error: 'Invalid authorization token' };
-    }
-    if (!supabaseUrl || !anonKey) {
-      return { ok: false, status: 500, error: 'Auth verification environment is not configured' };
-    }
-    try {
-      const res = await fetchImpl(`${supabaseUrl}/auth/v1/user`, {
-        headers: {
-          apikey: anonKey,
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      if (!res.ok) {
-        return { ok: false, status: 401, error: 'Invalid or expired authorization token' };
-      }
-      const user = (await res.json().catch(() => null)) as { id?: unknown; email?: unknown } | null;
-      const userId = typeof user?.id === 'string' && user.id.trim() ? user.id.trim() : null;
-      if (!userId) {
-        return { ok: false, status: 401, error: 'Invalid user session' };
-      }
-      const email = typeof user?.email === 'string' ? user.email.trim().toLowerCase() : null;
+    const verified = await verifyUserToken(token, supabaseUrl, anonKey, fetchImpl);
+    if (verified.ok) {
       return {
         ok: true,
         kind: 'user',
-        userId,
-        email,
+        userId: verified.userId,
+        email: verified.email,
         ipHash,
-        actorKey: `user:${userId}`,
+        actorKey: `user:${verified.userId}`,
       };
-    } catch {
-      return { ok: false, status: 502, error: 'Auth verification failed' };
+    }
+    // A token we cannot verify earns exactly what no token earns: guest, where guests are allowed.
+    // The app now sends the session JWT, so a revoked or stale session must not break the screen.
+    if (!allowGuest) {
+      return { ok: false, status: verified.status, error: verified.error };
     }
   }
 
@@ -255,8 +307,60 @@ export function checkRateLimit(
   };
 }
 
+/**
+ * Hourly limits that must survive cold starts and hold across isolates. Counts in Postgres through
+ * consume_edge_rate_limit (migration 20261204120000_edge_rate_limits); until that migration is applied,
+ * or if the database cannot answer, it falls back to this isolate's memory so callers are never locked out.
+ */
+export async function checkDurableRateLimit(
+  env: EnvGetter,
+  namespace: string,
+  actorKey: string,
+  limit: number,
+  windowMs: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RateLimitResult> {
+  const supabaseUrl = (env('SUPABASE_URL') ?? '').trim().replace(/\/+$/, '');
+  const serviceKey = (env('SUPABASE_SERVICE_ROLE_KEY') ?? '').trim();
+  if (supabaseUrl && serviceKey && limit > 0) {
+    try {
+      const res = await fetchImpl(`${supabaseUrl}/rest/v1/rpc/consume_edge_rate_limit`, {
+        method: 'POST',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          p_bucket: namespace,
+          p_actor: actorKey,
+          p_limit: limit,
+          p_window_seconds: Math.ceil(windowMs / 1000),
+        }),
+      });
+      if (res.ok) {
+        const rows = (await res.json().catch(() => null)) as unknown;
+        const row = (Array.isArray(rows) ? rows[0] : rows) as
+          | { allowed?: unknown; remaining?: unknown; retry_after_seconds?: unknown }
+          | null;
+        if (row && typeof row.allowed === 'boolean') {
+          return {
+            allowed: row.allowed,
+            remaining: typeof row.remaining === 'number' ? row.remaining : 0,
+            retryAfterSeconds: Math.max(1, typeof row.retry_after_seconds === 'number' ? row.retry_after_seconds : 1),
+          };
+        }
+      }
+    } catch {
+      // Fall through to the in-memory count.
+    }
+  }
+  return checkRateLimit(namespace, actorKey, limit, windowMs);
+}
+
 export function resetRateLimitsForTests(): void {
   rateBuckets.clear();
+  verifiedTokens.clear();
 }
 
 export function timingSafeEqual(a: string, b: string): boolean {

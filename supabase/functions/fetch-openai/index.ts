@@ -4,6 +4,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 import {
   buildCorsHeaders,
+  checkDurableRateLimit,
   checkRateLimit,
   getAllowedOrigins,
   isOriginAllowed,
@@ -253,10 +254,10 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  // The app sends the anon key even for signed-in viewers, so these "guest" limits cover everyone behind
-  // one IP (a phone carrier's NAT included): sized to stop abuse, not a reader.
+  // Guests are counted per IP, and a phone carrier's NAT puts many readers behind one: sized to stop
+  // abuse, not a reader. Signed-in people send their session JWT and get their own bucket.
   if (caller.kind === "guest") {
-    const perHour = checkRateLimit("fetch-openai:hour", caller.actorKey, 600, 3_600_000);
+    const perHour = await checkDurableRateLimit(env, "fetch-openai:hour", caller.actorKey, 600, 3_600_000);
     if (!perHour.allowed) {
       return new Response(JSON.stringify({ error: "Guest rate limit exceeded" }), {
         status: 429,
@@ -275,7 +276,7 @@ Deno.serve(async (req: Request) => {
     // Check if this is an image generation request
     if (body.imageGeneration) {
       if (caller.kind === "guest") {
-        const imgRate = checkRateLimit("fetch-openai:guest-img", caller.actorKey, 60, 3_600_000);
+        const imgRate = await checkDurableRateLimit(env, "fetch-openai:guest-img", caller.actorKey, 60, 3_600_000);
         if (!imgRate.allowed) {
           return new Response(JSON.stringify({ error: "Guest image generation limit reached" }), {
             status: 429,

@@ -1,4 +1,5 @@
 import { appSettings } from '../../../config/appSettings';
+import { edgeBearerToken } from '../../../lib/edgeAuth';
 // Image Generation Service for Insights Articles
 // Uses OpenAI gpt-image-2 (same model as Movie) via the fetch-openai edge function.
 // Quality lever: 'low' (free/standard) | 'medium' (HD / Pro).
@@ -107,12 +108,13 @@ export async function generateArticleImage(
       throw new Error('Supabase configuration missing (VITE_OPENAI_API_URL or VITE_SUPABASE_ANON_KEY)');
     }
 
+    const bearer = await edgeBearerToken();
     const callEdge = (payload: Record<string, unknown>) =>
       fetch(supabaseEdgeUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabaseAnonKey}`
+          'Authorization': `Bearer ${bearer}`
         },
         body: JSON.stringify(payload)
       });

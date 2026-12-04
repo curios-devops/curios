@@ -5,6 +5,7 @@
 
 import { logger } from '../../utils/logger';
 import type { SearxResult, ImageResult } from '../../types';
+import { edgeBearerToken } from '../../lib/edgeAuth';
 
 const SERP_EDGE_FUNCTION_URL = import.meta.env.VITE_SERP_API_URL ||
   `${import.meta.env.VITE_SUPABASE_URL || ''}/functions/v1/reverse-image-search`;
@@ -47,7 +48,7 @@ export async function googleReverseImageSearchTool(imageUrl: string, query?: str
     const response = await fetch(SERP_EDGE_FUNCTION_URL, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Authorization': `Bearer ${await edgeBearerToken()}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ 

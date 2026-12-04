@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   buildCorsHeaders,
+  checkDurableRateLimit,
   checkRateLimit,
   isOriginAllowed,
   isUuid,
@@ -81,17 +82,42 @@ describe('edge security helpers', () => {
       expect(caller).toEqual({ ok: false, status: 401, error: 'Authentication required' });
     });
 
-    it('rejects forged non-anon JWT tokens when auth endpoint rejects them', async () => {
-      const req = new Request('https://example.com', {
-        headers: { authorization: 'Bearer header.payload.signature' },
-      });
+    it('never grants user access to a forged token: guest where guests are allowed, 401 where they are not', async () => {
+      const forged = () =>
+        new Request('https://example.com', {
+          headers: { authorization: 'Bearer header.payload.signature', 'x-forwarded-for': '203.0.113.10' },
+        });
       const fakeFetch = async () => new Response('unauthorized', { status: 401 });
-      const caller = await resolveCaller(req, baseEnv, { fetchImpl: fakeFetch as typeof fetch });
-      expect(caller).toEqual({
+
+      const asGuest = await resolveCaller(forged(), baseEnv, { fetchImpl: fakeFetch as typeof fetch });
+      expect(asGuest.ok).toBe(true);
+      if (asGuest.ok) {
+        expect(asGuest.kind).toBe('guest');
+        expect(asGuest.userId).toBeNull();
+      }
+
+      const strict = await resolveCaller(forged(), baseEnv, {
+        allowGuest: false,
+        fetchImpl: fakeFetch as typeof fetch,
+      });
+      expect(strict).toEqual({
         ok: false,
         status: 401,
         error: 'Invalid or expired authorization token',
       });
+    });
+
+    it('asks Supabase Auth once per token, so per-line narration does not pay a round trip each line', async () => {
+      let calls = 0;
+      const okFetch = async () => {
+        calls += 1;
+        return new Response(JSON.stringify({ id: 'user-9' }), { status: 200 });
+      };
+      const req = () => new Request('https://example.com', { headers: { authorization: 'Bearer a.b.c' } });
+      await resolveCaller(req(), baseEnv, { fetchImpl: okFetch as typeof fetch });
+      const second = await resolveCaller(req(), baseEnv, { fetchImpl: okFetch as typeof fetch });
+      expect(calls).toBe(1);
+      expect(second.ok && second.kind === 'user' && second.userId).toBe('user-9');
     });
 
     it('verifies real user JWT via Supabase Auth and returns user context', async () => {
@@ -125,6 +151,30 @@ describe('edge security helpers', () => {
       expect(r3.allowed).toBe(false);
       expect(r3.retryAfterSeconds).toBeGreaterThan(0);
       expect(r4.allowed).toBe(true);
+    });
+  });
+
+  describe('checkDurableRateLimit', () => {
+    const dbEnv = makeEnv({ SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-role' });
+
+    it('takes the verdict from Postgres, so a cold start cannot reset an hourly quota', async () => {
+      let sent: { url: string; body: Record<string, unknown> } | null = null;
+      const rpc = async (url: string, init: RequestInit) => {
+        sent = { url, body: JSON.parse(String(init.body)) };
+        return new Response(JSON.stringify([{ allowed: false, remaining: 0, retry_after_seconds: 1200 }]), { status: 200 });
+      };
+      const res = await checkDurableRateLimit(dbEnv, 'tts:hour', 'guest:abc', 600, 3_600_000, rpc as unknown as typeof fetch);
+      expect(res).toEqual({ allowed: false, remaining: 0, retryAfterSeconds: 1200 });
+      expect(sent!.url).toBe('https://proj.supabase.co/rest/v1/rpc/consume_edge_rate_limit');
+      expect(sent!.body).toEqual({ p_bucket: 'tts:hour', p_actor: 'guest:abc', p_limit: 600, p_window_seconds: 3600 });
+    });
+
+    it('falls back to memory when the migration is missing, so guests are never locked out by a 404', async () => {
+      const missing = async () => new Response('not found', { status: 404 });
+      const first = await checkDurableRateLimit(dbEnv, 'tts:hour', 'guest:x', 1, 3_600_000, missing as unknown as typeof fetch);
+      const second = await checkDurableRateLimit(dbEnv, 'tts:hour', 'guest:x', 1, 3_600_000, missing as unknown as typeof fetch);
+      expect(first.allowed).toBe(true);
+      expect(second.allowed).toBe(false);
     });
   });
 

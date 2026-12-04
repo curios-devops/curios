@@ -1,6 +1,7 @@
 import { getMovieModel } from './llm';
 import { searchWithTavily } from '../../../commonService/searchTools/tavilyService.ts';
 import { logger } from '../../../utils/logger.ts';
+import { edgeBearerToken } from '../../../lib/edgeAuth';
 
 export interface CinematicSourceLike {
   title: string;
@@ -79,7 +80,7 @@ async function fetchOpenAI(promptPayload: Record<string, unknown>) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${anonKey}`,
+      Authorization: `Bearer ${await edgeBearerToken()}`,
     },
     body: JSON.stringify({ prompt: JSON.stringify(promptPayload) }),
   });
@@ -122,7 +123,7 @@ async function fetchOpenAIStream(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${anonKey}`,
+      Authorization: `Bearer ${await edgeBearerToken()}`,
     },
     body: JSON.stringify({
       prompt: JSON.stringify({

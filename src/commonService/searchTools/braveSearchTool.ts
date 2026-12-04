@@ -7,6 +7,7 @@ import { logger } from '../../utils/logger';
 import { rateLimitQueue } from '../utils/rateLimit';
 import { paced } from '../utils/enginePacer';
 import type { SearxResult, ImageResult, VideoResult } from '../../types';
+import { edgeBearerToken } from '../../lib/edgeAuth';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const BRAVE_INITIAL_TIMEOUT = 5000; // 5 seconds before starting Tavily race
@@ -64,11 +65,11 @@ function truncateQuery(query: string): string {
  * Calls Brave web search API
  */
 async function callBraveWebSearch(query: string, timeout: number): Promise<Response> {
-  const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const bearer = await edgeBearerToken();
   return paced('brave', () => fetch(`${SUPABASE_URL}/functions/v1/brave-web-search`, {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Authorization': `Bearer ${bearer}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({ query }),
@@ -80,11 +81,11 @@ async function callBraveWebSearch(query: string, timeout: number): Promise<Respo
  * Calls Brave images search API
  */
 async function callBraveImagesSearch(query: string, timeout: number): Promise<Response> {
-  const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const bearer = await edgeBearerToken();
   return paced('brave', () => fetch(`${SUPABASE_URL}/functions/v1/brave-images-search`, {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Authorization': `Bearer ${bearer}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({ query }),

@@ -4,6 +4,7 @@ import type { WebSearchResult } from './webSearchProvider';
 import type { ImageResult, VideoResult } from './mediaSearchProvider';
 import { logger } from '../../../utils/logger';
 import { appSettings } from '../../../config/appSettings';
+import { edgeBearerToken } from '../../../lib/edgeAuth';
 
 export interface SearchContext {
   query: string;
@@ -80,7 +81,7 @@ Language: ${context.locale}`;
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${supabaseAnonKey}`
+        'Authorization': `Bearer ${await edgeBearerToken()}`
       },
       body: JSON.stringify({
         prompt: JSON.stringify({
@@ -290,7 +291,7 @@ export async function streamLLMText(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${supabaseAnonKey}`
+        'Authorization': `Bearer ${await edgeBearerToken()}`
       },
       body: JSON.stringify({
         prompt: JSON.stringify({

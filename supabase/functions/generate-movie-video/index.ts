@@ -27,6 +27,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 import {
   buildCorsHeaders,
+  checkDurableRateLimit,
   checkRateLimit,
   getAllowedOrigins,
   isOriginAllowed,
@@ -532,7 +533,8 @@ serve(async (req) => {
     });
   }
 
-  const genLimit = checkRateLimit(
+  const genLimit = await checkDurableRateLimit(
+    env,
     "movie-video:gen",
     caller.actorKey,
     caller.kind === "user" ? 20 : 10,

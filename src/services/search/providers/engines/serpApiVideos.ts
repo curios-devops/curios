@@ -4,6 +4,7 @@
 
 import type { VideoResult } from '../mediaSearchProvider';
 import { logger } from '../../../../utils/logger';
+import { edgeBearerToken } from '../../../../lib/edgeAuth';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -30,7 +31,7 @@ export async function searchSerpApiVideos(query: string, count = 10): Promise<Vi
     const res = await fetch(`${SUPABASE_URL}/functions/v1/serp-videos-search`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        Authorization: `Bearer ${await edgeBearerToken()}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ query, count }),

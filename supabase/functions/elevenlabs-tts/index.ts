@@ -6,6 +6,7 @@
  */
 import {
   buildCorsHeaders,
+  checkDurableRateLimit,
   checkRateLimit,
   getAllowedOrigins,
   isOriginAllowed,
@@ -75,10 +76,10 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Narration asks for one line at a time and the app sends the anon key even for signed-in viewers:
-    // these limits cover everyone behind one IP, sized so a long Magazine read never goes silent.
+    // Narration asks for one line at a time and guests are counted per IP (many readers can share one):
+    // sized so a long Magazine read never goes silent.
     if (caller.kind === "guest") {
-      const perHour = checkRateLimit("elevenlabs-tts:hour", caller.actorKey, 600, 3_600_000);
+      const perHour = await checkDurableRateLimit(env, "elevenlabs-tts:hour", caller.actorKey, 600, 3_600_000);
       if (!perHour.allowed) {
         return new Response(JSON.stringify({ error: "Guest TTS limit reached" }), {
           status: 429,

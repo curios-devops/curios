@@ -2,6 +2,7 @@ import { SearchResult, ImageResult } from '../utils/types';
 import { API_TIMEOUTS } from '../utils/config';
 import { sanitizeResponse } from '../utils/utils';
 import { paced } from '../utils/enginePacer';
+import { edgeBearerToken } from '../../lib/edgeAuth';
 
 interface TavilyImage {
   url: string;
@@ -50,12 +51,13 @@ export async function searchWithTavily(
         throw new TavilyError('Search query is required');
       }
 
+      const bearer = await edgeBearerToken();
       // Tavily API call — paced per engine (independent from Brave)
       const res = await paced('tavily', () => fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/tavily-search`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${anonKey}`,
+          Authorization: `Bearer ${bearer}`,
         },
         body: JSON.stringify({
           query: query.trim(),

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAccentColor } from '../hooks/useAccentColor.ts';
 import { useLanguage } from '../contexts/LanguageContext.tsx';
 import { formatNewsDate } from '../utils/formatNewsDate.ts';
+import { edgeBearerToken } from '../lib/edgeAuth';
 
 interface NewsArticle {
   title: string;
@@ -52,7 +53,7 @@ export default function Explore() {
             'Content-Type': 'application/json',
             // Send the anon key: the Supabase gateway 401s headerless calls whenever the
             // function is deployed with JWT verification on (its default).
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+            Authorization: `Bearer ${await edgeBearerToken()}`,
             apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
           },
           body: JSON.stringify({
