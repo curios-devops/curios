@@ -33,6 +33,10 @@
   opacity: 0.85;
 }
 html[data-theme='light'] .home-tiles__backlight { opacity: 0.5; }
+@media (max-width: 640px) {
+  html[data-theme='light'] .home-tiles__backlight { opacity: 0.3; }
+  html[data-theme='light'] .home-tiles.home-tiles { --tile-edge: color-mix(in srgb, var(--ui-text-primary) 4%, transparent); background: color-mix(in srgb, var(--ui-text-primary) 3%, var(--ui-bg-primary)); }
+}
 .home-tiles__grid {
   position: absolute;
   inset: 0;
@@ -43,7 +47,7 @@ html[data-theme='light'] .home-tiles__backlight { opacity: 0.5; }
   width: var(--tile, 56px);
   height: var(--tile, 56px);
   transform: translate(-50%, -50%);
-  border-radius: 14%;
+  border-radius: var(--tile-radius, 9px);
   /* Face lit from the top-left; the edge picks up the light as the tile is pulled out. */
   background: linear-gradient(160deg, color-mix(in srgb, var(--ui-text-primary) 4%, var(--tile-face)), var(--tile-face) 60%);
   box-shadow:
@@ -52,6 +56,22 @@ html[data-theme='light'] .home-tiles__backlight { opacity: 0.5; }
   backface-visibility: hidden;
   will-change: transform;
 }
+/* Phones: barely there. The tiles show faintly along the top edge and the upper corners, fade
+   out behind the headline and are gone by the composer. */
+@media (max-width: 640px) {
+  .home-tiles {
+    -webkit-mask-image:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.6) 0, rgb(0 0 0 / 0.22) 110px, transparent 250px),
+      radial-gradient(75% 200px at 50% 230px, transparent 50%, #000 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.6) 0, rgb(0 0 0 / 0.22) 110px, transparent 250px),
+      radial-gradient(75% 200px at 50% 230px, transparent 50%, #000 100%);
+    mask-composite: intersect;
+  }
+  .home-tiles__backlight { opacity: 0.45; }
+}
+
 html[data-theme='light'] .home-tiles {
   --tile-face: color-mix(in srgb, var(--ui-text-primary) 1.5%, var(--ui-bg-primary));
   --tile-edge: color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
