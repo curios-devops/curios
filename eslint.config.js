@@ -17,6 +17,9 @@ export default [
       globals: {
         ...globals.browser,
       },
+      parserOptions: {
+        warnOnUnsupportedTypeScriptVersion: false,
+      },
     },
     settings: {
       react: {

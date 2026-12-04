@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+*.pem
+*.key.json
+*-veo-key.json
+*-sa-key.json
+*.gcp.json
+__pycache__
+*.pyc
