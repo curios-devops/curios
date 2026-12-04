@@ -56,43 +56,6 @@ html[data-accent="terra"] .home-title .home-line:not(.home-title__greeting) {
   font-size: 1.12em;
 }
 
-/* Classic — pen.dev. Cool light gray, white cards, black ink, gray second lines, black pills.
-   Inter, set display-tight; generous rounded corners. */
-html[data-accent="classic"] {
-  --gray-50: 238 240 243;   /* #EEF0F3 page */
-  --gray-100: 228 230 234;
-  --gray-200: 221 224 229;  /* #DDE0E5 line */
-  --gray-300: 196 199 205;
-  --gray-400: 154 157 163;
-  --gray-500: 102 102 102;  /* #666 second line */
-  --gray-600: 77 77 77;
-  --gray-700: 42 44 48;
-  --gray-800: 26 27 30;
-  --gray-900: 17 17 17;     /* #111 ink */
-  --gray-950: 10 10 10;
-  --night-950: 13 14 16;
-  --night-900: 17 18 20;
-  --night-850: 26 27 30;
-  --night-800: 35 36 40;
-  --night-750: 42 44 48;
-  --night-700: 54 56 61;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 24px;
-  --font-display: 'Inter', system-ui, sans-serif;
-  --font-label: 'Inter', system-ui, sans-serif;
-  --label-size: 12px;
-  --label-weight: 500;
-  --label-tracking: 0;
-  --font-ui: 'Inter', system-ui, sans-serif;
-  --home-title-size: clamp(30px, 5vw, 44px);
-  --home-title-weight: 500;
-  --home-title-tracking: -0.03em;
-  --home-title-leading: 1.1;
-  --home-question-color: var(--ui-text-muted);
-}
-html[data-accent="classic"] :is(h1, h2, h3).font-bricolage { font-weight: 500; letter-spacing: -0.025em; }
-
 /* Fire — claudia.gallery. Near-black, bone text, one hot orange. Heavy condensed display, small
    tracked mono labels, square-ish corners. */
 html[data-accent="fire"] {
@@ -210,12 +173,13 @@ html[data-accent="system"] {
   --home-question-color: var(--ui-text-primary);
 }
 html[data-accent="system"] :is(h1, h2, h3).font-bricolage { font-weight: 600; letter-spacing: -0.022em; }
-/* Classic and System keep the Home tiles but drop the color glow: ink only. */
-html:is([data-accent="classic"], [data-accent="system"]) { --home-glow-a: var(--ui-text-primary); --home-glow-b: var(--ui-text-muted); }
+/* System keeps the Home tiles but drops the color glow: ink only. */
+html[data-accent="system"] { --home-glow-a: var(--ui-text-primary); --home-glow-b: var(--ui-text-muted); }
 
 /* ── Theme picker (poffle.app): one card per theme ───────────────────────────────────────────── */
 .theme-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 520px) { .theme-picker:not(.theme-picker--compact) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.theme-picker--compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 520px) { .theme-picker:not(.theme-picker--compact) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .theme-card {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 0; background: none; border: 0; cursor: pointer;

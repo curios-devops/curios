@@ -61,12 +61,12 @@ themes. Read it before writing any UI. Every line here should change what you bu
   Bricolage Grotesque 700, −0.025em.
 - **Body** (`--font-ui`): the device's system font (app-settings `UI_FONT`), Inter optional.
   Body is 1rem; UI copy mostly `text-sm`; nothing below `text-xs` except micro-badges.
-- **Label** (`.label-mono`, `--font-label`): small uppercase section labels ("DESCUBRE"):
-  Geist Mono 11.2px, +2.24px tracking.
+- **Label** (`.label-mono`, `--font-label`): small uppercase labels (status, metadata):
+  Geist Mono 11.2px, +2.24px tracking. Home's section header is not a label (see Home hero).
 - **Mono** (`font-mono`, `--font-mono`): code and data.
 - Two weights do the work: 400 and 500/600; 700 only for display.
 - **Title scale.** Every title takes one of these rows; titles are `font-semibold`, only Display and
-  Headline are bold. Small caps eyebrows ("DESCUBRE", "OVERVIEW") are labels, not titles.
+  Headline are bold. Small caps eyebrows ("OVERVIEW") are labels, not titles.
 
   | Role | Classes | Where |
   |---|---|---|
@@ -109,108 +109,76 @@ themes. Read it before writing any UI. Every line here should change what you bu
   white, 1px ring) slides to the active one, whose icon takes the accent. Scrolls sideways on phones.
   Results pages use it in `TopBar`.
 - **Home hero** (`src/styles/home.css`, after DeepThink / Draftwise / Fastshot, 2026-12): a two-line
-  editorial headline (greeting in secondary ink at 0.56em over the question), a short subtitle, then the
-  composer. The composer floats: glass surface, a hairline ring lit from the top-left into blue → cyan
-  at the bottom, a thin glow line hugging its bottom edge that widens on focus, chip controls (attach,
-  mode) and a send button whose ring carries a slow light only while it waits to be pressed. Behind it,
-  rounded tiles in the page color lit faintly from behind (follows the pointer on desktop, drifts on
-  touch, still with reduced motion). Entrance once per visit: lines rise out of a mask, subtitle and
-  composer lift in, then the glow opens. These are the second and third places the design uses
-  gradients and glow for effect; nothing else on Home may.
-- Home mode menu, every theme: the Tesla Roadster lift-off — four chrome nozzles just outside its
-  left and right edges, all firing down a short dotted core into billowing smoke (white at night,
-  graphite by day), one 3D spin with a small settle wobble, then a slow hover (`.rocket-menu` in
-  `themes.css`; after x.com/almonk/status/2111151330467406148). Monochrome, off with reduced
-  motion. The one place the design uses gradients for effect.
+  editorial headline (greeting over the question), a short subtitle, then the composer. The composer
+  floats: glass surface, a hairline ring lit from the top-left into the glow colors, a thin glow line
+  hugging its bottom edge that widens on focus, chip controls (attach, mode) and a send button whose
+  ring carries a slow light only while it waits to be pressed. Entrance once per visit: lines rise out
+  of a mask, subtitle and composer lift in, then the glow opens. These are the second and third places
+  the design uses gradients and glow for effect; nothing else on Home may.
+  - **Landing vs. return.** Home is the landing page: the big logo mark and the subtitle ("A visual
+    curiosity engine…") show only on the welcome screen (`useWelcomeScreen`: first Home of the visit).
+    Back on Home after another page, only the headline and the composer.
+  - **One quiet type for the rest:** the subtitle's face, size (`text-base sm:text-lg`, 16 / 18px) and
+    muted ink (`.home-subtitle`) are also the composer's text and placeholder, the Discover header
+    ("Discover" / "See all →", sentence case, See all turns ink on hover) and the cookie icon.
+  - **Cookie preferences:** the cookie icon alone, bottom right, muted (ink on hover), on a 70 % page
+    color disc so it reads over cards. Its name is the button's label and tooltip.
+  - **Tile wall** (`HomeTiles.tsx`, after motionsites.ai): rounded tiles (motionsites' size: one unit =
+    min(width, 408) / 6.43, so ≈ 63px tiles on a 1.05 pitch, radius 0.14 unit) in front of a light.
+    The pointer pulls nearby tiles out of the screen — a soft gaussian bump that tilts them like a
+    dome — so the joints open and the light leaks through and catches their edges; a ripple runs out
+    from the headline once on load. CSS 3D, no WebGL; the loop sleeps when nothing moves; flat with
+    reduced motion. Desktop: tiles along the top and the sides, clear behind the headline and the
+    composer, gone before Discover. Phones: barely there — faint at the top edge and upper corners,
+    gone by the composer; a slow virtual pointer drifts in that band at half the pull.
+- **Home mode menu.** Space: the Tesla Roadster lift-off — four chrome nozzles just outside its left
+  and right edges, all firing down a short dotted core into billowing smoke (white at night, graphite by
+  day), one 3D spin with a small settle wobble, then a slow hover (`.rocket-menu` in `themes.css`; after
+  x.com/almonk/status/2111151330467406148). Monochrome, off with reduced motion. Every other theme: a
+  plain dropdown (`.theme-menu`, a short fade; Modern springs in with a little overshoot and blur), and
+  the Auto chip shows the rocket icon instead of the word "Auto".
 
 ## Themes
-A **theme** sits on top of this design and wins over it; whatever it doesn't set is
-inherited from the general tokens above.
-A theme changes **looks only** — colors, fonts, shapes. Controls and settings are the
-same for every theme: Settings (Appearance + Auto, Themes, Language + Auto Detect) and
-the Home `DAY · NIGHT` switch never appear, disappear or change with the theme.
+A **theme** sits on top of this design and wins over it; whatever it doesn't set is inherited from
+the general tokens above. A theme sets the whole look — grounds, accent, fonts, corners, the Home
+title and mode menu — and whether the page is light or dark. Everything else (controls, settings,
+behavior) is identical in every theme.
+
+**Picking one.** Theme cards (`ThemePicker`, after poffle.app): a tiny page per theme (its ground, two
+lines of text, its accent dot), in Settings → Theme and behind the palette button in the header.
+Picking a card sets the theme and its light / dark. The list lives in `src/config/themePresets.ts`;
+fonts a theme needs beyond index.html are fetched only when it is picked (`THEME_FONTS`).
 
 **Which theme a person sees**
-1. Signed-in and picked one in Settings → Themes → that theme (saved in their profile as
-   `theme:<name>`; also remembered on the device).
-2. Otherwise the default theme from `app-settings.md` (`THEME_COLOR`, today Space, in DARK).
-3. Light / dark: their choice in Settings → Appearance, else `app-settings.md` `THEME`
-   (LIGHT / DARK / AUTO = the device). A theme may define its own light/dark variants.
+1. The one they picked (signed in: saved in their profile as `theme:<name>`; also on the device).
+2. Otherwise the default from `app-settings.md` (`THEME_COLOR`, today Space, dark).
+3. A saved theme that was retired maps to its replacement (`RETIRED_THEMES`): Nebula, Sky, Borealis →
+   Modern; Aqua (`ocean`), Classic Blue, Classic → System.
 
-**Accent-only themes** — Aqua (`ocean`) `#1C8BFD`, Fire `#D97757`, Borealis `#12A88C`
-(Classic Blue `#4F6FE0` kept to revert). Purple is Nebula and black & white is Space (below). One base color each (`app-settings.md`); hover and
-tints are derived; everything else is the general design.
+**The five themes** (2026-12-05: Classic was dropped, it overlapped System)
 
-**Terra** — inspired by xerj.org. Overrides in `src/styles/themes.css` and
-`themeColors.ts` (`terraTheme`):
+| Theme | Inspiration | Mode | Ground / ink / muted | Accent | Type | Corners lg / xl / 2xl |
+|---|---|---|---|---|---|---|
+| **Space** | spacex.com, grok.com | dark (Auto: follows the sun) | `#000000` / `#FFFFFF` / `#858585`; light `#FFFFFF` / `#050505` / `#636363` | white / black (no color) | **D-DIN** 700 −0.035em, labels 11px +0.08em | 12 / 16 / 24 |
+| **Terra** | poffle.app | light | paper `#F7F1E8`, card `#FCF8F2`, line `#E6DCCF` / `#1F1C19` / `#6E655B`; dark `#14110E` / `#F3ECE2` / `#9C9184` | copper `#B4643C` (`TERRA`), night `#DE8E62` | **Manrope** 600 −0.055em; the question in **Instrument Serif** italic in the accent | 12 / 16 / 22 |
+| **Fire** | claudia.gallery | dark | `#0E0D0C`, card `#181614`, line `#2C2925` / bone `#ECE9E2` / `#9A958C`; light `#ECE9E2` / `#141210` | hot orange `#F2784B` (`FIRE`) | title **Barlow Condensed** 800 uppercase, greeting in the accent; UI **Archivo**; labels **JetBrains Mono** | 4 / 6 / 8 |
+| **Modern** | inference.fluence.cloud | dark | night blue `#07081A`, card `#0F1126`, line `#232744` / `#FFFFFF` / `#9AA0BC`; light `#F6F7FB` / `#0B0D1A` | electric indigo `#4F5BFF`; glow indigo → `#E0335A` | **Plus Jakarta Sans** 800 −0.035em; labels **Geist Mono** | 10 / 14 / 18 |
+| **System** | marked.dev | the device's | white / `#0A0A0A` / `#737373`; dark black / `#FFFFFF` / `#A3A3A3` | black / white | **Inter** 600 −0.022em | 12 / 16 / 22 |
 
-| | DAY (light) | NIGHT (dark) |
-|---|---|---|
-| Background / surface | paper `#F6F4EE` | `#0B0B0D` / card `#141412` |
-| Ink | `#11120F` | bone `#F4F2EC` |
-| Muted | `#696762` | `#8A8680` |
-| Lines | `#CFCBBF` (faint `#E3DFD4`) | `#3A3836` (faint `#2B2A28`) |
-| Accent | ochre `#7F5200` (`TERRA`) | yellow `#FFC400` (`TERRA_NIGHT`) |
-| Text on accent | paper | `#0B0B0D` |
+- Space only: the `DAY · NIGHT` switch on Home (desktop), the Auto switch in Settings → Theme (DAY from
+  sunrise to sunset at the reader's place via `/api/geo`, 07:00–20:00 when unknown, checked every 5
+  min; picking Day or Night turns it off), the Roadster mode menu, the logo mark hidden
+  (`[data-logo-mark]`), and the Nebula sky (a few tiny stars drifting, `.nebula-sky`) on dark Home.
+- Home glow: Space glows in the CuriosAI blue → cyan; Terra, Fire, Modern in their accent; System in ink.
+- Overrides live in `src/styles/themes.css` (`html[data-accent="<name>"]`, tokens only) and
+  `themeColors.ts` (`spaceTheme`, `terraTheme`, `fireTheme`, `modernTheme`, `systemTheme`).
 
-- Neutrals: a warm gray ladder anchored on those values (`gray-50 #F6F4EE` … `gray-950 #0B0B0D`).
-- Type: display **Big Shoulders Display** 900, tight leading (normal case, not caps);
-  labels **IBM Plex Sans** 600 11px +0.14em; body **Inter**; mono **JetBrains Mono**.
-- Shapes: square — every `rounded-*` except `full` is 2px.
-- Home: the title in display type (`--home-title-*`, ≤46px so it fits one line), the
-  question beat in the accent (xerj's second line); `DAY · NIGHT` top right (desktop).
-- **Auto** (Settings → Appearance, every theme) makes DAY / NIGHT follow the sun: DAY from sunrise
-  to sunset at the reader's place (`/api/geo` coordinates; 07:00–20:00 when unknown), checked every
-  5 min. Off by default for now (the default look is Space dark); picking Day or Night turns it off.
-
-**Nebula** — inspired by singularityhub.com and upcomers.com: futuristic, dark first. Overrides in
-`src/styles/themes.css` and `themeColors.ts` (`nebulaTheme`). It sits on the purple slot in Settings
-(a saved "Space" becomes Nebula).
-
-| | Light | Dark |
-|---|---|---|
-| Background / surface | white `#FFFFFF` | true black `#000000` / card `#141414` |
-| Ink | black `#000000` | white `#FFFFFF` |
-| Muted | `#616161` | `#A3A3A3` |
-| Lines | `#E5E5E5` | `#262626` |
-| Accent | Singularity violet `#6633FF` (`NEBULA`), hover `#4F26D0` | Upcomers violet `#9945FF` (`NEBULA_NIGHT`) |
-| Text on accent | white | white |
-
-- Grounds stay neutral white / black — the violet is only the accent, never a background tint.
-- Neutrals: a pure gray ladder (`gray-50 #FAFAFA` … `gray-950 #000000`).
-- Type: display and body **Figtree** (Singularity), headlines 800 −0.03em; labels and mono **Geist Mono**.
-- Shapes: Upcomers corners — `rounded-lg` 12px, `rounded-xl` 16px, `rounded-2xl` 20px; pills stay full.
-- Background: on the dark Home, a few tiny white stars drift almost imperceptibly (`.nebula-sky`,
-  off with reduced motion). No glow, no lines.
-
-**Space** — inspired by grok.com and x.com: black and white only, no colored accent. Overrides in
-`src/styles/themes.css` and `themeColors.ts` (`spaceTheme`).
-
-| | Light | Dark |
-|---|---|---|
-| Background / surface | white `#FFFFFF` | true black `#000000` / card `#141414` |
-| Ink | `#050505` | white `#FFFFFF` |
-| Muted | `#636363` | `#858585` |
-| Lines | `#DEDEDE` | `#292929` |
-| "Accent" (buttons, active) | black `#050505` (`SPACE`), hover `#292929` | white `#FFFFFF` (`SPACE_NIGHT`), hover `#DEDEDE` |
-| Text on accent | white | `#050505` |
-
-- Neutrals: Grok's pure gray scale (no warm or blue tint).
-- Type (2026-10-23, quieter, after xgenlabs.ai): **D-DIN** (Datto, SIL OFL, self-hosted in
-  `public/fonts/d-din`, Regular + Bold) for display, body and labels; headlines 700 −0.035em; labels
-  small uppercase 11px +0.08em; mono stays **Geist Mono**.
-- Logo: the mark is hidden for now (`[data-logo-mark]`), the "Curios AI" wordmark alone.
-- Background: on the dark Home, the Nebula sky — a few tiny stars drifting almost imperceptibly
-  (`.nebula-sky`, off with reduced motion).
-- Shapes: X / Grok — `rounded-lg` 12px, `rounded-xl` 16px, `rounded-2xl` 24px; pills stay full.
-- Icon: the Auto mode shows the new Roadster (tilted 45° nose-up) instead of the rocket.
-
-**Adding a theme:** a base hex in `app-settings.md` → `THEME_DEFAULTS` / `curiosThemes` in
-`themeColors.ts`; only if it changes more than the accent, an `html[data-accent="<name>"]`
-block in `themes.css` overriding tokens (never component classes) — then document it here.
+**Adding a theme:** a preset in `themePresets.ts` (id, name, mode, card swatch) → its colors in
+`curiosThemes` (`themeColors.ts`) → an `html[data-accent="<name>"]` block in `themes.css` overriding
+tokens (never component classes) and its fonts in `THEME_FONTS` → document it in the table above.
 
 ## Do's and Don'ts
-- Do open the page in light and dark, on the default theme and one accent-only theme,
+- Do open the page in light and dark, on Space and one other theme,
   and compare it to this file.
 - Do take colors, radii and fonts from tokens so themes keep working.
 - Don't add a hex, font, radius or shadow that isn't here — extend the tokens and this file first.

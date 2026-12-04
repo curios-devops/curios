@@ -129,7 +129,7 @@ export default function SearchTextArea({ value, onChange, onKeyDown, className, 
       <div
         aria-hidden
         className={`${textareaClasses} absolute inset-0 pointer-events-none`}
-        style={{ color: 'var(--ui-text-muted)', opacity: 0.6 }}
+        style={{ color: 'var(--ui-text-muted)', opacity: 'var(--placeholder-opacity, 0.6)' }}
       >
         <style>{`
           @keyframes ph-in { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
