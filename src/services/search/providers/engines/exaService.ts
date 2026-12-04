@@ -7,7 +7,7 @@ import type { WebSearchResult } from '../webSearchProvider';
 import { logger } from '../../../../utils/logger';
 import { paced } from '../../../../commonService/utils/enginePacer';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://gpfccicfqynahflehpqo.supabase.co';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 
 /**
  * Search the web via Exa. Returns [] on any failure or if the key is missing,

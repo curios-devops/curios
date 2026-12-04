@@ -5,8 +5,8 @@
 import { logger } from '../../utils/logger';
 import type { SearxResult, ImageResult } from '../../types';
 
-const BING_SERP_EDGE_FUNCTION_URL = import.meta.env.VITE_BING_REVERSE_IMAGE_API_URL || 
-  'https://gpfccicfqynahflehpqo.supabase.co/functions/v1/bing-reverse-image-search';
+const BING_SERP_EDGE_FUNCTION_URL = import.meta.env.VITE_BING_REVERSE_IMAGE_API_URL ||
+  `${import.meta.env.VITE_SUPABASE_URL || ''}/functions/v1/bing-reverse-image-search`;
 const SEARCH_TIMEOUT = 30000; // 30 seconds
 
 export interface BingReverseImageSearchResults {

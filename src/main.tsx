@@ -109,10 +109,10 @@ const FeedPage = lazyRetry(() => import('./services/space/pages/FeedPage.tsx'));
 const TopicPage = lazyRetry(() => import('./services/space/pages/TopicPage.tsx'));
 const Library = lazyRetry(() => import('./mainPages/Library.tsx'));
 const Settings = lazyRetry(() => import('./mainPages/Settings.tsx'));
-const TestPage = lazyRetry(() => import('./pages/test.tsx'));
-const ImageTest = lazyRetry(() => import('./pages/ImageTest.tsx'));
-const SerpApiTest = lazyRetry(() => import('./pages/SerpApiTest'));
-const ReverseImageVsTest = lazyRetry(() => import('./pages/ReverseImageVsTest'));
+const TestPage = import.meta.env.DEV ? lazyRetry(() => import('./pages/test.tsx')) : null;
+const ImageTest = import.meta.env.DEV ? lazyRetry(() => import('./pages/ImageTest.tsx')) : null;
+const SerpApiTest = import.meta.env.DEV ? lazyRetry(() => import('./pages/SerpApiTest')) : null;
+const ReverseImageVsTest = import.meta.env.DEV ? lazyRetry(() => import('./pages/ReverseImageVsTest')) : null;
 // Phase6TestPage removed - obsolete chunk rendering test
 const Policies = lazyRetry(() => import('./mainPages/Policies.tsx'));
 const AuthCallback = lazyRetry(() => import('./components/auth/AuthCallback.tsx'));
@@ -192,10 +192,14 @@ const router = createBrowserRouter(
         { path: '/policies', element: <LazyPageWrapper><Policies /></LazyPageWrapper> },
   { path: '/auth/callback', element: <LazyPageWrapper><AuthCallback /></LazyPageWrapper> },
   { path: '/subscription/success', element: <LazyPageWrapper><SubscriptionSuccess /></LazyPageWrapper> },
-  { path: '/test', element: <LazyPageWrapper><TestPage /></LazyPageWrapper> }
-    ,{ path: '/image-test', element: <LazyPageWrapper><ImageTest /></LazyPageWrapper> }
-    ,{ path: '/serp-test', element: <LazyPageWrapper><SerpApiTest /></LazyPageWrapper> }
-    ,{ path: '/reverse-image-vs', element: <LazyPageWrapper><ReverseImageVsTest /></LazyPageWrapper> }
+  ...(import.meta.env.DEV && TestPage && ImageTest && SerpApiTest && ReverseImageVsTest
+    ? [
+        { path: '/test', element: <LazyPageWrapper><TestPage /></LazyPageWrapper> },
+        { path: '/image-test', element: <LazyPageWrapper><ImageTest /></LazyPageWrapper> },
+        { path: '/serp-test', element: <LazyPageWrapper><SerpApiTest /></LazyPageWrapper> },
+        { path: '/reverse-image-vs', element: <LazyPageWrapper><ReverseImageVsTest /></LazyPageWrapper> },
+      ]
+    : []),
     // phase6-test route removed - obsolete chunk rendering test
       ]
     },

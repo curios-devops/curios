@@ -6,8 +6,8 @@
 import { logger } from '../../utils/logger';
 import type { SearxResult, ImageResult } from '../../types';
 
-const SERP_EDGE_FUNCTION_URL = import.meta.env.VITE_SERP_API_URL || 
-  'https://gpfccicfqynahflehpqo.supabase.co/functions/v1/reverse-image-search';
+const SERP_EDGE_FUNCTION_URL = import.meta.env.VITE_SERP_API_URL ||
+  `${import.meta.env.VITE_SUPABASE_URL || ''}/functions/v1/reverse-image-search`;
 const SEARCH_TIMEOUT = 30000; // 30 seconds
 
 export interface GoogleReverseImageSearchResults {

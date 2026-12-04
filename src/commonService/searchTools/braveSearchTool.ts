@@ -8,7 +8,7 @@ import { rateLimitQueue } from '../utils/rateLimit';
 import { paced } from '../utils/enginePacer';
 import type { SearxResult, ImageResult, VideoResult } from '../../types';
 
-const SUPABASE_URL = 'https://gpfccicfqynahflehpqo.supabase.co';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const BRAVE_INITIAL_TIMEOUT = 5000; // 5 seconds before starting Tavily race
 const BRAVE_MAX_TIMEOUT = 15000; // 15 seconds max total timeout for Brave
 

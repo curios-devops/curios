@@ -61,7 +61,7 @@ export default defineConfig((_: ConfigEnv): UserConfig => {
             'vendor-openai': ['openai'],
             'vendor-supabase': ['@supabase/supabase-js'],
             'vendor-stripe': ['@stripe/stripe-js'],
-            'vendor-utils': ['axios', 'zod'],
+            'vendor-utils': ['zod'],
             
             // Service chunks - separate by domain
             // 'services-search' (legacy search), 'services-research' and 'services-lab' chunks

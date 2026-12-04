@@ -43,7 +43,7 @@ export async function searchBraveImages(query: string): Promise<ImageResult[]> {
   }
 }
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://gpfccicfqynahflehpqo.supabase.co';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 
 /**
  * Lightweight Brave video search: hits the brave-web-search edge function

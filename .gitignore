@@ -12,7 +12,11 @@ dist
 dist-ssr
 *.local
 .env
-.env.local
+.env.*
+!.env.example
+supabase/functions/.env
+supabase/functions/.env.*
+!supabase/functions/.env.example
 
 # MD files
 AGENTS.md
