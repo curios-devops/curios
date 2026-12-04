@@ -119,9 +119,9 @@ const buildShareHtml = ({
 serve((req: Request): Response => {
   const url = new URL(req.url);
   const params = url.searchParams;
-  const query = params.get("query") || DEFAULT_TITLE;
-  const snippet = params.get("snippet") || DEFAULT_DESCRIPTION;
-  const image = params.get("image") || "";
+  const query = (params.get("query") || DEFAULT_TITLE).slice(0, 300);
+  const snippet = (params.get("snippet") || DEFAULT_DESCRIPTION).slice(0, 600);
+  const rawImage = (params.get("image") || "").slice(0, 1024);
 
   const userAgent = req.headers.get("user-agent") || "";
   const acceptHeader = req.headers.get("accept") || "";
@@ -132,7 +132,8 @@ serve((req: Request): Response => {
 
   const title = buildTitle(query);
   const description = buildDescription(query, snippet);
-  const ogImage = image && image.startsWith("http") ? image : FALLBACK_IMAGE;
+  const ogImage = /^https?:\/\//i.test(rawImage) ? escapeHtml(rawImage) : FALLBACK_IMAGE;
+  const image = /^https?:\/\//i.test(rawImage) ? rawImage : "";
 
   // Canonical URL stays on the brand domain (the curiosai.com proxy path).
   const shareUrl = `${BRAND_BASE}?query=${encodeURIComponent(query)}&snippet=${encodeURIComponent(
@@ -165,6 +166,8 @@ serve((req: Request): Response => {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-cache, no-store, must-revalidate",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer-when-downgrade",
       },
     },
   );

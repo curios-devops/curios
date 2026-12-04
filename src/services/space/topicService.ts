@@ -5,6 +5,7 @@
 
 import { logger } from '../../utils/logger';
 import { appSettings } from '../../config/appSettings';
+import { edgeBearerToken } from '../../lib/edgeAuth';
 
 const TOPICS_MODEL = appSettings.models.utility;
 
@@ -45,7 +46,7 @@ export async function deriveTopics(query: string, answer: string): Promise<strin
     const timer = setTimeout(() => controller.abort(), 12000);
     const res = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${anonKey}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await edgeBearerToken()}` },
       body: JSON.stringify({ prompt: JSON.stringify(payload) }),
       signal: controller.signal,
     });

@@ -12,6 +12,7 @@
 // for the "playback" session (Safari 16.4+) and, for older iOS, loop a silent <audio>
 // element, which also moves the page to "playback".
 import { BASE_LEVEL, captionText, levelOf } from './voiceDirection.ts';
+import { edgeBearerToken } from '../../../lib/edgeAuth';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 
@@ -95,7 +96,7 @@ export function tts(text: string, voiceId: string, gender: 'female' | 'male', si
 }
 
 async function synthesize(text: string, voiceId: string, gender: 'female' | 'male', signal: AbortSignal): Promise<ArrayBuffer> {
-  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` };
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${await edgeBearerToken()}` };
   const post = (fn: string, body: object) =>
     fetch(`${SUPABASE_URL}/functions/v1/${fn}`, { method: 'POST', headers, body: JSON.stringify(body), signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${fn} ${r.status}`))));

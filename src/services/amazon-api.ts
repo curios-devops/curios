@@ -1,3 +1,4 @@
+import { edgeBearerToken } from '../lib/edgeAuth';
 /**
  * Amazon Product Search Service
  * Integrates with Amazon Product Advertising API to fetch products
@@ -120,7 +121,7 @@ export async function searchAmazonProducts(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${supabaseAnonKey}`,
+        'Authorization': `Bearer ${await edgeBearerToken()}`,
         'apikey': supabaseAnonKey
       },
       body: JSON.stringify({ query: optimizedQuery, maxResults }),

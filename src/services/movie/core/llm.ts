@@ -1,6 +1,7 @@
 // Thin JSON-mode LLM helper for Movie agents.
 // Mirrors the fetch-openai channel used by cinematic's narrativeFlow (no API key in the client).
 import { appSettings } from '../../../config/appSettings';
+import { edgeBearerToken } from '../../../lib/edgeAuth';
 
 // The current movie's answer model (Luna/Sol/Astra, chosen per question by MovieResults).
 // Module-level because one movie generates at a time and every agent + narrativeFlow share it.
@@ -27,7 +28,7 @@ export async function fetchOpenAI(promptPayload: Record<string, unknown>): Promi
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${anonKey}`,
+      Authorization: `Bearer ${await edgeBearerToken()}`,
     },
     body: JSON.stringify({ prompt: JSON.stringify(promptPayload) }),
   });
@@ -45,7 +46,7 @@ export async function fetchOpenAI(promptPayload: Record<string, unknown>): Promi
 async function fetchOpenAIStreamed(promptPayload: Record<string, unknown>, onText: (soFar: string) => void): Promise<string> {
   const response = await fetch(import.meta.env.VITE_OPENAI_API_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await edgeBearerToken()}` },
     body: JSON.stringify({ prompt: JSON.stringify(promptPayload), stream: true }),
   });
   if (!response.ok || !response.body) throw new Error(`OpenAI streaming edge call failed (${response.status})`);

@@ -6,6 +6,7 @@ import { braveSearchTool } from '../../../../commonService/searchTools/braveSear
 import type { WebSearchResult } from '../webSearchProvider';
 import type { ImageResult, VideoResult } from '../mediaSearchProvider';
 import { paced } from '../../../../commonService/utils/enginePacer';
+import { edgeBearerToken } from '../../../../lib/edgeAuth';
 
 function extractDomain(url: string): string {
   try {
@@ -43,7 +44,7 @@ export async function searchBraveImages(query: string): Promise<ImageResult[]> {
   }
 }
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://gpfccicfqynahflehpqo.supabase.co';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 
 /**
  * Lightweight Brave video search: hits the brave-web-search edge function
@@ -59,10 +60,11 @@ export async function searchBraveVideos(query: string): Promise<VideoResult[]> {
   const timeoutId = setTimeout(() => controller.abort(), 8000);
 
   try {
+    const bearer = await edgeBearerToken();
     const res = await paced('brave', () => fetch(`${SUPABASE_URL}/functions/v1/brave-web-search`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${anonKey}`,
+        Authorization: `Bearer ${bearer}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ query }),

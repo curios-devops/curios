@@ -6,6 +6,7 @@
 
 import { logger } from '../../../../utils/logger';
 import { rateLimitQueue } from '../../../../commonService/utils/rateLimit';
+import { edgeBearerToken } from '../../../../lib/edgeAuth';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -77,7 +78,7 @@ export class GoogleImageService {
         return fetch(`${SUPABASE_URL}/functions/v1/google-images-search`, {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Authorization': `Bearer ${await edgeBearerToken()}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({ query, count, hl, gl })

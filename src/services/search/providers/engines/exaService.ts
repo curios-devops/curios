@@ -6,8 +6,9 @@
 import type { WebSearchResult } from '../webSearchProvider';
 import { logger } from '../../../../utils/logger';
 import { paced } from '../../../../commonService/utils/enginePacer';
+import { edgeBearerToken } from '../../../../lib/edgeAuth';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://gpfccicfqynahflehpqo.supabase.co';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 
 /**
  * Search the web via Exa. Returns [] on any failure or if the key is missing,
@@ -26,11 +27,12 @@ export async function searchExa(query: string, numResults = 10, options: { categ
   const timeoutId = setTimeout(() => controller.abort(), 12000);
 
   try {
+    const bearer = await edgeBearerToken();
     const res = await paced('exa', () => fetch(`${SUPABASE_URL}/functions/v1/exa-search`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${anonKey}`,
+        Authorization: `Bearer ${bearer}`,
       },
       body: JSON.stringify({ query: query.trim(), numResults, ...options }),
       signal: controller.signal,

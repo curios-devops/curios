@@ -7,6 +7,7 @@
 
 import { logger } from '../../../utils/logger';
 import { appSettings } from '../../../config/appSettings';
+import { edgeBearerToken } from '../../../lib/edgeAuth';
 
 export interface ExpandedQueries {
   principal: string;
@@ -54,7 +55,7 @@ Language: ${locale}`;
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${supabaseAnonKey}`,
+        Authorization: `Bearer ${await edgeBearerToken()}`,
       },
       body: JSON.stringify({
         prompt: JSON.stringify({

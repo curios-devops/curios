@@ -12,6 +12,7 @@
 // Body: { "dryRun": true } → only reports what would be deleted / archived.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { deleteSupabaseObjects, storeMedia, supabaseObject } from "../_shared/cloudinary.ts";
+import { timingSafeEqual } from "../_shared/security.ts";
 
 const BUCKET = "movie-assets";
 const GUEST_PREFIXES = ["curios-guest", "guest"];
@@ -123,7 +124,8 @@ async function isAdmin(req: Request) {
 
 // @ts-ignore
 Deno.serve(async (req: Request) => {
-  const bySecret = !!RETENTION_SECRET && req.headers.get("x-retention-secret") === RETENTION_SECRET;
+  const providedSecret = req.headers.get("x-retention-secret") ?? "";
+  const bySecret = !!RETENTION_SECRET && !!providedSecret && timingSafeEqual(providedSecret, RETENTION_SECRET);
   if (!bySecret && !(await isAdmin(req))) {
     return json({ error: "unauthorized" }, 401);
   }

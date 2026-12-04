@@ -19,6 +19,7 @@ import { logger } from '../../../utils/logger';
 import { appSettings } from '../../../config/appSettings';
 import { supabase } from '../../../lib/supabase';
 import type { MagazineSection } from '../../auto/intentRouter.ts';
+import { edgeBearerToken } from '../../../lib/edgeAuth';
 
 export interface StoryRequest {
   query: string;
@@ -288,13 +289,12 @@ Each question must be a single, specific, naturally-phrased question about the t
     const supabaseEdgeUrl = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_OPENAI_API_URL)
       ? import.meta.env.VITE_OPENAI_API_URL
       : 'VITE_OPENAI_API_URL';
-    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
     const response = await fetch(supabaseEdgeUrl, {
       method: 'POST',
       signal: AbortSignal.timeout(10_000), // the angles have a template fallback; never wait long
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${supabaseAnonKey}`
+        'Authorization': `Bearer ${await edgeBearerToken()}`
       },
       body: JSON.stringify({
         prompt: JSON.stringify({

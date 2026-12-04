@@ -1,5 +1,6 @@
 import { logger } from '../../utils/logger';
 import { env } from '../../config/env';
+import { edgeBearerToken } from '../../lib/edgeAuth';
 
 const SUPABASE_URL = env.supabase.url;
 const SUPABASE_ANON_KEY = env.supabase.anonKey;
@@ -22,7 +23,7 @@ export async function transcribeAudio(audioBlob: Blob, language = 'en'): Promise
     const response = await fetch(`${SUPABASE_URL}/functions/v1/whisper-transcription`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Authorization': `Bearer ${await edgeBearerToken()}`,
         'apikey': SUPABASE_ANON_KEY,
         // Note: Do NOT set Content-Type here — the browser sets it with the correct boundary
       },

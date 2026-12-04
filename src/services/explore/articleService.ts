@@ -3,6 +3,7 @@
 import { logger } from '../../utils/logger';
 import { searchWithTavily } from '../../commonService/searchTools/tavilyService';
 import { appSettings } from '../../config/appSettings';
+import { edgeBearerToken } from '../../lib/edgeAuth';
 
 export interface ArticleContent {
   mainContent: string; // AI-generated markdown content
@@ -107,7 +108,7 @@ Today's date: ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'nu
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${supabaseAnonKey}`
+        'Authorization': `Bearer ${await edgeBearerToken()}`
       },
       body: JSON.stringify({
         prompt: JSON.stringify({
