@@ -41,8 +41,8 @@ interface Meter {
 interface Provider { id: string; name: string; section?: string; reachable: boolean | null; meters: Meter[]; note?: string }
 
 // Where each API lives — the .env sections, in order.
-const SECTIONS = ["General", "Search", "Video", "Magazine", "Character", "Otros modos"] as const;
-const SECTION_OF: Record<string, (typeof SECTIONS)[number]> = {
+type Section = "General" | "Search" | "Video" | "Magazine" | "Character" | "Otros modos";
+const SECTION_OF: Record<string, Section> = {
   supabase: "General", openai: "General", gemini: "General", "gemini-studio": "General", stripe: "General", apify: "General",
   serpapi: "Search", "serpapi-news": "Search", tavily: "Search", brave: "Search", exa: "Search", rapidapi: "Search",
   vertex: "Video", runpod: "Video", wavespeed: "Video", pruna: "Video", viggle: "Video", cloudinary: "Video",

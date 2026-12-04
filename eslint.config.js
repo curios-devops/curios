@@ -17,9 +17,6 @@ export default [
       globals: {
         ...globals.browser,
       },
-      parserOptions: {
-        warnOnUnsupportedTypeScriptVersion: false,
-      },
     },
     settings: {
       react: {
@@ -39,7 +36,9 @@ export default [
       // Streaming readers loop with while (true) and break.
       "no-constant-condition": ["error", { checkLoops: false }],
       // A leading underscore marks a deliberately unused name.
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none" }],
+      // Empty interfaces that extend one type are declaration merging (types/trtc-dom.d.ts), not mistakes.
+      "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "with-single-extends" }],
     },
   },
   {
