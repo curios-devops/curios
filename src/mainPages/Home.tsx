@@ -314,9 +314,13 @@ export default function Home() {
               fontSize: 'var(--home-title-size, clamp(34px, 7.2vw, 60px))',
             }}
           />
-          <p className="home-subtitle home-enter mt-4 sm:mt-5 max-w-[34rem] text-center text-base sm:text-lg" style={{ animationDelay: '520ms' }}>
-            {t('homeSubtitle')}
-          </p>
+          {/* Landing only: like the big mark, the subtitle shows on the welcome screen and is gone
+              when the user comes back to Home during the visit. */}
+          {isWelcome && (
+            <p className="home-subtitle home-enter mt-4 sm:mt-5 max-w-[34rem] text-center text-base sm:text-lg" style={{ animationDelay: '520ms' }}>
+              {t('homeSubtitle')}
+            </p>
+          )}
         </div>
         {/* relative z-30: the box's mode menu can open downward over the Discover cards (this
             wrapper's animation transform would otherwise trap it below them). */}

@@ -129,6 +129,14 @@ html[data-theme='light'] .home-tile {
   color: var(--ui-text-muted);
   text-wrap: balance;
 }
+a.home-subtitle:hover { color: var(--ui-text-primary); }
+
+/* The composer writes in the subtitle's type: same face and size (16px, 18px from sm), and its
+   placeholder in the same muted ink. 16px also keeps iOS from zooming in on focus. */
+.home-composer { --placeholder-opacity: 1; }
+.home-composer .ui-search-textarea { font-size: 16px; line-height: 1.5; }
+@media (min-width: 640px) { .home-composer .ui-search-textarea { font-size: 18px; } }
+html .home-composer .ui-search-textarea.ui-search-textarea::placeholder { color: var(--ui-text-muted); opacity: 1; }
 
 /* ── Composer ───────────────────────────────────────────────────────────────────────────────── */
 .home-composer {

@@ -4,7 +4,7 @@ import type { AccentColor } from './themeColors';
  * The themes people pick (Settings, the header picker). A theme sets the whole look — grounds,
  * accent, type, corners — and whether the page is light or dark. Controls and behavior are the
  * same in every theme. Inspirations (DESIGN.md → Themes): Space spacex.com, Terra poffle.app,
- * Classic pen.dev, Fire claudia.gallery, Modern inference.fluence.cloud, System marked.dev.
+ * Fire claudia.gallery, Modern inference.fluence.cloud, System marked.dev.
  */
 export interface ThemePreset {
   id: AccentColor;
@@ -18,7 +18,6 @@ export interface ThemePreset {
 export const THEME_PRESETS: ThemePreset[] = [
   { id: 'space', name: 'Space', mode: 'dark', swatch: { bg: '#000000', line: '#F0F0FA', accent: '#FFFFFF' } },
   { id: 'terra', name: 'Terra', mode: 'light', swatch: { bg: '#F7F1E8', line: '#1F1C19', accent: '#B4643C' } },
-  { id: 'classic', name: 'Classic', mode: 'light', swatch: { bg: '#EEF0F3', line: '#111111', accent: '#111111' } },
   { id: 'fire', name: 'Fire', mode: 'dark', swatch: { bg: '#0E0D0C', line: '#ECE9E2', accent: '#F2784B' } },
   { id: 'modern', name: 'Modern', mode: 'dark', swatch: { bg: '#07081A', line: '#FFFFFF', accent: '#4F5BFF' } },
   { id: 'system', name: 'System', mode: 'system', swatch: { bg: '#FFFFFF', bg2: '#000000', line: '#111111', accent: '#000000' } },
@@ -32,7 +31,8 @@ export const RETIRED_THEMES: Record<string, AccentColor> = {
   nebula: 'modern',
   borealis: 'modern',
   ocean: 'system',
-  classic_blue: 'classic',
+  classic_blue: 'system',
+  classic: 'system',
 };
 
 /** Fonts a theme needs beyond the ones every page loads (index.html); fetched only when picked. */

@@ -67,15 +67,15 @@ export default function HomeDiscovery() {
   return (
     <div className="max-w-[720px] mx-auto px-4 sm:px-8 mt-16 mb-24">
       <div className="flex items-center justify-between mb-5">
-        <h2 className="label-mono" style={{ color: 'var(--accent-primary)' }}>
+        {/* Same type as the Home subtitle: size and muted ink. */}
+        <h2 className="home-subtitle text-base sm:text-lg">
           {t('homeDiscover')}
         </h2>
         <Link
           to="/feed"
-          className="inline-flex items-center gap-1 text-sm font-medium hover:opacity-80 transition-opacity"
-          style={{ color: 'var(--accent-primary)' }}
+          className="home-subtitle inline-flex items-center gap-1 text-base sm:text-lg hover:text-[var(--ui-text-primary)] transition-colors"
         >
-          {t('homeSeeAll')} <ArrowRight size={14} />
+          {t('homeSeeAll')} <ArrowRight className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
         </Link>
       </div>
 

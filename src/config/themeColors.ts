@@ -13,7 +13,7 @@ export type LegacyAccentColor = 'blue' | 'teal' | 'purple' | 'orange' | 'gray';
 
 // 2026 redesign themes (app-settings.md → THEMES). terra/classic_blue are new;
 // ocean is re-tuned (Pamba blue). The old purple 'sky' is gone — Nebula is the purple theme.
-export type CuriosThemeColor = 'terra' | 'nebula' | 'space' | 'ocean' | 'fire' | 'borealis' | 'classic_blue' | 'classic' | 'modern' | 'system';
+export type CuriosThemeColor = 'terra' | 'nebula' | 'space' | 'ocean' | 'fire' | 'borealis' | 'classic_blue' | 'modern' | 'system';
 
 export type AccentColor = NatureAccentColor | LegacyAccentColor | CuriosThemeColor;
 export type ColorTemperature = 'cold' | 'warm' | 'neutral';
@@ -371,17 +371,12 @@ function terraTheme(day: string, night: string): { light: DesignColorSet; dark: 
   };
 }
 
-// Classic (pen.dev): cool light gray ground, white cards, black ink and black pill buttons.
 // Fire (claudia.gallery): near-black, bone text, one hot orange. Modern (inference.fluence.cloud):
 // deep night blue, white type, an electric indigo. System (marked.dev): plain black / white that
 // follows the device. Fixed hexes — these themes are not retuned from app-settings.md.
 function solidTheme(light: DesignColorSet, dark: DesignColorSet) {
   return { light, dark };
 }
-const classicTheme = solidTheme(
-  { bg: '#EEF0F3', surface: '#FFFFFF', border: '#DDE0E5', text: '#111111', muted: '#666666', onAccent: '#FFFFFF', brandLight: '#444444', brand: '#111111', brandDark: '#000000', brandSubtle: '#E4E6EA' },
-  { bg: '#111214', surface: '#1A1B1E', border: '#2A2C30', text: '#F2F3F5', muted: '#9A9DA3', onAccent: '#111111', brandLight: '#D0D2D6', brand: '#F2F3F5', brandDark: '#FFFFFF', brandSubtle: '#232428' },
-);
 function fireTheme(hex: string) {
   return solidTheme(
     { bg: '#ECE9E2', surface: '#F5F3EE', border: '#D6D1C6', text: '#141210', muted: '#5F5A52', onAccent: '#141210', brandLight: mix(hex, '#FFFFFF', 0.25), brand: mix(hex, '#000000', 0.12), brandDark: mix(hex, '#000000', 0.25), brandSubtle: mix(hex, '#ECE9E2', 0.82) },
@@ -450,7 +445,6 @@ const curiosThemes: Record<CuriosThemeColor, { light: DesignColorSet; dark: Desi
   fire: fireTheme(t.fire),
   borealis: curiosTheme(t.borealis, natureDesignSystemThemes.borealis.dark),
   classic_blue: curiosTheme(t.classic_blue, natureDesignSystemThemes.sky.dark), // our original blue
-  classic: classicTheme,
   modern: modernTheme,
   system: systemTheme,
 };
@@ -495,7 +489,6 @@ export const accentTemperatureMap: Record<AccentColor, ColorTemperature> = {
   nebula: 'cold',
   space: 'neutral',
   classic_blue: 'cold',
-  classic: 'neutral',
   modern: 'cold',
   system: 'neutral',
 };
