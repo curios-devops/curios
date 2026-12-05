@@ -5,6 +5,7 @@ import type { ImageResult, VideoResult } from './mediaSearchProvider';
 import { logger } from '../../../utils/logger';
 import { appSettings } from '../../../config/appSettings';
 import { edgeBearerToken } from '../../../lib/edgeAuth';
+import type { AskFileRef } from '../../../utils/askFiles';
 
 export interface SearchContext {
   query: string;
@@ -86,7 +87,13 @@ Language: ${context.locale}`;
       body: JSON.stringify({
         prompt: JSON.stringify({
           input: [
-            { role: 'user', content: userMessage }
+            {
+              role: 'user',
+              content: files.length === 0 ? userMessage : [
+                { type: 'input_text', text: userMessage },
+                ...files.map((f) => ({ type: 'ask_file', path: f.path, name: f.name, mime: f.mime })),
+              ],
+            }
           ],
           model: MODEL,
           tools: [
@@ -205,6 +212,37 @@ Language: ${context.locale}`;
 }
 
 /**
+ * Ask your file: answer from the attached photos / documents (they are the sources; no web
+ * search). Same output contract as generateAnswerStreaming: answer, follow-ups, Know more.
+ */
+export async function generateFileAnswerStreaming(
+  context: { query: string; files: AskFileRef[]; date: string; locale: string; model?: string },
+  onChunk: (chunk: string) => void
+): Promise<{ followUps: string[] }> {
+  const names = context.files.map((f) => `"${f.name}"`).join(', ');
+  const userMessage = `The reader attached ${context.files.length === 1 ? 'this file' : 'these files'}: ${names}.
+Their request: "${context.query}"
+
+Answer from the attached file(s) — they are your sources. If the request is only the file's name or is empty, summarize a document (its purpose, main points and conclusions) or explain what a photo shows and what is interesting about it.
+
+- Open with a short title as a markdown "## " heading, then 2–4 plain sentences with the core answer.
+- Then what fits the request: key findings as 3–5 bullets, an explanation, a comparison, or the exact data asked for. Short paragraphs, concrete language, no filler.
+- Ground every claim in the file(s). Cite inline with the file name in brackets, e.g. [${context.files[0]?.name ?? 'file'}], and a page or section when you can (e.g. [report.pdf p. 12]).
+- If the file(s) don't contain the answer, say so plainly; you may add brief general knowledge, clearly marked as not from the file.
+- About 200–500 words. Emojis: none.
+
+After the answer, add a section "## Follow-up Questions:" with 3–5 questions about the file(s) as a numbered list (1., 2., …).
+
+Finally, on its own last line: "## Know more: {label}" — a short action label (max ~7 words) for the most interesting idea in the file(s) worth going deeper into.
+
+Today's date: ${context.date}
+Language: ${context.locale}`;
+
+  const fullText = await streamLLMText(userMessage, 1800, onChunk, 90000, context.model, 'low', context.files);
+  return { followUps: extractFollowUps(fullText) };
+}
+
+/**
  * "Know more" progressive expansion: continues the same article one level
  * deeper, assuming the reader has read everything above. Streams the new
  * section and returns the next contextual label (recursive expansion).
@@ -274,7 +312,9 @@ export async function streamLLMText(
   timeoutMs = 60000,
   model: string = MODEL,
   // 'minimal' cuts gpt-5 latency ~3x for short, live outputs (Character mode).
-  reasoningEffort: 'minimal' | 'low' = 'low'
+  reasoningEffort: 'minimal' | 'low' = 'low',
+  // Ask your file: attached photos / documents, sent with the message (fetch-openai signs them).
+  files: AskFileRef[] = []
 ): Promise<string> {
   const supabaseEdgeUrl = import.meta.env.VITE_OPENAI_API_URL;
   const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -296,7 +336,13 @@ export async function streamLLMText(
       body: JSON.stringify({
         prompt: JSON.stringify({
           input: [
-            { role: 'user', content: userMessage }
+            {
+              role: 'user',
+              content: files.length === 0 ? userMessage : [
+                { type: 'input_text', text: userMessage },
+                ...files.map((f) => ({ type: 'ask_file', path: f.path, name: f.name, mime: f.mime })),
+              ],
+            }
           ],
           model,
           max_output_tokens: maxOutputTokens,

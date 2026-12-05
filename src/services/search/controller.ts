@@ -3,7 +3,8 @@
 
 import { executeWebSearch } from './providers/webSearchProvider';
 import { searchImages, searchVideos, type ImageResult } from './providers/mediaSearchProvider';
-import { generateAnswer, generateAnswerStreaming, extractFollowUps } from './providers/llmProvider';
+import { generateAnswer, generateAnswerStreaming, generateFileAnswerStreaming, extractFollowUps } from './providers/llmProvider';
+import type { AskFileRef } from '../../utils/askFiles';
 import { expandQuery } from './deep/queryExpansion';
 import { executeDeepRetrieval } from './deep/deepRetrieval';
 import { generateDeepAnswerStreaming } from './deep/deepSynthesis';
@@ -326,6 +327,26 @@ export async function executeFastSearchStreaming(
     });
     throw error;
   }
+}
+
+/**
+ * Ask your file: the attached photos / documents are the sources, so there is no web,
+ * image or video search — one streaming answer from the files.
+ */
+export async function executeAskFilesStreaming(
+  request: FastSearchRequest & { files: AskFileRef[] },
+  onChunk: (chunk: string) => void
+): Promise<Omit<FastSearchResponse, 'answer'>> {
+  const { query, locale = 'en', files } = request;
+  logger.info('FastSearch: answering from files', { fileCount: files.length });
+  const { followUps } = await generateFileAnswerStreaming({
+    query,
+    files,
+    model: await request.model,
+    date: new Date().toISOString().split('T')[0],
+    locale,
+  }, onChunk);
+  return { sources: [], images: [], videos: [], followUps: followUps.length ? followUps : generateDynamicFollowUps(query) };
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   isOriginAllowed,
   resolveCaller,
 } from "../_shared/security.ts";
+import { ASK_FILES_BUCKET, AskFileError, resolveAskFiles } from "./askFiles.ts";
 
 // @ts-ignore: Deno.env is available in Supabase Edge Functions runtime
 const env = (k: string) => Deno.env.get(k);
@@ -47,13 +48,29 @@ function normalizeReasoning(model: string, reasoning: { effort?: string } | unde
   return { effort };
 }
 
-function normalizeResponsesInput(messages: Array<{ role?: string; content?: unknown }>): Array<{ role: string; content: string }> {
+const isMediaBlock = (item: unknown) =>
+  !!item && typeof item === 'object' && ['input_image', 'input_file'].includes(String((item as { type?: unknown }).type));
+
+function normalizeResponsesInput(messages: Array<{ role?: string; content?: unknown }>): Array<{ role: string; content: unknown }> {
   return messages.map((message) => {
     const role = typeof message?.role === 'string' ? message.role : 'user';
     const rawContent = message?.content;
 
     if (typeof rawContent === 'string') {
       return { role, content: rawContent };
+    }
+
+    // Ask your file: keep images and files (signed by resolveAskFiles) next to the text.
+    if (Array.isArray(rawContent) && rawContent.some(isMediaBlock)) {
+      return {
+        role,
+        content: rawContent.map((item) => {
+          if (isMediaBlock(item)) return item;
+          if (typeof item === 'string') return { type: 'input_text', text: item };
+          const text = item && typeof item === 'object' ? (item as { text?: unknown }).text : '';
+          return { type: 'input_text', text: typeof text === 'string' ? text : '' };
+        }),
+      };
     }
 
     if (Array.isArray(rawContent)) {
@@ -473,7 +490,29 @@ Deno.serve(async (req: Request) => {
     const normalizedMessages = parsedPrompt.messages || parsedPrompt.input || [{ role: "user", content: String(prompt) }];
 
     if (useResponsesApi) {
-      payload.input = normalizeResponsesInput(normalizedMessages);
+      // Ask your file: sign the attached photos / documents (private ask-files bucket).
+      let withFiles = normalizedMessages;
+      if (JSON.stringify(normalizedMessages).includes('"ask_file"')) try {
+        const storage = createClient(env("SUPABASE_URL") ?? "", env("SUPABASE_SERVICE_ROLE_KEY") ?? "").storage.from(ASK_FILES_BUCKET);
+        const guestMb = Number(env("UPLOAD_MAX_MB_GUEST")) || 3;
+        withFiles = await resolveAskFiles(
+          normalizedMessages,
+          async (path, seconds) => (await storage.createSignedUrl(path, seconds)).data?.signedUrl ?? null,
+          async (url) => {
+            const head = await fetch(url, { method: "HEAD" }).catch(() => null);
+            const len = Number(head?.headers.get("content-length"));
+            return Number.isFinite(len) && len > 0 ? len : null;
+          },
+          caller.kind === "guest" ? guestMb * 1024 * 1024 : null,
+        );
+      } catch (e) {
+        const status = e instanceof AskFileError ? e.status : 500;
+        return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "File error" }), {
+          status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      payload.input = normalizeResponsesInput(withFiles);
     } else {
       payload.messages = normalizedMessages;
     }

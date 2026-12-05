@@ -23,6 +23,10 @@ const optionalEnvVars = {
   VITE_ELEVENLABS_STT_MODEL_ID: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ELEVENLABS_STT_MODEL_ID : '') || '',
   // How many discovery cards show on the Home page (finite strip, anti-doomscroll).
   VITE_HOME_FEED_COUNT: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_HOME_FEED_COUNT : '') || '',
+  // Max size (MB) of one uploaded document, per account: guest / free / paid.
+  VITE_UPLOAD_MAX_MB_GUEST: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_UPLOAD_MAX_MB_GUEST : '') || '',
+  VITE_UPLOAD_MAX_MB_FREE: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_UPLOAD_MAX_MB_FREE : '') || '',
+  VITE_UPLOAD_MAX_MB_PRO: (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_UPLOAD_MAX_MB_PRO : '') || '',
 } as const;
 
 // Validate required environment variables
@@ -66,5 +70,11 @@ export const env = {
   home: {
     // Finite Home discovery strip size; tune via VITE_HOME_FEED_COUNT without code changes.
     feedCount: Math.max(1, parseInt(optionalEnvVars.VITE_HOME_FEED_COUNT, 10) || 9),
-  }
+  },
+  // Ask your file: per-document size caps in MB (the ask-files bucket's hard limit is 20 MB).
+  uploads: {
+    maxMbGuest: Math.max(0.1, parseFloat(optionalEnvVars.VITE_UPLOAD_MAX_MB_GUEST) || 3),
+    maxMbFree: Math.max(0.1, parseFloat(optionalEnvVars.VITE_UPLOAD_MAX_MB_FREE) || 5),
+    maxMbPro: Math.min(20, Math.max(0.1, parseFloat(optionalEnvVars.VITE_UPLOAD_MAX_MB_PRO) || 20)),
+  },
 } as const;

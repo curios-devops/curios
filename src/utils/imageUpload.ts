@@ -71,28 +71,6 @@ export async function uploadImageToStorage(file: File): Promise<string> {
 }
 
 /**
- * Uploads multiple images and returns their public URLs
- * @param files Array of image files to upload
- * @returns Array of public URLs
- */
-export async function uploadMultipleImages(files: File[]): Promise<string[]> {
-  logger.info('Uploading multiple images', { count: files.length });
-
-  const uploadPromises = files.map(file => uploadImageToStorage(file));
-  
-  try {
-    const urls = await Promise.all(uploadPromises);
-    logger.info('Multiple images uploaded successfully', { count: urls.length });
-    return urls;
-  } catch (error) {
-    logger.error('Multiple image upload failed', { 
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    throw error;
-  }
-}
-
-/**
  * Deletes an image from Supabase Storage
  * @param publicUrl Public URL of the image to delete
  */
