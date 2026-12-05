@@ -1,0 +1,20 @@
+{
+  "maps": "Mapas",
+  "mapsAsk": "Pergunte o que quiser",
+  "mapsFinding": "Procurando os melhores lugares…",
+  "mapsWriting": "Escrevendo mais sobre isso…",
+  "mapsDirections": "Como chegar",
+  "mapsOpenAt": "Aberto às {time}",
+  "mapsOpenNow": "Aberto agora",
+  "mapsClosedAt": "Fechado às {time}",
+  "mapsClosedNow": "Fechado agora",
+  "mapsHoursUnknown": "Horário desconhecido, confirme antes de ir",
+  "mapsWalk": "{n} min a pé",
+  "mapsBack": "Voltar",
+  "mapsNoLocation": "Ative a localização para ver lugares perto de você.",
+  "mapsNothing": "Não encontrei nada por aqui. Tente outra pergunta.",
+  "mapsNoPlace": "Não encontrei esse lugar no mapa.",
+  "mapsError": "O mapa não conseguiu responder agora. Tente de novo.",
+  "mapsOutdoor": "Esplanada",
+  "mapsWebsite": "Site"
+}

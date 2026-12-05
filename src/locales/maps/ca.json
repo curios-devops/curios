@@ -1,0 +1,20 @@
+{
+  "maps": "Mapes",
+  "mapsAsk": "Pregunta el que vulguis",
+  "mapsFinding": "Buscant els millors llocs…",
+  "mapsWriting": "Escrivint-ne més…",
+  "mapsDirections": "Com arribar-hi",
+  "mapsOpenAt": "Obert a les {time}",
+  "mapsOpenNow": "Obert ara",
+  "mapsClosedAt": "Tancat a les {time}",
+  "mapsClosedNow": "Tancat ara",
+  "mapsHoursUnknown": "Horari desconegut, comprova-ho abans d'anar-hi",
+  "mapsWalk": "{n} min a peu",
+  "mapsBack": "Tornar",
+  "mapsNoLocation": "Activa la ubicació per veure llocs a prop teu.",
+  "mapsNothing": "No he trobat res per aquí. Prova una altra pregunta.",
+  "mapsNoPlace": "No he trobat aquest lloc al mapa.",
+  "mapsError": "El mapa no ha pogut respondre ara. Torna-ho a provar.",
+  "mapsOutdoor": "Terrassa",
+  "mapsWebsite": "Lloc web"
+}

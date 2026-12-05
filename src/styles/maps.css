@@ -1,0 +1,59 @@
+/* AI map (/maps-results). Colours: Map tokens in DESIGN.md (area fills/inks come inline from
+   AREA_COLORS); everything else is theme tokens. */
+
+.maps-page { position: fixed; inset: 0; z-index: 200; background: var(--ui-bg-primary); color: var(--ui-text-primary); font-family: var(--font-ui); overflow: hidden; }
+.maps-canvas { position: absolute; inset: 0; }
+.maps-canvas .maplibregl-ctrl-attrib { font-size: 9px; background: color-mix(in srgb, var(--ui-bg-primary) 70%, transparent); color: var(--ui-text-muted); }
+.maps-canvas .maplibregl-ctrl-attrib a { color: var(--ui-text-muted); }
+
+/* Title: the place, quiet capitals at the top. */
+.maps-title { font-family: var(--font-label, var(--font-ui)); font-weight: 600; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-text-secondary); text-shadow: 0 0 8px var(--ui-bg-primary); }
+
+.maps-chip { background: color-mix(in srgb, var(--ui-bg-primary) 80%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--ui-border-subtle); color: var(--ui-text-secondary); }
+
+/* Searching: a magnifying ring wanders over the area while the model works. */
+.maps-search-ring { position: absolute; left: 50%; top: 42%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 9999px; pointer-events: none;
+  border: 3px solid color-mix(in srgb, var(--ui-bg-primary) 90%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--ui-bg-primary) 35%, transparent) 0%, color-mix(in srgb, var(--ui-bg-primary) 10%, transparent) 70%);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle), 0 8px 30px color-mix(in srgb, var(--ui-text-primary) 12%, transparent);
+  animation: maps-wander 5.5s ease-in-out infinite, maps-fade-in 400ms ease-out both; }
+@keyframes maps-wander {
+  0% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(-70px, -50px) scale(1.06); }
+  50% { transform: translate(55px, -85px) scale(0.96); }
+  75% { transform: translate(40px, 45px) scale(1.04); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+/* Dots appear as the model's tokens stream; labels slide in once laid out. */
+.maps-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 9999px; pointer-events: none; animation: maps-pop 420ms cubic-bezier(.34,1.56,.64,1) both; }
+.maps-icon { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 9999px; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 2px var(--ui-bg-primary), 0 2px 6px color-mix(in srgb, var(--ui-text-primary) 18%, transparent); animation: maps-pop 380ms cubic-bezier(.34,1.56,.64,1) both; cursor: pointer; }
+.maps-icon:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.maps-label { position: absolute; font-size: 10px; line-height: 12px; color: var(--ui-text-secondary); text-shadow: 0 0 3px var(--ui-bg-primary), 0 0 6px var(--ui-bg-primary); animation: maps-fade-in 500ms ease-out both; white-space: nowrap; transition: left 300ms ease, top 300ms ease; cursor: pointer; }
+.maps-label b { font-family: var(--font-label, var(--font-ui)); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ui-text-primary); font-size: 9.5px; }
+.maps-label i { font-style: italic; color: var(--ui-text-muted); }
+.maps-leaders path { fill: none; stroke: var(--ui-text-muted); stroke-width: 1; opacity: 0.7; animation: maps-fade-in 600ms ease-out both; }
+.maps-me { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 9999px; background: var(--accent-primary); box-shadow: 0 0 0 3px var(--ui-bg-primary), 0 0 0 10px color-mix(in srgb, var(--accent-primary) 22%, transparent); pointer-events: none; }
+
+@keyframes maps-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes maps-fade-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* Chat over the map. */
+.maps-bubble-user { background: color-mix(in srgb, var(--accent-primary) 12%, var(--ui-bg-primary)); color: var(--accent-primary); }
+.maps-bubble-answer { background: color-mix(in srgb, var(--ui-bg-primary) 88%, transparent); backdrop-filter: blur(10px); border: 1px solid var(--ui-border-subtle); color: var(--ui-text-primary); box-shadow: var(--ui-shadow-soft); animation: maps-fade-in 300ms ease-out both; }
+.maps-mark { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer; }
+.maps-typing span { display: inline-block; width: 5px; height: 5px; margin: 0 2px; border-radius: 9999px; background: var(--ui-text-muted); animation: maps-typing 1.2s infinite ease-in-out; }
+.maps-typing span:nth-child(2) { animation-delay: .15s; }
+.maps-typing span:nth-child(3) { animation-delay: .3s; }
+@keyframes maps-typing { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.maps-shimmer { background: linear-gradient(90deg, var(--ui-text-muted) 0%, var(--ui-text-primary) 50%, var(--ui-text-muted) 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: maps-shimmer 1.6s linear infinite; }
+@keyframes maps-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Place card: slides up from the bottom. */
+.maps-sheet { animation: maps-sheet-up 380ms cubic-bezier(.2,.9,.3,1) both; background: var(--ui-bg-primary); box-shadow: var(--ui-shadow-elevated); }
+@keyframes maps-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .maps-search-ring, .maps-dot, .maps-icon, .maps-label, .maps-sheet, .maps-shimmer, .maps-typing span { animation: none; }
+}

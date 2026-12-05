@@ -91,6 +91,7 @@ function MovieRoute() {
 // Games 🎮: game fact sheet; queries that don't name a game fall back to the games list inside it.
 const GameFactPage = lazyRetry(() => import('./services/games/pages/GameFactPage.tsx'));
 const MusicFactPage = lazyRetry(() => import('./services/music/pages/MusicFactPage.tsx'));
+const MapsPage = lazyRetry(() => import('./services/maps/pages/MapsPage.tsx'));
 const SongPage = lazyRetry(() => import('./services/music/song/SongPage.tsx'));
 const ExplainSongPage = lazyRetry(() => import('./services/music/song/ExplainSongPage.tsx'));
 const TelePage = lazyRetry(() => import('./services/telemetry/TelePage.tsx'));
@@ -176,6 +177,7 @@ const router = createBrowserRouter(
         { path: '/movie-results', element: <LazyPageWrapper><MovieRoute /></LazyPageWrapper> },
         { path: '/games-results', element: <LazyPageWrapper><GameFactPage /></LazyPageWrapper> },
         { path: '/music-results', element: <LazyPageWrapper><MusicFactPage /></LazyPageWrapper> },
+        { path: '/maps-results', element: <LazyPageWrapper><MapsPage /></LazyPageWrapper> },
         { path: '/song/:id', element: <LazyPageWrapper><SongPage /></LazyPageWrapper> },
         { path: '/song-explain', element: <LazyPageWrapper><ExplainSongPage /></LazyPageWrapper> },
         { path: '/arcade', element: <LazyPageWrapper><ArcadeCatalog /></LazyPageWrapper> },

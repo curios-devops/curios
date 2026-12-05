@@ -177,6 +177,32 @@ fonts a theme needs beyond index.html are fetched only when it is picked (`THEME
 `curiosThemes` (`themeColors.ts`) → an `html[data-accent="<name>"]` block in `themes.css` overriding
 tokens (never component classes) and its fonts in `THEME_FONTS` → document it in the table above.
 
+## Map (AI map, `/maps-results`)
+
+The AI map is drawn for each question (MapLibre + OpenFreeMap tiles, `src/services/maps/`). Its
+colours are map-only tokens, in `mapStyle.ts`; UI around it (chips, chat, sheet) uses theme tokens.
+
+**Base map** (Terra paper by day, Terra night after dark; `data-theme` decides):
+
+| Token | Light | Dark |
+|---|---|---|
+| land | `#F7F1E8` | `#14110E` |
+| water | `#D6E3E0` | `#1B2424` |
+| park / wood | `#E2E9D2` / `#E7EBD9` | `#1A1F17` / `#1B1F18` |
+| building | `#EFE6D9` | `#1E1A16` |
+| road / casing | `#FCF8F2` / `#E6DCCF` | `#2A241E` / `#221D18` |
+| label / water label / halo | `#6E655B` / `#7F9A96` / `#F7F1E8` | `#9C9184` / `#5E7472` / `#14110E` |
+
+**Area palette** (fill at 55% over the map; ink for icons and the answer's underlines), assigned in
+this order, never cycled into new hues: pink `#F2A7C3`/`#C2477A`, orange `#F5B98B`/`#C0682C`,
+violet `#B7A6EE`/`#6A55C9`, yellow `#F3D77E`/`#A88414`, green `#A8D69B`/`#4E8C3F`,
+blue `#9CC3EE`/`#3C78B8`, coral `#F19C8F`/`#B8493B`, teal `#8CCFC2`/`#2F8C7C`.
+
+- Labels: name in the label font, 9.5px bold capitals; note 10px italic muted; a 1px bowed pointer
+  in muted ink when a label sits away from its icon. Icons: 26px discs in the area fill, ink glyph.
+- Motion: camera flies (1.8 s), search ring wanders, dots pop (420 ms), shapes swell (750 ms,
+  ease-out-back), labels fade in; all off under `prefers-reduced-motion`.
+
 ## Do's and Don'ts
 - Do open the page in light and dark, on Space and one other theme,
   and compare it to this file.

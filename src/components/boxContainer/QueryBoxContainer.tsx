@@ -23,6 +23,7 @@ const BUY_PROBABILITY_THRESHOLD = 0.5;
 const MOVIE_PROBABILITY_THRESHOLD = 0.5;
 const MUSIC_PROBABILITY_THRESHOLD = 0.5;
 const GAME_PROBABILITY_THRESHOLD = 0.5;
+const MAPS_PROBABILITY_THRESHOLD = 0.5;
 import { warmMovieGpu } from '../../services/movie/warmupService.ts';
 import { unlockFilmNarrator } from '../../services/movie/audio/paragraphNarrator.ts';
 
@@ -99,6 +100,8 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
         return '/games-results';
       case 'music':
         return '/music-results';
+      case 'maps':
+        return '/maps-results';
       case 'character':
         return '/character';
       case 'avatar':
@@ -182,10 +185,13 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
       const isMusic = !buyIntentDetected && !isMovie && (intent.musicProbability ?? 0) >= MUSIC_PROBABILITY_THRESHOLD;
       // Games 🎮 (a video game or franchise) — same call, after music.
       const isGame = !buyIntentDetected && !isMovie && !isMusic && (intent.gameProbability ?? 0) >= GAME_PROBABILITY_THRESHOLD;
+      // Maps 🗺️ (places, nearby, open later, where to stay, trips) — same call, after games.
+      const isMaps = !buyIntentDetected && !isMovie && !isMusic && !isGame && (intent.mapsProbability ?? 0) >= MAPS_PROBABILITY_THRESHOLD;
       resolvedMode = buyIntentDetected ? 'fastsearch'
         : isMovie ? 'movie'
         : isMusic ? 'music'
         : isGame ? 'games'
+        : isMaps ? 'maps'
         : intent.mode === 'search' ? 'fastsearch'
         : intent.mode;
       setIsRouting(false);
