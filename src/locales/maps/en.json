@@ -1,0 +1,20 @@
+{
+  "maps": "Maps",
+  "mapsAsk": "Ask anything",
+  "mapsFinding": "Finding the best spots…",
+  "mapsWriting": "Writing more about it…",
+  "mapsDirections": "Directions",
+  "mapsOpenAt": "Open at {time}",
+  "mapsOpenNow": "Open now",
+  "mapsClosedAt": "Closed at {time}",
+  "mapsClosedNow": "Closed now",
+  "mapsHoursUnknown": "Hours unknown — check before going",
+  "mapsWalk": "{n} min walk",
+  "mapsBack": "Back",
+  "mapsNoLocation": "Turn on location to see places near you.",
+  "mapsNothing": "Nothing found around here. Try another question.",
+  "mapsNoPlace": "I couldn't find that place on the map.",
+  "mapsError": "The map couldn't answer right now. Try again.",
+  "mapsOutdoor": "Terrace",
+  "mapsWebsite": "Website"
+}

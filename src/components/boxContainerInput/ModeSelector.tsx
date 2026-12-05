@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Clapperboard, Film, Rotate3d, Search, PersonStanding, Popcorn, Gamepad2, Music, ChevronDown, ChevronUp } from 'lucide-react';
+import { BookOpen, Clapperboard, Film, Rotate3d, Search, PersonStanding, Popcorn, Gamepad2, Music, Map, ChevronDown, ChevronUp } from 'lucide-react';
 import AutoModeIcon from '../icons/AutoModeIcon.tsx';
 import { useTranslation } from '../../hooks/useTranslation.ts';
 import { useAccentColor } from '../../hooks/useAccentColor.ts';
 
 // 'movies' = Movie 🍿 forced on (TEMPORARY test entry; normally Movie is auto-detected inside Video/Auto).
-export type ModeType = 'auto' | 'search' | 'stories' | 'movie' | 'clips' | 'immersion' | 'movies' | 'games' | 'music' | 'character' | 'avatar' | 'fastsearch';
+export type ModeType = 'auto' | 'search' | 'stories' | 'movie' | 'clips' | 'immersion' | 'movies' | 'games' | 'music' | 'maps' | 'character' | 'avatar' | 'fastsearch';
 
 interface Mode {
   id: ModeType;
@@ -15,11 +15,13 @@ interface Mode {
 
 // 'fastsearch' is the new primary "Search" (default). Legacy 'search' is kept in
 // the type for old routes but is no longer offered in the dropdown.
-// The menu shows Auto, Search, Video, Clips, Immersion, Magazine and Character; "More" opens the rest. Auto
+// The menu shows Auto, Search, Maps, Video, Clips, Immersion, Magazine and Character; "More" opens the rest. Auto
 // reaches every mode by itself (movies, games and music included).
 const modes: Mode[] = [
   { id: 'auto', label: 'auto', icon: AutoModeIcon }, // the Roadster on the Space theme
   { id: 'fastsearch', label: 'search', icon: Search },
+  // Maps: the answer drawn on an AI map (areas, places, open hours, distance, weather).
+  { id: 'maps', label: 'maps', icon: Map },
   // Video = Movie mode (question → explainer video); Cinematic was merged into it.
   { id: 'movie', label: 'video', icon: Film },
   // Clips: the moment of a real video (YouTube, a film scene) that answers, and you can talk to it.

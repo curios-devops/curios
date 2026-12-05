@@ -1,0 +1,20 @@
+{
+  "maps": "マップ",
+  "mapsAsk": "なんでも聞いてください",
+  "mapsFinding": "おすすめの場所を探しています…",
+  "mapsWriting": "詳しく書いています…",
+  "mapsDirections": "経路",
+  "mapsOpenAt": "{time}に営業中",
+  "mapsOpenNow": "営業中",
+  "mapsClosedAt": "{time}は閉店",
+  "mapsClosedNow": "閉店中",
+  "mapsHoursUnknown": "営業時間不明 — 行く前に確認を",
+  "mapsWalk": "徒歩{n}分",
+  "mapsBack": "戻る",
+  "mapsNoLocation": "近くの場所を見るには位置情報をオンにしてください。",
+  "mapsNothing": "この周辺では見つかりませんでした。別の質問をどうぞ。",
+  "mapsNoPlace": "その場所が地図で見つかりませんでした。",
+  "mapsError": "地図が今は答えられませんでした。もう一度お試しください。",
+  "mapsOutdoor": "テラス席",
+  "mapsWebsite": "ウェブサイト"
+}

@@ -1,0 +1,20 @@
+{
+  "maps": "Mapas",
+  "mapsAsk": "Pregunta lo que quieras",
+  "mapsFinding": "Buscando los mejores lugares…",
+  "mapsWriting": "Escribiendo más sobre esto…",
+  "mapsDirections": "Cómo llegar",
+  "mapsOpenAt": "Abierto a las {time}",
+  "mapsOpenNow": "Abierto ahora",
+  "mapsClosedAt": "Cerrado a las {time}",
+  "mapsClosedNow": "Cerrado ahora",
+  "mapsHoursUnknown": "Horario desconocido, confírmalo antes de ir",
+  "mapsWalk": "{n} min a pie",
+  "mapsBack": "Volver",
+  "mapsNoLocation": "Activa la ubicación para ver lugares cerca de ti.",
+  "mapsNothing": "No encontré nada por aquí. Prueba con otra pregunta.",
+  "mapsNoPlace": "No encontré ese lugar en el mapa.",
+  "mapsError": "El mapa no pudo responder ahora. Inténtalo de nuevo.",
+  "mapsOutdoor": "Terraza",
+  "mapsWebsite": "Sitio web"
+}

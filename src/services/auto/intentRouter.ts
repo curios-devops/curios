@@ -15,12 +15,13 @@ export interface AutoDecision {
   musicProbability: number | null;
   /** Decisions video-game probability (Games 🎮); null when the server fell back. */
   gameProbability: number | null;
+  mapsProbability: number | null;
   /** The question's language (an app language code or "other"); null when unknown. */
   language: string | null;
 }
 
 const CLASSIFY_TIMEOUT_MS = 3000;
-const FALLBACK: AutoDecision = { mode: 'search', buyProbability: null, movieProbability: null, musicProbability: null, gameProbability: null, language: null };
+const FALLBACK: AutoDecision = { mode: 'search', buyProbability: null, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, language: null };
 
 // Classify a free-text query into a target mode for Auto mode (OpenAI Decisions API server-side).
 // Degrades gracefully to 'search' on any error or timeout — Auto must never block the user.
@@ -33,8 +34,8 @@ export async function classifyIntent(query: string): Promise<AutoDecision> {
       .invoke('classify-intent', { body: { query: trimmed } })
       .then(({ data, error }): AutoDecision => {
         if (error) throw error;
-        const d = data as { mode?: string; buyProbability?: number | null; movieProbability?: number | null; musicProbability?: number | null; gameProbability?: number | null; tier?: QuestionTier | null; language?: string | null; backend?: string } | null;
-        logger.info('[Auto] intent', { mode: d?.mode, buy: d?.buyProbability, movie: d?.movieProbability, music: d?.musicProbability, game: d?.gameProbability, tier: d?.tier, backend: d?.backend });
+        const d = data as { mode?: string; buyProbability?: number | null; movieProbability?: number | null; musicProbability?: number | null; gameProbability?: number | null; mapsProbability?: number | null; tier?: QuestionTier | null; language?: string | null; backend?: string } | null;
+        logger.info('[Auto] intent', { mode: d?.mode, buy: d?.buyProbability, movie: d?.movieProbability, music: d?.musicProbability, game: d?.gameProbability, maps: d?.mapsProbability, tier: d?.tier, backend: d?.backend });
         // The same call rated difficulty — cache it so the destination page doesn't ask again.
         rememberTier(trimmed, d?.tier ?? null);
         const mode = d?.mode;
@@ -44,6 +45,7 @@ export async function classifyIntent(query: string): Promise<AutoDecision> {
           movieProbability: typeof d?.movieProbability === 'number' ? d.movieProbability : null,
           musicProbability: typeof d?.musicProbability === 'number' ? d.musicProbability : null,
           gameProbability: typeof d?.gameProbability === 'number' ? d.gameProbability : null,
+          mapsProbability: typeof d?.mapsProbability === 'number' ? d.mapsProbability : null,
           language: typeof d?.language === 'string' ? d.language : null,
         };
       });
