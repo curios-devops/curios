@@ -5,7 +5,8 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, ChevronLeft, ChevronRight, Link2, FileText, ArrowRight } from 'lucide-react';
 import { ImagesCarousel, ImagesGrid } from '../../../components/results/ImageGallery.tsx';
-import { executeFastSearchStreaming, executeDeepFastSearchStreaming } from '../controller';
+import { executeFastSearchStreaming, executeDeepFastSearchStreaming, executeAskFilesStreaming } from '../controller';
+import { decodeAskFiles } from '../../../utils/askFiles';
 import { generateExpansionStreaming, extractKnowMoreLabel } from '../providers/llmProvider';
 import type { FastSearchResponse } from '../controller';
 import { exportDeepSearchPdf } from '../utils/exportPdf';
@@ -135,6 +136,8 @@ export default function FastSearchResults() {
   // re-detecting. Absent for an explicitly-selected Search (or a direct/shared URL),
   // which self-detects below, in parallel with the main search workflow.
   const buyIntentConfirmed = searchParams.get('buy') === '1';
+  // Ask your file: attached photos / documents (private ask-files refs) are the sources.
+  const filesParam = searchParams.get('files') || '';
 
   const { getModel, answerModel, continueWithAstra } = useAnswerModel(query);
   const forcedAstra = searchParams.get('tier') === 'astra';
@@ -145,7 +148,7 @@ export default function FastSearchResults() {
   const answerCardRef = useRef<HTMLDivElement | null>(null);
   const runKeyRef = useRef<string>('');
   // This search, as cached for the visit (see the restore at the top of the search effect).
-  const cacheKey = `${query}|${wantsDeep}|${forcedAstra}`;
+  const cacheKey = `${query}|${wantsDeep}|${forcedAstra}|${filesParam}`;
 
   const [searchStartTime] = useState(() => getCached(cacheKey)?.at ?? Date.now());
   const [timeAgo, setTimeAgo] = useState('just now');
@@ -202,7 +205,7 @@ export default function FastSearchResults() {
 
     // Guard against duplicate execution (StrictMode / re-renders) to avoid
     // firing the same search twice.
-    const runKey = `${query}|${wantsDeep}|${forcedAstra}`;
+    const runKey = `${query}|${wantsDeep}|${forcedAstra}|${filesParam}`;
     if (runKeyRef.current === runKey) return;
     runKeyRef.current = runKey;
 
@@ -250,7 +253,10 @@ export default function FastSearchResults() {
             .then((result) => { if (result.success) setSponsorProducts(result.products); })
             .catch(() => undefined);
 
-        if (buyIntentConfirmed) {
+        const askFiles = decodeAskFiles(filesParam);
+        if (askFiles.length > 0) {
+          // Asking about a file: no sponsor products.
+        } else if (buyIntentConfirmed) {
           void fetchSponsorProducts();
         } else {
           void resolveBuyIntent(query).then((result) => {
@@ -262,7 +268,7 @@ export default function FastSearchResults() {
 
         // No gating here: Pro access is gated (and the credit consumed) by the
         // Ask Deeper toggle. Entering search just runs the requested tier.
-        const deep = wantsDeep;
+        const deep = wantsDeep && askFiles.length === 0;
         setEffectiveDeep(deep);
 
         let isFirstChunk = true;
@@ -290,7 +296,12 @@ export default function FastSearchResults() {
         // secondary "Images" tab now (the carousel shows products instead), so
         // skip SerpAPI here and go straight to Brave — the sponsor carousel's
         // own Amazon lookup already spent this query's SerpAPI quota.
-        const response = deep
+        const response = askFiles.length > 0
+          ? await executeAskFilesStreaming(
+              { query, locale, files: askFiles, model: getModel().then((m) => m.model) },
+              onChunk
+            )
+          : deep
           ? await executeDeepFastSearchStreaming(
               // One model up from the plain answer's (rated without spending a credit).
               { query, locale, skipSerpApiImages: buyIntentConfirmed, model: decideTier(query).then((tier) => stepUp(tier === 'easy' ? appSettings.models.luna : appSettings.models.sol)) },
@@ -348,7 +359,7 @@ export default function FastSearchResults() {
     // Only re-run when the query or requested tier changes; other deps (navigate,
     // state setters) are stable/intentionally omitted.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, wantsDeep, forcedAstra]);
+  }, [query, wantsDeep, forcedAstra, filesParam]);
 
   // Keep the finished search (and each "Know more" section, header image, saved node…) for
   // the visit, so coming back to it doesn't search again.

@@ -1,6 +1,7 @@
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { FileText, X } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
+import { ASK_FILE_ACCEPT, PHOTO_MAX_MB, askFileMime, documentCapMb, isPhoto } from '../../utils/askFiles';
 
 export type ReverseImageAttachment = {
   id: string;
@@ -8,6 +9,8 @@ export type ReverseImageAttachment = {
   url: string;
   name: string;
   size: number;
+  /** Resolved MIME (photo or document). */
+  mime: string;
 };
 
 type ReverseImageSearchProps = {
@@ -16,6 +19,8 @@ type ReverseImageSearchProps = {
   maxTotalSizeMB?: number;
   onChange?: (attachments: ReverseImageAttachment[]) => void;
   session?: Session | null;
+  /** Paid account: documents up to env.uploads.maxMbPro. */
+  isPro?: boolean;
   onSignInRequired?: () => void;
 };
 
@@ -26,7 +31,6 @@ export interface ReverseImageSearchHandle {
 
 const BYTES_IN_MB = 1024 * 1024;
 
-const allowedMimeTypes = new Set(["image/png", "image/jpeg"]);
 
 function formatBytes(size: number) {
   if (size < 1024) return `${size} B`;
@@ -49,6 +53,7 @@ const ReverseImageSearch = React.forwardRef<ReverseImageSearchHandle, ReverseIma
       maxTotalSizeMB = 10,
       onChange,
       session,
+      isPro = false,
       onSignInRequired,
     },
     ref,
@@ -58,8 +63,11 @@ const ReverseImageSearch = React.forwardRef<ReverseImageSearchHandle, ReverseIma
     const [error, setError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const maxFileSizeBytes = useMemo(() => maxFileSizeMB * BYTES_IN_MB, [maxFileSizeMB]);
-    const maxTotalSizeBytes = useMemo(() => maxTotalSizeMB * BYTES_IN_MB, [maxTotalSizeMB]);
+    // A paid account's one large document must fit in the combined limit too.
+    const maxTotalSizeBytes = useMemo(
+      () => Math.max(maxTotalSizeMB, documentCapMb({ signedIn: !!session, isPro })) * BYTES_IN_MB,
+      [maxTotalSizeMB, session, isPro],
+    );
 
     const totalSize = useMemo(
       () => attachments.reduce((sum, attachment) => sum + attachment.size, 0),
@@ -115,21 +123,23 @@ const ReverseImageSearch = React.forwardRef<ReverseImageSearchHandle, ReverseIma
           break;
         }
 
-        // Validate file type
-        if (!allowedMimeTypes.has(file.type)) {
-          errors.push('Only PNG and JPEG images are allowed.');
+        // Validate file type: photos, or a document (PDF, Word, PowerPoint, Excel, CSV, text)
+        const mime = askFileMime(file);
+        if (!mime) {
+          errors.push('Use a photo (PNG, JPEG, WEBP) or a PDF, Word, PowerPoint, Excel, CSV or text file.');
           continue;
         }
 
-        // Validate individual file size
-        if (file.size > maxFileSizeBytes) {
-          errors.push(`${file.name} is larger than ${maxFileSizeMB} MB.`);
+        // Validate individual file size: photos keep their cap, documents are capped per account
+        const capMB = isPhoto(mime) ? Math.min(maxFileSizeMB, PHOTO_MAX_MB) : documentCapMb({ signedIn: !isGuest, isPro });
+        if (file.size > capMB * BYTES_IN_MB) {
+          errors.push(`${file.name} is larger than ${capMB} MB.`);
           continue;
         }
 
         // Validate total size
         if (currentTotal + file.size > maxTotalSizeBytes) {
-          errors.push(`Selected images exceed the ${maxTotalSizeMB} MB combined limit.`);
+          errors.push(`Selected files exceed the ${Math.round(maxTotalSizeBytes / BYTES_IN_MB)} MB combined limit.`);
           break;
         }
 
@@ -140,6 +150,7 @@ const ReverseImageSearch = React.forwardRef<ReverseImageSearchHandle, ReverseIma
           url: URL.createObjectURL(file),
           name: file.name,
           size: file.size,
+          mime,
         });
 
         currentTotal += file.size;
@@ -189,7 +200,7 @@ const ReverseImageSearch = React.forwardRef<ReverseImageSearchHandle, ReverseIma
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg"
+          accept={ASK_FILE_ACCEPT}
           multiple
           className="hidden"
           onChange={handleInputChange}
@@ -204,11 +215,17 @@ const ReverseImageSearch = React.forwardRef<ReverseImageSearchHandle, ReverseIma
                   className="flex-shrink-0 flex items-center gap-3 bg-gray-100 dark:bg-[#383838] rounded-xl px-3 py-2 min-w-[200px] max-w-xs relative"
                 >
                   <div className="w-12 h-12 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-600 bg-white dark:bg-night-750">
-                    <img
-                      src={attachment.url}
-                      alt={attachment.name}
-                      className="w-full h-full object-cover"
-                    />
+                    {isPhoto(attachment.mime) ? (
+                      <img
+                        src={attachment.url}
+                        alt={attachment.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[var(--ui-text-muted)]">
+                        <FileText size={20} aria-hidden />
+                      </div>
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
@@ -226,7 +243,7 @@ const ReverseImageSearch = React.forwardRef<ReverseImageSearchHandle, ReverseIma
                       removeAttachment(attachment.id);
                     }}
                     className="flex-shrink-0 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors cursor-pointer"
-                    aria-label="Remove image"
+                    aria-label="Remove file"
                     tabIndex={0}
                   >
                     <X size={16} />

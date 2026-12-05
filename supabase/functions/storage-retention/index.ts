@@ -16,6 +16,9 @@ import { timingSafeEqual } from "../_shared/security.ts";
 
 const BUCKET = "movie-assets";
 const GUEST_PREFIXES = ["curios-guest", "guest"];
+// Ask your file: attached photos / documents are only needed for the answer at hand.
+const ASK_FILES_BUCKET = "ask-files";
+const ASK_FILES_RETENTION_DAYS = 1;
 const RETENTION_DAYS = 7; // was 30: guest frames (~2 MB PNGs, ~30 a day) filled the 1 GB plan in three weeks
 
 // @ts-ignore
@@ -33,9 +36,9 @@ const headers = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "
 type Obj = { path: string; size: number; createdAt: string };
 
 // Recursively list every file under `prefix` (folders come back with id === null).
-async function listAll(prefix: string, out: Obj[] = []): Promise<Obj[]> {
+async function listAll(prefix: string, out: Obj[] = [], bucket = BUCKET): Promise<Obj[]> {
   for (let offset = 0; ; offset += 1000) {
-    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${BUCKET}`, {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${bucket}`, {
       method: "POST",
       headers,
       body: JSON.stringify({ prefix, limit: 1000, offset }),
@@ -44,7 +47,7 @@ async function listAll(prefix: string, out: Obj[] = []): Promise<Obj[]> {
     const items = await res.json();
     for (const it of items) {
       const path = `${prefix}/${it.name}`;
-      if (it.id === null) await listAll(path, out);
+      if (it.id === null) await listAll(path, out, bucket);
       else out.push({ path, size: it.metadata?.size ?? 0, createdAt: it.created_at });
     }
     if (items.length < 1000) break;
@@ -136,18 +139,28 @@ Deno.serve(async (req: Request) => {
     const files: Obj[] = [];
     for (const p of GUEST_PREFIXES) await listAll(p, files);
     const expired = files.filter((f) => new Date(f.createdAt).getTime() < cutoff);
+    const askCutoff = Date.now() - ASK_FILES_RETENTION_DAYS * 864e5;
+    // A missing bucket (migration not applied yet) must not stop the main cleanup.
+    const askExpired = (await listAll("uploads", [], ASK_FILES_BUCKET).catch(() => [] as Obj[])).filter((f) => new Date(f.createdAt).getTime() < askCutoff);
 
-    let deleted = 0;
-    if (!dryRun) {
-      for (let i = 0; i < expired.length; i += 100) {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}`, {
+    const remove = async (bucket: string, objs: Obj[]) => {
+      let n = 0;
+      for (let i = 0; i < objs.length; i += 100) {
+        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}`, {
           method: "DELETE",
           headers,
-          body: JSON.stringify({ prefixes: expired.slice(i, i + 100).map((f) => f.path) }),
+          body: JSON.stringify({ prefixes: objs.slice(i, i + 100).map((f) => f.path) }),
         });
         if (!res.ok) throw new Error(`delete failed: ${res.status} ${await res.text()}`);
-        deleted += (await res.json()).length;
+        n += (await res.json()).length;
       }
+      return n;
+    };
+    let deleted = 0;
+    let askFilesDeleted = 0;
+    if (!dryRun) {
+      deleted = await remove(BUCKET, expired);
+      askFilesDeleted = await remove(ASK_FILES_BUCKET, askExpired);
     }
 
     const summary = {
@@ -157,6 +170,7 @@ Deno.serve(async (req: Request) => {
       expired: expired.length,
       expiredMB: +(expired.reduce((s, f) => s + f.size, 0) / 1048576).toFixed(1),
       deleted,
+      askFiles: { expired: askExpired.length, deleted: askFilesDeleted },
       archived: await archiveCreations(dryRun).catch((e) => ({ error: String(e) })),
     };
     console.log("storage-retention", summary);

@@ -8,7 +8,8 @@ import ButtonBar from './ButtonBar.tsx';
 import SignInModal from '../auth/SignInModal.tsx';
 import { useSession } from '../../hooks/useSession.ts';
 import { useTranslation } from '../../hooks/useTranslation.ts';
-import { uploadMultipleImages } from '../../utils/imageUpload.ts';
+import { uploadAskFile, encodeAskFiles, type AskFileRef } from '../../utils/askFiles.ts';
+import { useSubscription } from '../../hooks/useSubscription.ts';
 import { logger } from '../../utils/logger.ts';
 import { useVoiceRecording } from '../../hooks/useVoiceRecording.ts';
 import { transcribeAudioWithFallback } from '../../services/stt/transcriptionService.ts';
@@ -47,6 +48,7 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
   const attachMenuRef = useRef<HTMLDivElement>(null);
   const reverseImageRef = useRef<ReverseImageSearchHandle>(null);
   const { session } = useSession();
+  const { subscription } = useSubscription(session);
   const { autoDetect, followQuestion, currentLanguage } = useLanguage();
   const { isRecording, startRecording, stopRecording } = useVoiceRecording();
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -134,19 +136,18 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
     const languageCheck = autoDetect && trimmedQuery && !routedByDecisions ? detectLanguage(trimmedQuery) : null;
     let questionLanguage: string | null = null;
 
-    // Upload images to get public URLs (if any)
-    let imageUrls: string[] = [];
+    // Ask your file: photos and documents go to the private ask-files bucket; Search reads
+    // them (through fetch-openai) as the sources of the answer.
+    let fileRefs: AskFileRef[] = [];
     if (hasImages) {
       try {
-        logger.info('Uploading images for reverse search', { count: imageAttachments.length });
-        const files = imageAttachments.map(att => att.file);
-        imageUrls = await uploadMultipleImages(files);
-        logger.info('Images uploaded successfully', { urls: imageUrls });
+        logger.info('Uploading files to ask about', { count: imageAttachments.length });
+        fileRefs = await Promise.all(imageAttachments.map((att) => uploadAskFile(att.file)));
       } catch (error) {
-        logger.error('Image upload failed', { error });
+        logger.error('File upload failed', { error });
         // TODO: Show error notification to user
-        console.error('Failed to upload images:', error);
-        return; // Don't proceed if image upload fails
+        console.error('Failed to upload files:', error);
+        return; // Don't proceed if the upload fails
       }
     }
 
@@ -156,42 +157,40 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
     let buyIntentDetected = false;
     // Movie 🍿: a film query in Auto or Video goes straight to Video with movie behavior —
     // local detection, so Auto also skips the router call. Other modes are left as chosen.
-    let isMovie = selectedMode === 'movies' ||
+    let isMovie = (selectedMode === 'movies' && !hasImages) ||
       ((selectedMode === 'auto' || selectedMode === 'movie') && !hasImages && isMovieQuery(trimmedQuery));
     if (isMovie) {
       resolvedMode = 'movie';
       warmMovieGpu();
+    } else if (hasImages) {
+      // Attached files are the sources: Search answers from them, in any mode.
+      resolvedMode = 'fastsearch';
     } else if (selectedMode === 'auto') {
-      if (hasImages) {
-        // Images always mean reverse-image search — skip classification.
-        resolvedMode = 'fastsearch';
-      } else {
-        setIsRouting(true);
-        // One Decisions API call answers both the mode and buy intent. Only when it fell back
-        // (buyProbability null) do we run the local heuristic resolver. For now the sponsor
-        // carousel only lives in Search, so a confirmed buy intent always wins the route.
-        const intent = await classifyIntent(trimmedQuery);
-        questionLanguage = intent.language;
-        buyIntentDetected = intent.buyProbability !== null
-          ? intent.buyProbability >= BUY_PROBABILITY_THRESHOLD
-          : (await resolveBuyIntent(trimmedQuery)).isBuyIntent;
-        // Movie 🍿 the local list missed (any title, actor, director, showtimes…).
-        // Buying (e.g. merch, tickets deals) keeps priority for the sponsor carousel.
-        isMovie = !buyIntentDetected && (intent.movieProbability ?? 0) >= MOVIE_PROBABILITY_THRESHOLD;
-        // Music 🎵 (a song, singer, band or album) — same call, after buying and films.
-        const isMusic = !buyIntentDetected && !isMovie && (intent.musicProbability ?? 0) >= MUSIC_PROBABILITY_THRESHOLD;
-        // Games 🎮 (a video game or franchise) — same call, after music.
-        const isGame = !buyIntentDetected && !isMovie && !isMusic && (intent.gameProbability ?? 0) >= GAME_PROBABILITY_THRESHOLD;
-        resolvedMode = buyIntentDetected ? 'fastsearch'
-          : isMovie ? 'movie'
-          : isMusic ? 'music'
-          : isGame ? 'games'
-          : intent.mode === 'search' ? 'fastsearch'
-          : intent.mode;
-        setIsRouting(false);
-        // Auto picked Movie → wake the video GPU now, before navigation.
-        if (resolvedMode === 'movie') warmMovieGpu();
-      }
+      setIsRouting(true);
+      // One Decisions API call answers both the mode and buy intent. Only when it fell back
+      // (buyProbability null) do we run the local heuristic resolver. For now the sponsor
+      // carousel only lives in Search, so a confirmed buy intent always wins the route.
+      const intent = await classifyIntent(trimmedQuery);
+      questionLanguage = intent.language;
+      buyIntentDetected = intent.buyProbability !== null
+        ? intent.buyProbability >= BUY_PROBABILITY_THRESHOLD
+        : (await resolveBuyIntent(trimmedQuery)).isBuyIntent;
+      // Movie 🍿 the local list missed (any title, actor, director, showtimes…).
+      // Buying (e.g. merch, tickets deals) keeps priority for the sponsor carousel.
+      isMovie = !buyIntentDetected && (intent.movieProbability ?? 0) >= MOVIE_PROBABILITY_THRESHOLD;
+      // Music 🎵 (a song, singer, band or album) — same call, after buying and films.
+      const isMusic = !buyIntentDetected && !isMovie && (intent.musicProbability ?? 0) >= MUSIC_PROBABILITY_THRESHOLD;
+      // Games 🎮 (a video game or franchise) — same call, after music.
+      const isGame = !buyIntentDetected && !isMovie && !isMusic && (intent.gameProbability ?? 0) >= GAME_PROBABILITY_THRESHOLD;
+      resolvedMode = buyIntentDetected ? 'fastsearch'
+        : isMovie ? 'movie'
+        : isMusic ? 'music'
+        : isGame ? 'games'
+        : intent.mode === 'search' ? 'fastsearch'
+        : intent.mode;
+      setIsRouting(false);
+      // Auto picked Movie → wake the video GPU now, before navigation.
+      if (resolvedMode === 'movie') warmMovieGpu();
     }
 
     // The interface switches to the question's language before the results page opens.
@@ -201,7 +200,7 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
     const route = getModeRoute(resolvedMode);
 
     // Pass image URLs as URL parameters (comma-separated)
-    const imageParam = imageUrls.length > 0 ? `&images=${encodeURIComponent(imageUrls.join(','))}` : '';
+    const filesParam = fileRefs.length > 0 ? `&files=${encodeAskFiles(fileRefs)}` : '';
     // Already-confirmed buy intent → tell the Search page so it doesn't re-detect
     // (explicit "Search" mode selections still self-detect on the results page).
     const buyParam = buyIntentDetected ? '&buy=1' : '';
@@ -210,7 +209,9 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
     // Launched — drop the saved draft so we don't restore a stale query later.
     try { sessionStorage.removeItem('home_search_draft'); } catch { /* ignore */ }
 
-    navigate(`${route}${route.includes('?') ? '&' : '?'}q=${encodeURIComponent(trimmedQuery)}${imageParam}${buyParam}${movieParam}`);
+    // No question with a file: the file's name stands in (Search summarizes or describes it).
+    const askedQuery = trimmedQuery || fileRefs.map((f) => f.name).join(', ');
+    navigate(`${route}${route.includes('?') ? '&' : '?'}q=${encodeURIComponent(askedQuery)}${filesParam}${buyParam}${movieParam}`);
   };
 
   // Enter no longer launches the search — it inserts a newline (use the arrow
@@ -267,6 +268,7 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
           ref={reverseImageRef}
           onChange={setImageAttachments}
           session={session}
+          isPro={!!subscription?.isPro}
           onSignInRequired={() => {
             setSignInContext('reverse-image');
             setShowSignInModal(true);
