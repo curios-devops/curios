@@ -33,10 +33,12 @@ import { useWelcomeScreen } from '../hooks/useWelcomeScreen.ts';
 /** The Christmas C: the map palette's green ink (DESIGN.md → Map, AREA_COLORS). */
 const CHRISTMAS_GREEN = '#4E8C3F';
 
+const SUBTITLE_SEEN_KEY = 'curios_intro_seen';
+
 const ProModal = lazy(() => import('../components/subscription/ProModal.tsx'));
 
 export default function Home() {
-  const { session } = useSession();
+  const { session, isLoading: sessionLoading } = useSession();
   const { subscription } = useSubscription(session);
   const accentColors = useAccentColor();
   const { theme, accentColor: selectedAccentColor } = useTheme();
@@ -64,6 +66,10 @@ export default function Home() {
   const isWelcome = useWelcomeScreen();
   // Christmas look (app-settings.md → SEASON): the landing only; back on Home it is the usual page.
   const christmas = isWelcome && christmasLanding();
+  // The "visual curiosity engine" line introduces Curios to newcomers only: never for a
+  // signed-in user, nor on a later visit (remembered on this device), nor back on Home.
+  const [firstVisit] = useState(() => !localStorage.getItem(SUBTITLE_SEEN_KEY));
+  const showSubtitle = isWelcome && firstVisit && !session;
   // The big mark's effect rotates per visit: Search's radar ping, the classic pulse, or eyes
   // that follow the pointer. ?logo=ping|pulse|eyes forces one (to preview it).
   const [logoEffect] = useState<'ping' | 'pulse' | 'eyes'>(() => {
@@ -91,6 +97,9 @@ export default function Home() {
   // Placeholder hint rotation starts 2s after the headline finishes typing.
   const [titleDone, setTitleDone] = useState(false);
   const [rotateHint, setRotateHint] = useState(false);
+  useEffect(() => {
+    if (showSubtitle && titleDone) localStorage.setItem(SUBTITLE_SEEN_KEY, '1');
+  }, [showSubtitle, titleDone]);
   useEffect(() => {
     if (!titleDone) return;
     const timer = setTimeout(() => setRotateHint(true), 2000);
@@ -325,11 +334,13 @@ export default function Home() {
               fontSize: 'var(--home-title-size, clamp(34px, 7.2vw, 60px))',
             }}
           />
-          {/* Landing only: like the big mark, the subtitle shows on the welcome screen and is gone
-              when the user comes back to Home during the visit. */}
-          {isWelcome && (
-            <p className="home-subtitle home-enter mt-4 sm:mt-5 max-w-[34rem] text-center text-base sm:text-lg" style={{ animationDelay: '520ms' }}>
-              {t('homeSubtitle')}
+          {/* Newcomers only (see showSubtitle). Its words rise in one by one once the headline is
+              typed; the line keeps its space while hidden so nothing jumps. */}
+          {showSubtitle && (
+            <p className="home-subtitle mt-4 sm:mt-5 max-w-[34rem] text-center text-base sm:text-lg" data-on={titleDone && !sessionLoading ? '' : undefined}>
+              {t('homeSubtitle').split(' ').map((w, i) => (
+                <span key={i} className="home-word" style={{ animationDelay: `${i * 70}ms` }}>{w} </span>
+              ))}
             </p>
           )}
         </div>

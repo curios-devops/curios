@@ -104,6 +104,12 @@ html[data-theme='light'] .home-tile {
   animation: home-line 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .home-composer-enter { animation: home-composer 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.64s both; }
+.home-word { display: inline-block; opacity: 0; white-space: pre; }
+.home-subtitle[data-on] .home-word { animation: home-word 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes home-word {
+  from { opacity: 0; transform: translate3d(0, 0.4em, 0); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
 @keyframes home-lift {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
   to   { opacity: 1; transform: none; }
@@ -254,6 +260,7 @@ html[data-theme='light'] .home-composer:focus-within::after { opacity: 0.75; }
 /* ── Reduced motion: everything in place, no drift, no sweep. ───────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .home-enter, .home-line, .home-composer-enter, .home-composer::after { animation: none; }
+  .home-subtitle[data-on] .home-word { animation: none; opacity: 1; }
   .home-send[data-ring='true']::before { animation: none; }
   .home-composer, .home-chip, .home-send { transition: none; }
   .home-composer:hover { transform: none; }

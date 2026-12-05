@@ -113,10 +113,12 @@ themes. Read it before writing any UI. Every line here should change what you bu
   floats: glass surface, a hairline ring lit from the top-left into the glow colors, a thin glow line
   hugging its bottom edge that widens on focus, chip controls (attach, mode) and a send button whose
   ring carries a slow light only while it waits to be pressed. Entrance once per visit: lines rise out
-  of a mask, subtitle and composer lift in, then the glow opens. These are the second and third places
+  of a mask, the composer lifts in, the subtitle's words rise in one by one after the headline, then the glow opens. These are the second and third places
   the design uses gradients and glow for effect; nothing else on Home may.
   - **Landing vs. return.** Home is the landing page: the big logo mark and the subtitle ("A visual
     curiosity engine…") show only on the welcome screen (`useWelcomeScreen`: first Home of the visit).
+    The subtitle is an introduction for newcomers: never for a signed-in user, and only on the first
+    visit on a device (`curios_intro_seen` in localStorage).
     Back on Home after another page, only the headline and the composer.
   - **Seasonal landing (Christmas, `SEASON` in app-settings.md, 1 Dec–6 Jan):** only on the welcome
     screen. The mark's C turns the map palette's green ink (#4E8C3F) with the logo red (#E5484D)
