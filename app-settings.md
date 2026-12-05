@@ -33,7 +33,7 @@ BANNER = OFF
 Recommended length: **up to ~90 characters** (it scrolls, so longer works, but
 reads best under ~90 on a phone). Current example ≈ 60.
 ```
-BANNER_TEXT = 🖤 Black Friday — Pro 90% OFF · $1/month · $10/year · Limited time
+BANNER_TEXT = 🎄 Christmas Special — Pro 50% OFF · $5/month · $50/year
 ```
 
 
@@ -186,33 +186,40 @@ not "the price of CuriosAI". Set the promo lines to OFF when the promo ends.
 
 ### PRICE_MONTHLY / PRICE_YEARLY — the prices shown
 They must match the Stripe prices the checkout charges (Supabase secrets
-STRIPE_MONTHLY_PRICE_ID / STRIPE_YEARLY_PRICE_ID). Black Friday 2026:
-monthly price_1URhI4BIQFhjr01IGXzDjTiX ($1), yearly price_1URhI5BIQFhjr01IrK7AJEiV ($10).
-Before it: Halloween price_1ULfTWBIQFhjr01IJElMYMZ5 ($5) / price_1ULfTeBIQFhjr01IMwGQ4QPR ($50).
+STRIPE_MONTHLY_PRICE_ID / STRIPE_YEARLY_PRICE_ID). Christmas 2026 (from 2026-12):
+monthly price_1ULfTWBIQFhjr01IJElMYMZ5 ($5), yearly price_1ULfTeBIQFhjr01IMwGQ4QPR ($50)
+(the Halloween prices, reused). Before it, Black Friday (ended): price_1URhI4BIQFhjr01IGXzDjTiX
+($1) / price_1URhI5BIQFhjr01IrK7AJEiV ($10).
 ```
-PRICE_MONTHLY = $1
-PRICE_YEARLY = $10
+PRICE_MONTHLY = $5
+PRICE_YEARLY = $50
 ```
 
 ### PROMO_YEARLY_NOTE — line under the yearly price
 Default = OFF · any text, a text key from src/locales (shown translated), or OFF
-twoMonthsFree = "2 months free" — true: $10/year vs 12 × $1 = $12.
+twoMonthsFree = "2 months free" — true: $50/year vs 12 × $5 = $60.
 ```
 PROMO_YEARLY_NOTE = twoMonthsFree
 ```
 
 ### PROMO_LABEL — tag shown above the Premium price
-Default = OFF · any text, or OFF
+Default = OFF · any text, a text key from src/locales (shown translated), or OFF
 While it's on, the pricing window also shows the animated diagonal promo band
 (label · monthly · yearly · yearly note), whatever BANNER says.
 ```
-PROMO_LABEL = 🖤 Black Friday — 90% off
+PROMO_LABEL = promoChristmas
+```
+
+### PROMO_STYLE — what decorates the pricing window during a promo
+BAND = the animated diagonal band · GARLAND = a garland of coloured Christmas lights. Default = BAND
+```
+PROMO_STYLE = GARLAND
 ```
 
 ### PROMO_REGULAR_MONTHLY — regular monthly price, shown struck through next to the price
 Monthly view only. Default = OFF · any price text (e.g. $10), or OFF
 Only claim a regular price that really exists in Stripe ($10/month "Monthly
-Subscription" does), otherwise the "90% off" isn't true.
+Subscription" does), otherwise the "50% off" isn't true.
 
 Why there's no struck-through price on the YEARLY view: there is no real regular
 yearly price (e.g. $100) to compare against, so yearly keeps its
