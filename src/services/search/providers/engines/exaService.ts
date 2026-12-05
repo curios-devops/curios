@@ -14,8 +14,11 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
  * Search the web via Exa. Returns [] on any failure or if the key is missing,
  * so callers can fall back to Brave.
  */
-/** Optional filters: category "news", or only these domains (e.g. youtube.com for videos). */
-export async function searchExa(query: string, numResults = 10, options: { category?: 'news'; includeDomains?: string[] } = {}): Promise<WebSearchResult[]> {
+/**
+ * Optional filters: category "news", only these domains (e.g. youtube.com for videos), or
+ * userLocation (ISO country code — Exa boosts that country; it has no language filter).
+ */
+export async function searchExa(query: string, numResults = 10, options: { category?: 'news'; includeDomains?: string[]; userLocation?: string } = {}): Promise<WebSearchResult[]> {
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (!anonKey?.trim()) {
     logger.warn('Exa: VITE_SUPABASE_ANON_KEY not configured');

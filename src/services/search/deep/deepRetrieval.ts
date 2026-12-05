@@ -3,25 +3,34 @@
 // providers, then deduplicates by URL and reranks by cross-query frequency so
 // sources corroborated by more than one angle float to the top. Capped at ~30.
 
-import type { WebSearchResult } from '../providers/webSearchProvider';
+import { dedupeByUrl, withinTime, type WebSearchResult } from '../providers/webSearchProvider';
 import { searchImages, searchVideos, type ImageResult, type VideoResult } from '../providers/mediaSearchProvider';
 import { searchTavilyDeep } from '../providers/engines/tavilyDeep';
 import { searchExa } from '../providers/engines/exaService';
+import { searchOcten } from '../providers/engines/octenService';
 import { searchBraveWeb } from '../providers/engines/braveAdapter';
+import { searchLocale, SEARCH_COUNT, MIN_FILTERED } from '../searchLocale';
 import type { ExpandedQueries } from './queryExpansion';
 import { logger } from '../../../utils/logger';
 
 const MAX_DEEP_SOURCES = 30;
+/** Tavily advanced is slower than Default-tier engines: give each angle's engine this long. */
+const DEEP_WAIT_MS = 10000;
 
 type WebEngine = (query: string) => Promise<WebSearchResult[]>;
 
-/** Try engines in order; the first with results wins. Never throws. */
-async function firstNonEmpty(query: string, engines: WebEngine[]): Promise<WebSearchResult[]> {
+/**
+ * Run the angle's own engine (filtered) first; while the merged results are fewer than
+ * MIN_FILTERED (error, too slow, or sparse), the fallbacks run unfiltered and merge in.
+ * Never throws.
+ */
+async function untilEnough(query: string, engines: WebEngine[]): Promise<WebSearchResult[]> {
+  let results: WebSearchResult[] = [];
   for (const engine of engines) {
-    const results = await engine(query).catch(() => [] as WebSearchResult[]);
-    if (results.length > 0) return results;
+    results = dedupeByUrl([...results, ...(await withinTime(engine(query), DEEP_WAIT_MS))]);
+    if (results.length >= MIN_FILTERED) break;
   }
-  return [];
+  return results;
 }
 
 export interface DeepRetrievalResult {
@@ -90,17 +99,23 @@ export async function executeDeepRetrieval(
   opts: { skipSerpApiImages?: boolean } = {}
 ): Promise<DeepRetrievalResult> {
   // One engine per angle, all in parallel, so no engine is hit twice at once:
-  //   principal → Tavily Deep (advanced) · expansion → Exa · contrapunto → Brave
-  // An angle whose engine fails or comes back empty falls back to the other engines
-  // (the per-engine pacer spaces any repeat call 1s apart).
-  const tavily = (q: string) => searchTavilyDeep(q);
-  const exa = (q: string) => searchExa(q, 10);
-  const brave = (q: string) => searchBraveWeb(q);
+  //   principal → Exa · expansion → Tavily Deep (advanced) · contrapunto → Octen
+  // each filtered by the reader's locale (Exa and Tavily: country; Octen: language).
+  // An angle with fewer than MIN_FILTERED results falls back to Brave, then the other
+  // engines, unfiltered (the per-engine pacer spaces any repeat call).
+  const locale = await searchLocale();
+  const exaFiltered: WebEngine = (q) => searchExa(q, SEARCH_COUNT, locale.countryCode ? { userLocation: locale.countryCode } : {});
+  const tavilyFiltered: WebEngine = (q) => searchTavilyDeep(q, { maxResults: SEARCH_COUNT, ...(locale.countryName ? { country: locale.countryName } : {}) });
+  const octenFiltered: WebEngine = (q) => searchOcten(q, { count: SEARCH_COUNT, language: locale.language }).then((r) => r.web);
+  const exa: WebEngine = (q) => searchExa(q, SEARCH_COUNT);
+  const tavily: WebEngine = (q) => searchTavilyDeep(q, { maxResults: SEARCH_COUNT });
+  const octen: WebEngine = (q) => searchOcten(q, { count: SEARCH_COUNT }).then((r) => r.web);
+  const brave: WebEngine = (q) => searchBraveWeb(q);
   const [principalGroup, expansionGroup, contraGroup, imgPrincipal, imgExpansion, vids] =
     await Promise.all([
-      firstNonEmpty(queries.principal, [tavily, exa, brave]),
-      firstNonEmpty(queries.expansion, [exa, tavily, brave]),
-      firstNonEmpty(queries.contrapunto, [brave, exa, tavily]),
+      untilEnough(queries.principal, [exaFiltered, brave, tavily, octen]),
+      untilEnough(queries.expansion, [tavilyFiltered, brave, octen, exa]),
+      untilEnough(queries.contrapunto, [octenFiltered, brave, exa, tavily]),
       searchImages(queries.principal, { skipSerpApi: opts.skipSerpApiImages }).catch(() => [] as ImageResult[]),
       searchImages(queries.expansion, { skipSerpApi: opts.skipSerpApiImages }).catch(() => [] as ImageResult[]),
       searchVideos(queries.principal).catch(() => [] as VideoResult[]),
