@@ -16,5 +16,13 @@
   "mapsNoPlace": "No encontré ese lugar en el mapa.",
   "mapsError": "El mapa no pudo responder ahora. Inténtalo de nuevo.",
   "mapsOutdoor": "Terraza",
-  "mapsWebsite": "Sitio web"
+  "mapsWebsite": "Sitio web",
+  "mapsMyLocation": "Mi ubicación",
+  "mapsNorth": "Orientar al norte",
+  "mapsLocationDenied": "No pude acceder a tu ubicación. Revisa el permiso del navegador.",
+  "mapsDrive": "En coche",
+  "mapsWalking": "A pie",
+  "mapsBike": "En bici",
+  "mapsNoRoute": "No hay ruta disponible desde tu ubicación.",
+  "mapsOpenIn": "Abrir en {app}"
 }

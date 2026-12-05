@@ -3,6 +3,7 @@ import { blob, distanceM, formatDistance, growToMin, pointInPolygon, separate, c
 import { isOpenAt, parseOpeningHours, periodsToSpec, placeTime, type HoursPeriod } from './openingHours';
 import { layoutLabels, totalOverlap, type LabelIn } from './labels';
 import { answerParts, parseMapStream } from './mapStream';
+import { formatDuration, routeFrom } from './directions';
 
 // A Wednesday, 2026-12-02, at a wall-clock time.
 const wed = (h: number, m = 0) => new Date(2026, 11, 2, h, m);
@@ -126,5 +127,21 @@ describe('the model stream (dots appear while tokens arrive)', () => {
   });
   it('hides a half-written [[name until it closes', () => {
     expect(answerParts('Go to [[Gràcia]] or [[Bor')).toEqual([{ text: 'Go to ', mark: false }, { text: 'Gràcia', mark: true }, { text: ' or ', mark: false }]);
+  });
+});
+
+describe('routes (only what Mapbox Directions actually has)', () => {
+  it('a mode Mapbox has no route for is not offered, never a made-up straight line', () => {
+    expect(routeFrom('cycling', { code: 'NoRoute', routes: [] })).toBeNull();
+    expect(routeFrom('walking', { code: 'Ok', routes: [{ duration: 60, distance: 80, geometry: { coordinates: [[2.17, 41.38]] } }] })).toBeNull();
+  });
+  it('keeps the drawn path, time and distance of the first route', () => {
+    const r = routeFrom('walking', { code: 'Ok', routes: [{ duration: 485, distance: 640, geometry: { coordinates: [[2.17, 41.38], [2.18, 41.381]] } }] });
+    expect(r).toMatchObject({ mode: 'walking', durationS: 485, distanceM: 640 });
+    expect(r?.path).toHaveLength(2);
+  });
+  it('reads durations the way a person says them', () => {
+    expect(formatDuration(485)).toBe('8 min');
+    expect(formatDuration(3900)).toBe('1 h 05 min');
   });
 });

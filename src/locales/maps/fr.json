@@ -16,5 +16,13 @@
   "mapsNoPlace": "Je n'ai pas trouvé ce lieu sur la carte.",
   "mapsError": "La carte n'a pas pu répondre. Réessayez.",
   "mapsOutdoor": "Terrasse",
-  "mapsWebsite": "Site web"
+  "mapsWebsite": "Site web",
+  "mapsMyLocation": "Ma position",
+  "mapsNorth": "Orienter au nord",
+  "mapsLocationDenied": "Impossible d'obtenir ta position. Vérifie l'autorisation du navigateur.",
+  "mapsDrive": "En voiture",
+  "mapsWalking": "À pied",
+  "mapsBike": "À vélo",
+  "mapsNoRoute": "Aucun itinéraire disponible depuis ta position.",
+  "mapsOpenIn": "Ouvrir dans {app}"
 }

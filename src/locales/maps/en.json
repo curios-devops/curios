@@ -16,5 +16,13 @@
   "mapsNoPlace": "I couldn't find that place on the map.",
   "mapsError": "The map couldn't answer right now. Try again.",
   "mapsOutdoor": "Terrace",
-  "mapsWebsite": "Website"
+  "mapsWebsite": "Website",
+  "mapsMyLocation": "My location",
+  "mapsNorth": "Point north",
+  "mapsLocationDenied": "Couldn't get your location. Check the browser permission.",
+  "mapsDrive": "By car",
+  "mapsWalking": "On foot",
+  "mapsBike": "By bike",
+  "mapsNoRoute": "No route available from your location.",
+  "mapsOpenIn": "Open in {app}"
 }

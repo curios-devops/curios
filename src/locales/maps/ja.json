@@ -16,5 +16,13 @@
   "mapsNoPlace": "その場所が地図で見つかりませんでした。",
   "mapsError": "地図が今は答えられませんでした。もう一度お試しください。",
   "mapsOutdoor": "テラス席",
-  "mapsWebsite": "ウェブサイト"
+  "mapsWebsite": "ウェブサイト",
+  "mapsMyLocation": "現在地",
+  "mapsNorth": "北を上に",
+  "mapsLocationDenied": "現在地を取得できませんでした。ブラウザの許可を確認してください。",
+  "mapsDrive": "車",
+  "mapsWalking": "徒歩",
+  "mapsBike": "自転車",
+  "mapsNoRoute": "現在地からのルートはありません。",
+  "mapsOpenIn": "{app}で開く"
 }
