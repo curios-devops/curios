@@ -21,13 +21,18 @@ import ProCreditsBattery from '../components/ProCreditsBattery.tsx';
 import HomeDiscovery from '../services/space/components/HomeDiscovery.tsx';
 import EnhancedVideoCard from '../services/movie/components/EnhancedVideoCard.tsx';
 import AnimatedHomeTitle from '../components/AnimatedHomeTitle.tsx';
-import CuriosLogo from '../components/common/CuriosLogo.tsx';
+import CuriosLogo, { SANTA_RED } from '../components/common/CuriosLogo.tsx';
+import ChristmasSnow from '../components/home/ChristmasSnow.tsx';
+import { christmasLanding } from '../config/season.ts';
 import DayNightToggle from '../components/theme/DayNightToggle.tsx';
 import HomeTiles from '../components/home/HomeTiles.tsx';
 import { getUserFirstName } from '../utils/userName.ts';
 import { useWelcomeScreen } from '../hooks/useWelcomeScreen.ts';
 
 // Lazy load ProModal to avoid loading Stripe unnecessarily
+/** The Christmas C: the map palette's green ink (DESIGN.md → Map, AREA_COLORS). */
+const CHRISTMAS_GREEN = '#4E8C3F';
+
 const ProModal = lazy(() => import('../components/subscription/ProModal.tsx'));
 
 export default function Home() {
@@ -57,6 +62,8 @@ export default function Home() {
       : '#1F2937'
     : accentColors.hover;
   const isWelcome = useWelcomeScreen();
+  // Christmas look (app-settings.md → SEASON): the landing only; back on Home it is the usual page.
+  const christmas = isWelcome && christmasLanding();
   // The big mark's effect rotates per visit: Search's radar ping, the classic pulse, or eyes
   // that follow the pointer. ?logo=ping|pulse|eyes forces one (to preview it).
   const [logoEffect] = useState<'ping' | 'pulse' | 'eyes'>(() => {
@@ -283,13 +290,16 @@ export default function Home() {
         <div className="relative flex flex-col items-center justify-center">
           {/* Big logo mark above the title, only on the welcome screen (first time on Home this
               visit) — absolute so the title/input keep their position. */}
+          {christmas && <ChristmasSnow />}
           {isWelcome && (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-6" data-logo-mark>
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-6" data-logo-mark data-christmas={christmas ? "" : undefined}>
               <div className="home-enter">
               <CuriosLogo
                 size={56}
-                frameColor={appSettings.logoMark.iconColor}
-                colorOverride={appSettings.logoMark.dotColor === 'accent' ? undefined : appSettings.logoMark.dotColor}
+                // Christmas: a green C (the map palette's green ink) with the red centre and a hat.
+                frameColor={christmas ? CHRISTMAS_GREEN : appSettings.logoMark.iconColor}
+                colorOverride={christmas ? SANTA_RED : appSettings.logoMark.dotColor === 'accent' ? undefined : appSettings.logoMark.dotColor}
+                hat={christmas}
                 pulse={appSettings.logoMark.dotPulse}
                 ping={appSettings.logoMark.dotPulse && logoEffect === 'ping'}
                 eyes={logoEffect === 'eyes'}
@@ -299,6 +309,7 @@ export default function Home() {
           )}
           <AnimatedHomeTitle
             name={getUserFirstName(session?.user)}
+            christmas={christmas}
             onDone={() => setTitleDone(true)}
             // 2026 redesign: Pamba's section-headline type ("How Pamba works, end
             // to end": Bricolage Grotesque 36px/700, −0.9px). To revert, swap

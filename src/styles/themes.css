@@ -339,7 +339,8 @@ html[data-accent="space"] :is(h1, h2, h3).font-bricolage {
 }
 
 /* No logo mark for now — the wordmark alone, as xgenlabs' "XGEN Labs". */
-html[data-accent="space"] [data-logo-mark] { display: none !important; }
+/* The Christmas mark (SEASON) shows in Space too: the hat is the point of it. */
+html[data-accent="space"] [data-logo-mark]:not([data-christmas]) { display: none !important; }
 
 /* Every theme — the Tesla Roadster (SpaceX cold-gas thrusters) on the Home mode menu, after
    x.com/almonk/status/2111151330467406148: four small chrome nozzles just outside the left and

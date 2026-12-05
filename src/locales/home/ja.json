@@ -65,5 +65,8 @@
   "phEx_immersion_1": "1880年の西部の町",
   "phEx_immersion_2": "テノチティトランの市場",
   "homeHintImmersion": "没入：質問の世界に入り込もう",
-  "homeSubtitle": "ビジュアルな好奇心エンジン。見て、聴いて、探求できる答え。"
+  "homeSubtitle": "ビジュアルな好奇心エンジン。見て、聴いて、探求できる答え。",
+  "greetChristmas": "Curiosからメリークリスマス",
+  "phMode_maps": "場所について聞くと、答えが地図に表示されます...",
+  "phEx_maps_1": "バルセロナでタパスを食べるならどこ？"
 }

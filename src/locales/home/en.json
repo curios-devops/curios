@@ -65,5 +65,8 @@
   "phEx_immersion_1": "A Wild West town in 1880",
   "phEx_immersion_2": "The market of Tenochtitlan",
   "homeHintImmersion": "Immersion: step into the world of your question",
-  "homeSubtitle": "A visual curiosity engine. Answers to see, hear and explore."
+  "homeSubtitle": "A visual curiosity engine. Answers to see, hear and explore.",
+  "greetChristmas": "Merry Christmas from Curios",
+  "phMode_maps": "Ask about a place and see the answer on a map...",
+  "phEx_maps_1": "Where to eat tapas in Barcelona?"
 }

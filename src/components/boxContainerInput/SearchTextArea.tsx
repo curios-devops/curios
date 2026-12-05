@@ -41,7 +41,8 @@ export default function SearchTextArea({ value, onChange, onKeyDown, className, 
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rotating = rotateHint && !value && !prefersReduced;
   // main, hint/example 1, main, hint/example 2, … — even indexes are the main prompt.
-  const extras = mode === 'auto' ? HINT_KEYS : [`phEx_${key}_1`, `phEx_${key}_2`];
+  // A mode may have one example (Maps) or two; a missing key would show as raw text.
+  const extras = mode === 'auto' ? HINT_KEYS : [`phEx_${key}_1`, `phEx_${key}_2`].filter((k) => t(k) !== k);
   const lines = extras.flatMap((extra) => [t(placeholderKey), t(extra)]);
   const [lineIndex, setLineIndex] = useState(0);
   // -1 until the first switch, so the very first line appears without animating in.

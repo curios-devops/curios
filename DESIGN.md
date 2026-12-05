@@ -118,8 +118,14 @@ themes. Read it before writing any UI. Every line here should change what you bu
   - **Landing vs. return.** Home is the landing page: the big logo mark and the subtitle ("A visual
     curiosity engine…") show only on the welcome screen (`useWelcomeScreen`: first Home of the visit).
     Back on Home after another page, only the headline and the composer.
+  - **Seasonal landing (Christmas, `SEASON` in app-settings.md, 1 Dec–6 Jan):** only on the welcome
+    screen. The mark's C turns the map palette's green ink (#4E8C3F) with the logo red (#E5484D)
+    centre and a small Santa hat that settles once; ~20 small muted flakes fall slowly behind it
+    (35 % opacity, none with reduced motion); the greeting is "Merry Christmas from Curios" over
+    "What are you curious about today?". Sober: no other colour, glow or decoration.
   - **One quiet type for the rest:** the subtitle's face, size (`text-base sm:text-lg`, 16 / 18px) and
-    muted ink (`.home-subtitle`) are also the composer's text and placeholder, the Discover header
+    muted ink (`.home-subtitle`) are also the composer's text and placeholder (the placeholder at 60 %
+    opacity: a hint reads fainter than typed text), the Discover header
     ("Discover" / "See all →", sentence case, See all turns ink on hover) and the cookie icon.
   - **Cookie preferences:** the cookie icon alone, bottom right, muted (ink on hover), on a 70 % page
     color disc so it reads over cards. Its name is the button's label and tooltip.
