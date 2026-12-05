@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { env } from './env.ts';
 
-// Anything named VITE_ ships inside the public bundle. Only these two are meant to be public.
-const PUBLIC_KEYS = new Set(['VITE_SUPABASE_ANON_KEY', 'VITE_STRIPE_PUBLISHABLE_KEY']);
+// Anything named VITE_ ships inside the public bundle. Only these are meant to be public: the
+// Supabase anon key, Stripe's publishable key and Mapbox's public (pk.) token, which the map
+// itself needs in the browser and Mapbox restricts by URL.
+const PUBLIC_KEYS = new Set(['VITE_SUPABASE_ANON_KEY', 'VITE_STRIPE_PUBLISHABLE_KEY', 'VITE_MAPBOX_TOKEN']);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

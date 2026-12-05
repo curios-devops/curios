@@ -86,3 +86,33 @@ export function placeTime(at: Date, utcOffsetSec: number | null): Date {
 
 /** "18:00" style label for a Date's local wall clock. */
 export const clock = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** Mapbox (and Google) style hours: day 0 = Sunday, times "HHMM"; a close may fall the next day. */
+export interface HoursPeriod { open: { day: number; time: string }; close?: { day: number; time: string } }
+
+/**
+ * Periods → an OSM opening_hours spec ("Mo-Sa 09:00-21:30; Su off"), so one reader answers
+ * "open at 21:00?" for every source and the place card shows one format. Days with no period
+ * are "off": a place that publishes hours is closed on the days it leaves out.
+ */
+export function periodsToSpec(periods: HoursPeriod[] | undefined | null): string {
+  if (!periods?.length) return '';
+  if (periods.length === 1 && !periods[0].close) return '24/7';
+  const hm = (t: string) => `${t.slice(0, 2)}:${t.slice(2, 4)}`;
+  const byDay: string[][] = Array.from({ length: 7 }, () => []);
+  for (const p of periods) {
+    if (!p.close || p.open.day < 0 || p.open.day > 6) continue;
+    const end = p.close.day !== p.open.day && p.close.time === '0000' ? '24:00' : hm(p.close.time);
+    byDay[p.open.day].push(`${hm(p.open.time)}-${end}`);
+  }
+  const ORDER = [1, 2, 3, 4, 5, 6, 0]; // Mo…Su
+  const times = (d: number) => byDay[d].join(',') || 'off';
+  const rules: string[] = [];
+  for (let i = 0; i < 7;) {
+    let j = i;
+    while (j + 1 < 7 && times(ORDER[j + 1]) === times(ORDER[i])) j++;
+    rules.push(`${DAYS[ORDER[i]]}${j > i ? `-${DAYS[ORDER[j]]}` : ''} ${times(ORDER[i])}`);
+    i = j + 1;
+  }
+  return rules.join('; ');
+}

@@ -1,12 +1,12 @@
 // The AI map harness. One question → one map turn:
 //   1. Frame (small model, JSON): which view, the place and a rough box, near me?, an OSM kind,
 //      how many hours ahead. The camera flies there while the rest runs.
-//   2. Ground the frame: GPS / IP for "near me", Photon for the place's real box; weather and
+//   2. Ground the frame: GPS / IP for "near me", the geocoder (Mapbox, Photon) for the place's real box; weather and
 //      the place's clock from Open-Meteo.
 //   3. Draw (large model, streamed): the answer's words, then one record per area / place. Each
 //      record shows as soon as its centre arrives (a dot), and its shape when the line ends.
-//      Every name is grounded against OpenStreetMap; what can't be placed is dropped.
-//   "nearby" is data-first: real places (with opening hours) come from OpenStreetMap, and the
+//      Every name is grounded by the geocoder; what can't be placed is dropped.
+//   "nearby" is data-first: real places (with opening hours) come from Mapbox / OpenStreetMap, and the
 //   model only chooses and annotates them.
 
 import { appSettings } from '../../config/appSettings';
@@ -43,7 +43,7 @@ export interface MapPlace {
   kind: string;
   note: string;
   color: number;
-  /** Nearby data (OpenStreetMap). */
+  /** Nearby data (Mapbox / OpenStreetMap). */
   distanceM?: number;
   open?: boolean | null;
   hours?: string;
@@ -122,7 +122,7 @@ async function frameQuestion(query: string, ctx: MapContext, me: ReaderPosition)
 - near_me: true when the question says near me / nearby / around here / cerca / cercanos / por aquí / a mi alrededor, or asks for nearby things without naming a place.
 - hours_ahead: when the question is about later ("in two hours", "tonight at 21:00", "más rato"), how many hours from now; else 0.
 - title: 1–4 words naming the place, in the question's language (e.g. "NEW YORK CITY", "NEAR YOU").
-- place: a geocodable place name with its country ("Lower Manhattan, New York, USA"), "" when near_me.
+- place: a geocodable place name with its country, in English or its local name ("Lower Manhattan, New York, USA"), "" when near_me.
 - bbox: a tight box around the part of the place that answers the question, as [west_longitude, south_latitude, east_longitude, north_latitude].
 - radius_m: for nearby, a walkable search radius (600–3000).
 
@@ -136,7 +136,7 @@ Question: ${query}`;
   return parseFrame('', query);
 }
 
-/** The place's real box: GPS / IP circle for near me, else Photon's extent, else the model's box. */
+/** The place's real box: GPS / IP circle for near me, else the geocoder's extent, else the model's box. */
 async function groundBox(f: Frame, me: ReaderPosition): Promise<BBox | null> {
   if ((f.nearMe || !f.place) && me.at) return bboxAround(me.at, f.view === 'nearby' ? f.radiusM : 4000);
   if (!f.place) return f.bbox;
@@ -158,7 +158,7 @@ const pad = (b: BBox, frac: number): BBox => {
   return [b[0] - dx, b[1] - dy, b[2] + dx, b[3] + dy];
 };
 
-/** Snap a named point to OpenStreetMap inside the box; null when it can't be placed. */
+/** Snap a named point to the geocoder inside the box; null when it can't be placed. */
 async function groundPoint(name: string, place: string, guess: LngLat, box: BBox, layers?: string[]): Promise<LngLat | null> {
   const within = pad(box, 0.35);
   const hits = await geocode(place ? `${name}, ${place}` : name, { within, near: guess, limit: 1, layers });

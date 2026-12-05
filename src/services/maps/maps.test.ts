@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blob, distanceM, formatDistance, growToMin, pointInPolygon, separate, centroid, smooth, validBbox, walkMinutes, type LngLat } from './geometry';
-import { isOpenAt, parseOpeningHours, placeTime } from './openingHours';
+import { isOpenAt, parseOpeningHours, periodsToSpec, placeTime, type HoursPeriod } from './openingHours';
 import { layoutLabels, totalOverlap, type LabelIn } from './labels';
 import { answerParts, parseMapStream } from './mapStream';
 
@@ -67,6 +67,18 @@ describe('opening hours ("still open in two hours?")', () => {
     expect(isOpenAt('Mo-Fr 09:00-18:00; PH off', wed(10))).toBeNull();
     expect(isOpenAt(undefined, wed(10))).toBeNull();
     expect(parseOpeningHours('sunrise-sunset')).toBeNull();
+  });
+  it('reads Mapbox hours (Sunday = 0): a bar closed on Sundays is closed, not "unknown"', () => {
+    // Bar APZ, Barcelona, as Mapbox Search returns it: Monday–Saturday 09:00–22:00.
+    const p = (d: number, o: string, c: string, cd = d): HoursPeriod => ({ open: { day: d, time: o }, close: { day: cd, time: c } });
+    const bar = [1, 2, 3, 4, 5, 6].map((d) => p(d, '0900', '2200'));
+    expect(periodsToSpec(bar)).toBe('Mo-Sa 09:00-22:00; Su off');
+    expect(isOpenAt(periodsToSpec(bar), wed(21))).toBe(true);
+    expect(isOpenAt(periodsToSpec(bar), sun(12))).toBe(false);
+    // Hard Rock Cafe: open until 01:00 after midnight; the late slice counts on the next day.
+    const late = [0, 1, 2, 3, 4, 5, 6].flatMap((d) => [p(d, '1130', '0000', (d + 1) % 7), p(d, '0000', '0100')]);
+    expect(isOpenAt(periodsToSpec(late), new Date(2026, 11, 3, 0, 30))).toBe(true);
+    expect(isOpenAt(periodsToSpec(late), new Date(2026, 11, 3, 3, 0))).toBe(false);
   });
   it('evaluates in the place\'s time zone, not the reader\'s', () => {
     const at = new Date(Date.UTC(2026, 11, 2, 12, 0)); // 12:00 UTC
