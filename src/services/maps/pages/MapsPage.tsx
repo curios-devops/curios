@@ -2,12 +2,12 @@
 // question. A map drawn for the question: the camera flies to the place, a search ring
 // wanders while the model works, areas appear as dots that swell into soft hand-drawn shapes,
 // labels lay themselves out with pointers, and tapping an area zooms into a detailed view of
-// real places. "Near me" questions use OpenStreetMap places with opening hours, distance and
+// real places. "Near me" questions use Mapbox places (OpenStreetMap as backup) with opening hours, distance and
 // the weather at the hour asked. The conversation continues on the same map.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import maplibregl, { type GeoJSONSource, type Map as MLMap } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import mapboxgl, { type GeoJSONSource, type Map as MLMap } from 'mapbox-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
 import '../../../styles/maps.css';
 import {
   ArrowLeft, ArrowUp, Armchair, Beer, BedDouble, Binoculars, Building2, Castle, Church, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow,
@@ -19,7 +19,7 @@ import { useLanguage } from '../../../contexts/LanguageContext.tsx';
 import { useTheme } from '../../../components/theme/ThemeContext';
 import { appSettings } from '../../../config/appSettings';
 import { streamLLMText } from '../../search/providers/llmProvider.ts';
-import { areaColor, mapStyle, setStreetLabels } from '../mapStyle';
+import { MAPBOX_TOKEN, areaColor, mapStyle, setStreetLabels, themeMapPalette } from '../mapStyle';
 import { runMapTurn, type MapPlace, type MapTurn } from '../mapsAgent';
 import { answerParts } from '../mapStream';
 import { layoutLabels, leaderPath, type LabelIn } from '../labels';
@@ -54,17 +54,19 @@ function cleanShapes(areas: MapTurn['areas'], box: BBox | null): Map<string, Lng
   return new Map(done.map((a, i) => [a.name, smooth(sep[i], 3)]));
 }
 
-function useDark() {
+/** "terra:light"-style key of the theme on screen; the map restyles when it changes. */
+function useThemeKey() {
   const { theme } = useTheme();
-  const [dark, setDark] = useState(() => document.documentElement.getAttribute('data-theme') === 'dark');
+  const read = () => `${document.documentElement.getAttribute('data-accent')}:${document.documentElement.getAttribute('data-theme')}`;
+  const [key, setKey] = useState(read);
   useEffect(() => {
-    const read = () => setDark(document.documentElement.getAttribute('data-theme') === 'dark');
-    read();
-    const mo = new MutationObserver(read);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const update = () => setKey(read());
+    update();
+    const mo = new MutationObserver(update);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
     return () => mo.disconnect();
   }, [theme]);
-  return dark;
+  return key;
 }
 
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -77,7 +79,7 @@ export default function MapsPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { currentLanguage } = useLanguage();
-  const dark = useDark();
+  const themeKey = useThemeKey();
   const query = useMemo(() => new URLSearchParams(location.search).get('q')?.trim() ?? '', [location.search]);
   const language = `${currentLanguage.name ?? currentLanguage.code} (${currentLanguage.code})`;
 
@@ -101,12 +103,14 @@ export default function MapsPage() {
   useEffect(() => {
     let cancelled = false;
     let map: MLMap | null = null;
-    mapStyle(dark).then((style) => {
+    mapStyle(themeMapPalette()).then((style) => {
       if (cancelled || !mapEl.current) return;
-      map = new maplibregl.Map({
-        container: mapEl.current, style, center: [0, 25], zoom: 1.3, attributionControl: { compact: true },
+      mapboxgl.accessToken = MAPBOX_TOKEN;
+      map = new mapboxgl.Map({
+        container: mapEl.current, style, center: [0, 25], zoom: 1.3, projection: 'mercator', attributionControl: false,
         dragRotate: false, pitchWithRotate: false, fadeDuration: 150,
       });
+      map.addControl(new mapboxgl.AttributionControl({ compact: true }));
       map.touchZoomRotate.disableRotation();
       map.on('load', () => {
         map!.addSource('areas', { type: 'geojson', data: fc([]) });
@@ -122,9 +126,18 @@ export default function MapsPage() {
       map.on('resize', redraw);
     }).catch(() => { /* style unreachable: the chat still answers */ });
     return () => { cancelled = true; map?.remove(); mapRef.current = null; setMapReady(false); };
-  }, [dark]);
+  }, [themeKey]);
 
   const chatHeight = () => chatRef.current?.getBoundingClientRect().height ?? 200;
+  // Mapbox's logo and attribution sit just above the chat, wherever its height goes.
+  useEffect(() => {
+    const el = chatRef.current;
+    if (!el?.parentElement) return;
+    const page = el.parentElement;
+    const ro = new ResizeObserver(() => page.style.setProperty('--maps-chat-h', `${el.getBoundingClientRect().height}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const padding = useCallback(() => ({ top: 80, bottom: Math.min(chatHeight() + 24, window.innerHeight * 0.6), left: 36, right: 36 }), []);
 
   // Camera: fly to each new box ("fly there to show the user where you're searching").
@@ -246,7 +259,7 @@ export default function MapsPage() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    const onClick = (e: maplibregl.MapLayerMouseEvent) => {
+    const onClick = (e: mapboxgl.MapMouseEvent) => {
       const name = e.features?.[0]?.properties?.name;
       if (typeof name === 'string' && !detail) openArea(name);
     };

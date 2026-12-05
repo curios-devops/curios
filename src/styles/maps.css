@@ -3,8 +3,9 @@
 
 .maps-page { position: fixed; inset: 0; z-index: 200; background: var(--ui-bg-primary); color: var(--ui-text-primary); font-family: var(--font-ui); overflow: hidden; }
 .maps-canvas { position: absolute; inset: 0; }
-.maps-canvas .maplibregl-ctrl-attrib { font-size: 9px; background: color-mix(in srgb, var(--ui-bg-primary) 70%, transparent); color: var(--ui-text-muted); }
-.maps-canvas .maplibregl-ctrl-attrib a { color: var(--ui-text-muted); }
+.maps-canvas .mapboxgl-ctrl-attrib { font-size: 9px; background: color-mix(in srgb, var(--ui-bg-primary) 70%, transparent); color: var(--ui-text-muted); }
+.maps-canvas .mapboxgl-ctrl-attrib a { color: var(--ui-text-muted); }
+.maps-canvas :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) { bottom: var(--maps-chat-h, 0px); transition: bottom 0.2s ease-out; }
 
 /* Title: the place, quiet capitals at the top. */
 .maps-title { font-family: var(--font-label, var(--font-ui)); font-weight: 600; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-text-secondary); text-shadow: 0 0 8px var(--ui-bg-primary); }

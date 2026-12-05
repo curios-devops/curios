@@ -179,10 +179,18 @@ tokens (never component classes) and its fonts in `THEME_FONTS` → document it 
 
 ## Map (AI map, `/maps-results`)
 
-The AI map is drawn for each question (MapLibre + OpenFreeMap tiles, `src/services/maps/`). Its
-colours are map-only tokens, in `mapStyle.ts`; UI around it (chips, chat, sheet) uses theme tokens.
+The AI map is drawn for each question (Mapbox GL + Mapbox light tiles, `src/services/maps/`; a
+Mapbox map because its search results may only be shown on one). Its colours live in
+`mapStyle.ts`; UI around it (chips, chat, sheet) uses theme tokens.
 
-**Base map** (Terra paper by day, Terra night after dark; `data-theme` decides):
+**Base map follows the active theme** and restyles when the theme or light / dark changes.
+Terra uses the hand-tuned table below. Every other theme derives its map from its own tokens:
+land and halo = ground (`--ui-bg-primary`), roads = card (`--ui-bg-secondary`), casing = line
+(`--ui-border-subtle`), labels = muted; buildings = ground mixed 50% with line; water = ground
+with the teal ink (`#2F8C7C`) at 16% (22% dark); parks = ground with the green ink (`#4E8C3F`) at
+12% (14% dark), woods at 8%. Mapbox's logo and attribution stay visible, just above the chat.
+
+**Terra** (paper by day, night after dark):
 
 | Token | Light | Dark |
 |---|---|---|

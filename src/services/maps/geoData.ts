@@ -1,12 +1,16 @@
 // Grounding for the AI map: real coordinates and data so the map never invents a place.
-// All free and keyless, called from the browser (each has CORS):
-//   - Photon (komoot, OpenStreetMap): geocoding names → points / boxes.
-//   - Overpass (OpenStreetMap) → Nominatim fallback: places near a point, with opening_hours.
+// Called from the browser (each has CORS):
+//   - Mapbox (public token): Geocoding v6 for areas, Search Box for points and for places near
+//     a point with opening hours, phone and website. Its results may only be shown on a Mapbox
+//     map (the base map is one) and are not stored.
+//   - OpenStreetMap, keyless, as backup and for what Mapbox lacks: Photon geocoding (islands,
+//     or no token), Overpass → Nominatim places, and terraces (outdoor_seating).
 //   - Open-Meteo: weather now / at a later hour, and the place's UTC offset (for its clock).
-// The places source is one function (findNearby) so a keyed provider can replace it later.
 
 import { readerGeo } from '../../utils/readerGeo';
 import { bboxAround, distanceM, type BBox, type LngLat } from './geometry';
+import { MAPBOX_TOKEN } from './mapStyle';
+import { periodsToSpec, type HoursPeriod } from './openingHours';
 
 async function getJson<T>(url: string, ms: number, init?: RequestInit): Promise<T | null> {
   try {
@@ -45,8 +49,59 @@ async function limited<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Photon search; `near` biases, `within` restricts to a box, `layers` to kinds of place. */
+const MAPBOX = 'https://api.mapbox.com/search';
+const lang = () => (document.documentElement.lang || navigator.language || 'en').slice(0, 2);
+
+// Photon layers → Mapbox Geocoding feature types. "other" (islands, natural areas) has none.
+const MAPBOX_TYPES: Record<string, string[]> = {
+  city: ['place'], district: ['district', 'neighborhood'], locality: ['locality', 'neighborhood'],
+  county: ['district'], state: ['region'], country: ['country'],
+};
+
+interface MapboxFeature {
+  geometry: { coordinates: [number, number] };
+  properties: {
+    name?: string; feature_type?: string; bbox?: BBox; full_address?: string; address?: string;
+    poi_category?: string[]; poi_category_ids?: string[];
+    metadata?: { phone?: string; website?: string; open_hours?: { periods?: HoursPeriod[] } };
+  };
+}
+
+/** Areas through Mapbox Geocoding, points (sights, streets, venues) through Search Box. */
+async function mapboxGeocode(q: string, opts: { near?: LngLat; within?: BBox; limit?: number; layers?: string[] }): Promise<GeoHit[]> {
+  // No language: a translated index mis-reads names ("New York City" in Spanish → City Island).
+  const p = new URLSearchParams({ q: q.slice(0, 200), limit: String(Math.min(opts.limit ?? 1, 10)), access_token: MAPBOX_TOKEN });
+  if (opts.near) p.set('proximity', `${opts.near[0]},${opts.near[1]}`);
+  if (opts.within) p.set('bbox', opts.within.join(','));
+  let url = `${MAPBOX}/searchbox/v1/forward?${p}`;
+  if (opts.layers) {
+    const types = [...new Set(opts.layers.flatMap((l) => MAPBOX_TYPES[l] ?? []))];
+    p.set('types', types.join(','));
+    url = `${MAPBOX}/geocode/v6/forward?${p}`;
+  }
+  const data = await getJson<{ features?: MapboxFeature[] }>(url, 3500);
+  return (data?.features ?? []).map((f) => ({
+    name: f.properties.name ?? q,
+    at: f.geometry.coordinates,
+    bbox: f.properties.bbox ?? null,
+    kind: `mapbox:${f.properties.feature_type ?? ''}`,
+  }));
+}
+
+/**
+ * Names → points / boxes. `near` biases, `within` restricts to a box, `layers` asks for areas
+ * (cities, districts, islands…) instead of shops. Mapbox first; Photon when Mapbox has nothing.
+ */
 export async function geocode(q: string, opts: { near?: LngLat; within?: BBox; limit?: number; layers?: string[] } = {}): Promise<GeoHit[]> {
+  if (MAPBOX_TOKEN) {
+    const hits = await mapboxGeocode(q, opts);
+    if (hits.length) return hits;
+  }
+  return photon(q, opts);
+}
+
+/** Photon search (OpenStreetMap, keyless). */
+async function photon(q: string, opts: { near?: LngLat; within?: BBox; limit?: number; layers?: string[] }): Promise<GeoHit[]> {
   const p = new URLSearchParams({ q: q.slice(0, 200), limit: String(opts.limit ?? 1) });
   if (opts.near) { p.set('lon', String(opts.near[0])); p.set('lat', String(opts.near[1])); }
   if (opts.within) p.set('bbox', opts.within.join(','));
@@ -82,7 +137,8 @@ export interface NearbyPlace {
 }
 
 type Tags = Record<string, string>;
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+// Public Overpass mirrors, asked at once (the main one often answers 502; measured 2026-12-05).
+const OVERPASS = ['https://overpass.kumi.systems/api/interpreter', 'https://overpass-api.de/api/interpreter'];
 
 function toPlace(id: string, name: string, at: LngLat, t: Tags, key: string, value: string, from: LngLat): NearbyPlace {
   return {
@@ -97,21 +153,26 @@ function toPlace(id: string, name: string, at: LngLat, t: Tags, key: string, val
   };
 }
 
-async function overpassNearby(at: LngLat, radiusM: number, key: string, value: string): Promise<NearbyPlace[] | null> {
-  const q = `[out:json][timeout:7];nwr["${key}"="${value}"]["name"](around:${Math.round(radiusM)},${at[1]},${at[0]});out center tags 80;`;
-  for (const url of OVERPASS) {
-    const data = await getJson<{ elements?: { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Tags }[] }>(
-      url, 7000, { method: 'POST', body: new URLSearchParams({ data: q }) },
-    );
-    if (!data?.elements) continue;
-    return data.elements.flatMap((e) => {
-      const lat = e.lat ?? e.center?.lat;
-      const lon = e.lon ?? e.center?.lon;
-      const t = e.tags ?? {};
-      return lat === undefined || lon === undefined || !t.name ? [] : [toPlace(`${e.type}/${e.id}`, t.name, [lon, lat], t, key, value, at)];
-    });
-  }
-  return null;
+/** Overpass, every mirror at once; the first that answers wins. null when none does within `ms`. */
+async function overpassNearby(at: LngLat, radiusM: number, key: string, value: string, ms: number): Promise<NearbyPlace[] | null> {
+  const q = `[out:json][timeout:${Math.ceil(ms / 1000)}];nwr["${key}"="${value}"]["name"](around:${Math.round(radiusM)},${at[1]},${at[0]});out center tags 80;`;
+  type Elements = { elements?: { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Tags }[] };
+  const data = await new Promise<Elements | null>((resolve) => {
+    let left = OVERPASS.length;
+    for (const url of OVERPASS) {
+      void getJson<Elements>(url, ms, { method: 'POST', body: new URLSearchParams({ data: q }) }).then((d) => {
+        if (d?.elements) resolve(d);
+        else if (--left === 0) resolve(null);
+      });
+    }
+  });
+  if (!data?.elements) return null;
+  return data.elements.flatMap((e) => {
+    const lat = e.lat ?? e.center?.lat;
+    const lon = e.lon ?? e.center?.lon;
+    const t = e.tags ?? {};
+    return lat === undefined || lon === undefined || !t.name ? [] : [toPlace(`${e.type}/${e.id}`, t.name, [lon, lat], t, key, value, at)];
+  });
 }
 
 async function nominatimNearby(at: LngLat, radiusM: number, key: string, value: string): Promise<NearbyPlace[]> {
@@ -127,12 +188,61 @@ async function nominatimNearby(at: LngLat, radiusM: number, key: string, value: 
     toPlace(`${d.osm_type}/${d.osm_id}`, d.name, [Number(d.lon), Number(d.lat)], { ...(d.extratags ?? {}), 'addr:street': d.address?.road ?? '', 'addr:housenumber': d.address?.house_number ?? '' }, key, value, at));
 }
 
+// OSM kinds the frame asks for → Mapbox category ids, where the name differs.
+const MAPBOX_CATEGORY: Record<string, string> = { fuel: 'gas_station' };
+
+/** Mapbox category search in a box around the point; null when Mapbox can't answer. */
+async function mapboxNearby(at: LngLat, radiusM: number, key: string, value: string): Promise<NearbyPlace[] | null> {
+  if (!MAPBOX_TOKEN) return null;
+  const p = new URLSearchParams({ proximity: `${at[0]},${at[1]}`, bbox: bboxAround(at, radiusM).join(','), limit: '25', language: lang(), access_token: MAPBOX_TOKEN });
+  const data = await getJson<{ features?: MapboxFeature[] }>(`${MAPBOX}/searchbox/v1/category/${MAPBOX_CATEGORY[value] ?? value}?${p}`, 4000);
+  if (!data?.features) return null;
+  return data.features.flatMap((f, i) => {
+    const pr = f.properties;
+    if (!pr.name) return [];
+    const where: LngLat = f.geometry.coordinates;
+    return [{
+      id: `mapbox/${i}/${pr.name}`, name: pr.name, at: where, tag: `${key}=${value}`,
+      cuisine: (pr.poi_category ?? []).slice(0, 3).join(', '),
+      openingHours: periodsToSpec(pr.metadata?.open_hours?.periods),
+      address: pr.address ?? pr.full_address ?? '',
+      website: pr.metadata?.website ?? '', phone: pr.metadata?.phone ?? '',
+      distanceM: distanceM(at, where),
+    }];
+  });
+}
+
+const sameName = (a: string, b: string) => {
+  const n = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return n(a) === n(b);
+};
+
+/** Terraces (and hours or contacts Mapbox lacks) from the same place in OpenStreetMap. */
+function enrich(places: NearbyPlace[], osm: NearbyPlace[] | null): NearbyPlace[] {
+  if (!osm?.length) return places;
+  return places.map((p) => {
+    const o = osm.find((x) => sameName(x.name, p.name) && distanceM(x.at, p.at) < 150);
+    return o ? { ...p, outdoor: o.outdoor, openingHours: p.openingHours || o.openingHours, website: p.website || o.website, phone: p.phone || o.phone } : p;
+  });
+}
+
 /**
- * Named places of one OSM kind around a point, nearest first. Overpass first (richest tags),
- * Nominatim when Overpass is busy. Widens the circle once when it finds fewer than 6.
+ * Named places of one kind around a point, nearest first. Mapbox (hours for most places) with
+ * Overpass in parallel for terraces (Mapbox has none), waited for at most 2.5 s after Mapbox;
+ * OpenStreetMap alone (Overpass, then Nominatim) when Mapbox can't answer. Widens the circle
+ * once when it finds fewer than 6.
  */
 export async function findNearby(at: LngLat, radiusM: number, key: string, value: string, cuisine = ''): Promise<NearbyPlace[]> {
-  const run = async (r: number) => (await overpassNearby(at, r, key, value)) ?? (await nominatimNearby(at, r, key, value));
+  const run = async (r: number) => {
+    const osmP = overpassNearby(at, r, key, value, 7000);
+    const mb = await mapboxNearby(at, r, key, value);
+    if (mb?.length) {
+      // Terraces are a bonus: wait for OpenStreetMap at most 2.5 s more.
+      const osm = await Promise.race([osmP, new Promise<null>((res) => setTimeout(() => res(null), 2500))]);
+      return enrich(mb, osm);
+    }
+    return (await osmP) ?? (await nominatimNearby(at, r, key, value));
+  };
   let places = await run(radiusM);
   if (places.length < 6) places = await run(radiusM * 2.5);
   const c = cuisine.toLowerCase();
