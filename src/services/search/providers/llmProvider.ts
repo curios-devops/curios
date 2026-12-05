@@ -87,13 +87,7 @@ Language: ${context.locale}`;
       body: JSON.stringify({
         prompt: JSON.stringify({
           input: [
-            {
-              role: 'user',
-              content: files.length === 0 ? userMessage : [
-                { type: 'input_text', text: userMessage },
-                ...files.map((f) => ({ type: 'ask_file', path: f.path, name: f.name, mime: f.mime })),
-              ],
-            }
+            { role: 'user', content: userMessage }
           ],
           model: MODEL,
           tools: [
