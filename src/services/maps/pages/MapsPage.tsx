@@ -13,15 +13,16 @@ import '../../../styles/maps.css';
 import {
   ArrowLeft, ArrowUp, Armchair, Beer, BedDouble, Binoculars, Building2, Castle, Church, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow,
   Bike, Car, Coffee, Footprints, Globe, GraduationCap, House, Landmark, MapPin, Moon, Music, Navigation, PartyPopper, Palette, Phone, Ship, ShoppingBag, Star,
-  Store, Sun, TrainFront, TreePalm, Trees, Users, Utensils, Waves, Wine, X, type LucideIcon,
+  MapIcon, Satellite, Store, Sun, TrainFront, TreePalm, Trees, Users, Utensils, Waves, Wine, X, type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
 import { useLanguage } from '../../../contexts/LanguageContext.tsx';
 import { useTheme } from '../../../components/theme/ThemeContext';
 import { appSettings } from '../../../config/appSettings';
 import { streamLLMText } from '../../search/providers/llmProvider.ts';
-import { MAPBOX_TOKEN, MAP_STYLE_URL, areaColor, basemapConfig, setStreetLabels } from '../mapStyle';
-import { TRAVEL_MODES, fetchRoute, formatDuration, type Route, type TravelMode } from '../directions';
+import { ARCGIS_KEY, MAPBOX_TOKEN, MAP_STYLE_URL, areaColor, basemapConfig, setSatellite, setStreetLabels } from '../mapStyle';
+import { MODE_ORDER, TRAVEL_MODES, fetchRoute, formatDuration, type Route, type TravelMode } from '../directions';
+import { transitRoute } from '../cities';
 import { runMapTurn, type MapPlace, type MapTurn } from '../mapsAgent';
 import { answerParts } from '../mapStream';
 import { layoutLabels, leaderPath, type LabelIn } from '../labels';
@@ -72,12 +73,14 @@ function useThemeKey() {
 }
 
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent);
+const APPLE_FLAG: Record<TravelMode, string> = { driving: 'd', walking: 'w', transit: 'r', cycling: '' };
 const directionsUrl = (at: LngLat, mode: TravelMode = 'walking') => isIOS()
-  ? `https://maps.apple.com/?daddr=${at[1]},${at[0]}${mode === 'cycling' ? '' : `&dirflg=${mode === 'driving' ? 'd' : 'w'}`}`
+  ? `https://maps.apple.com/?daddr=${at[1]},${at[0]}${APPLE_FLAG[mode] ? `&dirflg=${APPLE_FLAG[mode]}` : ''}`
   : `https://www.google.com/maps/dir/?api=1&destination=${at[1]},${at[0]}&travelmode=${mode === 'cycling' ? 'bicycling' : mode}`;
 
-const MODE_ICONS: Record<TravelMode, LucideIcon> = { driving: Car, walking: Footprints, cycling: Bike };
-const MODE_LABELS: Record<TravelMode, string> = { driving: 'mapsDrive', walking: 'mapsWalking', cycling: 'mapsBike' };
+const MODE_ICONS: Record<TravelMode, LucideIcon> = { driving: Car, walking: Footprints, transit: TrainFront, cycling: Bike };
+const MODE_LABELS: Record<TravelMode, string> = { driving: 'mapsDrive', walking: 'mapsWalking', transit: 'mapsTransit', cycling: 'mapsBike' };
+const byMode = (a: Route, b: Route) => MODE_ORDER.indexOf(a.mode) - MODE_ORDER.indexOf(b.mode);
 const ROUTE = { line: '#3C78B8', casing: '#FFFFFF' }; // DESIGN.md → Map: blue ink on a white casing
 
 /** A fresh, precise fix for the location button and routes (geoData's is cached and coarse), or null. */
@@ -102,6 +105,7 @@ export default function MapsPage() {
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState('');
   const [route, setRoute] = useState<Route | null>(null);
+  const [satellite, setSatelliteOn] = useState(false);
   const [, setTick] = useState(0);
   const [turns, setTurns] = useState<MapTurn[]>([]);
   const [detail, setDetail] = useState<MapTurn | null>(null);
@@ -138,8 +142,10 @@ export default function MapsPage() {
       map.addLayer({ id: 'areas-fill', type: 'fill', slot: 'top', source: 'areas', paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'opacity'] } });
       map.addLayer({ id: 'areas-outline', type: 'line', slot: 'top', source: 'areas', paint: { 'line-color': ['get', 'ink'], 'line-width': 1.2, 'line-opacity': ['get', 'outline'], 'line-dasharray': [2, 2] } });
       map.addLayer({ id: 'lines', type: 'line', slot: 'top', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'fill'], 'line-width': 7, 'line-opacity': 0.85 } });
-      map.addLayer({ id: 'route-casing', type: 'line', slot: 'top', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE.casing, 'line-width': 9 } });
-      map.addLayer({ id: 'route', type: 'line', slot: 'top', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE.line, 'line-width': 5 } });
+      map.addLayer({ id: 'route-casing', type: 'line', slot: 'top', source: 'route', filter: ['!', ['get', 'walk']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE.casing, 'line-width': 9 } });
+      map.addLayer({ id: 'route', type: 'line', slot: 'top', source: 'route', filter: ['!', ['get', 'walk']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } });
+      // Transit trips: the walks between stops dotted, each ride in its line's colour.
+      map.addLayer({ id: 'route-walk', type: 'line', slot: 'top', source: 'route', filter: ['get', 'walk'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE.line, 'line-width': 4, 'line-dasharray': [0.1, 1.8] } });
       mapRef.current = map;
       setMapReady(true);
     });
@@ -268,8 +274,14 @@ export default function MapsPage() {
 
   useEffect(() => {
     const map = mapRef.current;
+    if (map && mapReady) setSatellite(map, satellite);
+  }, [satellite, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map || !mapReady) return;
-    const f: Feature[] = route ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.path } }] : [];
+    const segs = route ? route.legs ?? [{ walk: false, color: null, path: route.path }] : [];
+    const f: Feature[] = segs.map((l) => ({ type: 'Feature', properties: { walk: l.walk, color: l.color ?? ROUTE.line }, geometry: { type: 'LineString', coordinates: l.path } }));
     (map.getSource('route') as GeoJSONSource | undefined)?.setData(fc(f));
   }, [route, mapReady]);
 
@@ -475,6 +487,11 @@ export default function MapsPage() {
         <button type="button" aria-label={t('mapsMyLocation')} onClick={locate} className="maps-chip maps-ctrl rounded-[var(--radius-lg)]">
           <Navigation size={16} className={locating ? 'animate-pulse' : ''} fill={myAt ? 'currentColor' : 'none'} />
         </button>
+        {ARCGIS_KEY && (
+          <button type="button" onClick={() => setSatelliteOn((v) => !v)} aria-pressed={satellite} aria-label={t(satellite ? 'mapsMap' : 'mapsSatellite')} className="maps-chip maps-ctrl rounded-[var(--radius-lg)]">
+            {satellite ? <MapIcon size={16} /> : <Satellite size={16} />}
+          </button>
+        )}
         <button type="button" onClick={toggle3d} aria-label={pitched ? '2D' : '3D'} className="maps-chip maps-ctrl rounded-[var(--radius-lg)] text-[13px] font-semibold">{pitched ? '2D' : '3D'}</button>
         {Math.abs(bearing) > 1 && (
           <button type="button" onClick={north} aria-label={t('mapsNorth')} className="maps-chip maps-ctrl maps-compass rounded-full">
@@ -554,15 +571,19 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
     return () => { alive = false; };
   }, [place.name, place.kind, place.address, area, placeName, query, language]);
 
-  // Routes from where you are: the modes Mapbox finds a route for, nothing else.
+  // Routes from where you are: the modes Mapbox finds a route for, plus the city's public
+  // transport where we have it (cities/). Mapbox's show at once; transit joins when it answers.
   const [routes, setRoutes] = useState<Route[] | null>(null);
   const [routing, setRouting] = useState(false);
   const routeTo = useCallback(async (origin: LngLat, signal?: AbortSignal) => {
     setRouting(true);
+    const transit = transitRoute(origin, place.at, signal);
     const found = await Promise.all(TRAVEL_MODES.map((m) => fetchRoute(m, origin, place.at, signal)));
     if (signal?.aborted) return;
     setRoutes(found.filter((r): r is Route => r !== null));
     setRouting(false);
+    const tr = await transit;
+    if (tr && !signal?.aborted) setRoutes((rs) => [...(rs ?? []), tr].sort(byMode));
   }, [place.at]);
   const fromKey = from ? from.join(',') : '';
   useEffect(() => {
@@ -621,14 +642,20 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
                       className={`maps-chip maps-route rounded-[var(--radius-lg)] px-2 py-2 flex flex-col items-center gap-0.5 ${on ? 'maps-route-on' : ''}`}>
                       <ModeIcon size={16} />
                       <span className="text-sm font-semibold">{formatDuration(r.durationS)}</span>
-                      <span className="text-[11px] text-[var(--ui-text-muted)]">{formatDistance(r.distanceM)}</span>
+                      <span className="text-[11px] text-[var(--ui-text-muted)] truncate max-w-full">{r.legs ? r.legs.filter((l) => !l.walk).map((l) => l.line).join(' · ') : formatDistance(r.distanceM)}</span>
                     </button>
                   );
                 })}
               </div>
             ) : routes ? (
               <p className="text-xs text-[var(--ui-text-muted)]">{t('mapsNoRoute')}</p>
-            ) : (
+            ) : null}
+            {route?.mode === 'transit' && route.departs && (
+              <p className="text-xs text-[var(--ui-text-muted)] flex items-center gap-1.5">
+                <Clock size={12} />{t('mapsDeparts').replace('{time}', route.departs)}{route.live ? ` · ${t('mapsLive')}` : ''} · TMB
+              </p>
+            )}
+            {routes ? null : (
               <button type="button" onClick={askRoute} disabled={routing} className="maps-chip rounded-[var(--radius-lg)] px-3 py-2.5 flex items-center gap-2 text-sm">
                 <Navigation size={15} /> {routing ? <span className="maps-shimmer">{t('mapsDirections')}</span> : t('mapsDirections')}
               </button>

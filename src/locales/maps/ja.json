@@ -24,5 +24,10 @@
   "mapsWalking": "徒歩",
   "mapsBike": "自転車",
   "mapsNoRoute": "現在地からのルートはありません。",
-  "mapsOpenIn": "{app}で開く"
+  "mapsOpenIn": "{app}で開く",
+  "mapsTransit": "公共交通機関",
+  "mapsSatellite": "航空写真",
+  "mapsMap": "地図",
+  "mapsDeparts": "{time} 発",
+  "mapsLive": "リアルタイム"
 }

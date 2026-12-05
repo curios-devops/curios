@@ -24,5 +24,10 @@
   "mapsWalking": "A pie",
   "mapsBike": "En bici",
   "mapsNoRoute": "No hay ruta disponible desde tu ubicación.",
-  "mapsOpenIn": "Abrir en {app}"
+  "mapsOpenIn": "Abrir en {app}",
+  "mapsTransit": "Transporte público",
+  "mapsSatellite": "Satélite",
+  "mapsMap": "Mapa",
+  "mapsDeparts": "Sale a las {time}",
+  "mapsLive": "en tiempo real"
 }

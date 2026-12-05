@@ -1,6 +1,7 @@
 // The AI map's base map: Mapbox Standard (3D buildings, real lighting), tinted with bright,
-// legible base colours (DESIGN.md → Map), day or night with the theme. One map type only:
-// this Mapbox account gets no satellite tiles (rate limit -1), and traffic needs its own licence.
+// legible base colours (DESIGN.md → Map), day or night with the theme. Satellite is Esri World
+// Imagery (this Mapbox account gets no satellite tiles: rate limit -1) laid over Standard under
+// its labels, offered only when VITE_ARCGIS_KEY is set. No traffic: it needs its own licence.
 // A Mapbox map, because Mapbox Search results (places, hours) may only be shown on one. The
 // area view hides street names and POIs (our own icons and labels replace them); the details
 // view brings street names back.
@@ -49,4 +50,32 @@ export const areaColor = (i: number) => AREA_COLORS[i % AREA_COLORS.length];
 export function setStreetLabels(map: MapboxMap, on: boolean) {
   map.setConfigProperty('basemap', 'showRoadLabels', on);
   map.setConfigProperty('basemap', 'showTransitLabels', on);
+}
+
+/**
+ * ArcGIS Location Platform key (public, basemap-tiles privilege only, restricted by referrer in
+ * Esri's console, like the Mapbox token). Without it there is no satellite option.
+ */
+export const ARCGIS_KEY: string = import.meta.env.VITE_ARCGIS_KEY ?? '';
+
+const SATELLITE_ATTRIBUTION = 'Powered by <a href="https://www.esri.com" target="_blank" rel="noreferrer">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+
+/**
+ * Satellite on or off: imagery over the land, water and roads, under Standard's labels (the
+ * "middle" slot), so street and place names stay readable; 3D buildings off so they don't hide
+ * it. Esri's credit shows in the attribution while the imagery is on.
+ */
+export function setSatellite(map: MapboxMap, on: boolean) {
+  if (on && !map.getSource('satellite')) {
+    map.addSource('satellite', {
+      type: 'raster', tileSize: 256, maxzoom: 19, attribution: SATELLITE_ATTRIBUTION,
+      tiles: [`https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${ARCGIS_KEY}`],
+    });
+    // Full brightness at night too: a photo is not lit by the map's light preset.
+    map.addLayer({ id: 'satellite', type: 'raster', slot: 'middle', source: 'satellite', paint: { 'raster-emissive-strength': 1 } });
+  } else if (!on && map.getSource('satellite')) {
+    map.removeLayer('satellite');
+    map.removeSource('satellite');
+  }
+  map.setConfigProperty('basemap', 'show3dObjects', !on);
 }

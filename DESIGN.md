@@ -191,13 +191,16 @@ and landmark icons are off (our icons replace them); street names and stations s
 detailed views. Mapbox's logo and attribution stay visible, just above the chat (required; the
 logo may move corners but can't be restyled or replaced).
 
-**Controls** (top right, 40px chips): my location (arrow, filled once located), 2D / 3D (60°
-pitch), compass only while the map is turned (north needle in coral ink `#B8493B`). Only what
-Mapbox serves: no map chooser (this account has no satellite tiles; traffic needs a licence;
-there's no transit data) and no street view (Mapbox has none).
+**Controls** (top right, 40px chips): my location (arrow, filled once located), satellite / map
+(a toggle, shown only when the Esri key is set), 2D / 3D (60° pitch), compass only while the map
+is turned (north needle in coral ink `#B8493B`). Satellite is Esri World Imagery under the map's
+labels, at full brightness in night themes, 3D buildings off, Esri's credit in the attribution.
+Only what the services serve: no traffic (needs a licence) and no street view (none of them has it).
 
-**Routes** (place card): car, on foot, by bike from Mapbox Directions; a mode without a route is
-not offered. The chosen route draws in blue ink `#3C78B8` on a white `#FFFFFF` casing.
+**Routes** (place card): car, on foot, by bike from Mapbox Directions, and public transport only in
+cities with their own operator's data (Barcelona: TMB); a mode without a route is not offered.
+The chosen route draws in blue ink `#3C78B8` on a white `#FFFFFF` casing; a transit ride draws in
+its line's own colour (the operator's, e.g. L4 yellow), the walks between stops dotted blue.
 
 **Area palette** (fill at 55% over the map; ink for icons and the answer's underlines), assigned in
 this order, never cycled into new hues: pink `#F2A7C3`/`#C2477A`, orange `#F5B98B`/`#C0682C`,
