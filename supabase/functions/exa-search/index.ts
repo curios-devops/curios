@@ -16,8 +16,9 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    // Optional: category ("news"), includeDomains (e.g. ["youtube.com"] for videos).
-    const { query, numResults = 10, category, includeDomains } = await req.json()
+    // Optional: category ("news"), includeDomains (e.g. ["youtube.com"] for videos),
+    // userLocation (ISO country code: Exa boosts that country's results; it has no language filter).
+    const { query, numResults = 10, category, includeDomains, userLocation } = await req.json()
 
     if (!query || typeof query !== 'string' || !query.trim()) {
       return new Response(
@@ -45,7 +46,8 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({
         query: query.trim(),
         type: 'auto',
-        numResults,
+        numResults: Math.min(Math.max(Number(numResults) || 10, 1), 20),
+        ...(typeof userLocation === 'string' && /^[a-z]{2}$/i.test(userLocation) ? { userLocation: userLocation.toLowerCase() } : {}),
         ...(category === 'news' ? { category: 'news' } : {}),
         ...(Array.isArray(includeDomains) && includeDomains.length ? { includeDomains: includeDomains.slice(0, 5) } : {}),
         contents: { text: { maxCharacters: 600 } },

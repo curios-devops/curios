@@ -32,8 +32,11 @@ class TavilyError extends Error {
 export async function searchWithTavily(
   query: string,
   searchDepth: 'basic' | 'advanced' = 'basic',
-  /** Optional filters: topic "news", or only these domains (e.g. youtube.com for videos). */
-  options: { topic?: 'news'; includeDomains?: string[] } = {}
+  /**
+   * Optional: topic "news", only these domains (e.g. youtube.com for videos), maxResults (≤ 20),
+   * country (lower-case name, boosts that country; Tavily has no language filter).
+   */
+  options: { topic?: 'news'; includeDomains?: string[]; maxResults?: number; country?: string } = {}
 ): Promise<{ results: SearchResult[]; images: ImageResult[] }> {
   const searchTavily = async () => {
     const controller = new AbortController();

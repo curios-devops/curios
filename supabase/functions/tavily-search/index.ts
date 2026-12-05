@@ -13,8 +13,10 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    // Optional: topic ("news"), includeDomains (e.g. ["youtube.com"] for videos).
-    const { query, searchDepth = 'basic', topic, includeDomains } = await req.json()
+    // Optional: topic ("news"), includeDomains (e.g. ["youtube.com"] for videos),
+    // maxResults (≤ 20, Tavily's max), country (lower-case name, e.g. "chile": boosts that
+    // country; Tavily allows it only on the general topic and has no language filter).
+    const { query, searchDepth = 'basic', topic, includeDomains, maxResults = 10, country } = await req.json()
 
     if (!query || typeof query !== 'string' || !query.trim()) {
       return new Response(
@@ -33,15 +35,17 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    const tavilyResponse = await fetch('https://api.tavily.com/search', {
+    const countryOk = topic !== 'news' && typeof country === 'string' && /^[a-z ]{2,40}$/.test(country)
+    const callTavily = (withCountry: boolean) => fetch('https://api.tavily.com/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         api_key: TAVILY_API_KEY,
         query: query.trim(),
         search_depth: searchDepth === 'advanced' ? 'advanced' : 'basic', // advanced costs more
-        max_results: 10,
+        max_results: Math.min(Math.max(Number(maxResults) || 10, 1), 20),
         ...(topic === 'news' ? { topic: 'news' } : {}),
+        ...(withCountry ? { country } : {}),
         ...(Array.isArray(includeDomains) && includeDomains.length ? { include_domains: includeDomains.slice(0, 5) } : {}),
         include_images: true,
         include_image_descriptions: true,
@@ -49,6 +53,9 @@ Deno.serve(async (req: Request) => {
         chunks_per_source: 1,
       }),
     })
+    let tavilyResponse = await callTavily(countryOk)
+    // A country name Tavily doesn't list is a 400: search again without it.
+    if (countryOk && tavilyResponse.status === 400) tavilyResponse = await callTavily(false)
 
     if (!tavilyResponse.ok) {
       const errorText = await tavilyResponse.text()

@@ -2,10 +2,10 @@
 // (Brave's plan allows 1 req/s and Tavily gets the same courtesy; Exa allows ~5 req/s).
 // Different engines never wait on each other, so parallel Exa + Tavily stays parallel.
 
-export type SearchEngine = 'exa' | 'tavily' | 'brave';
+export type SearchEngine = 'exa' | 'tavily' | 'brave' | 'octen';
 
-const MIN_GAP_MS: Record<SearchEngine, number> = { exa: 250, tavily: 1000, brave: 1000 };
-const nextSlot: Record<SearchEngine, number> = { exa: 0, tavily: 0, brave: 0 };
+const MIN_GAP_MS: Record<SearchEngine, number> = { exa: 250, tavily: 1000, brave: 1000, octen: 250 };
+const nextSlot: Record<SearchEngine, number> = { exa: 0, tavily: 0, brave: 0, octen: 0 };
 
 export async function paced<T>(engine: SearchEngine, call: () => Promise<T>): Promise<T> {
   const now = Date.now();

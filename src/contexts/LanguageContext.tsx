@@ -3,6 +3,7 @@ import { Language, languages } from '../types/language.ts';
 
 import { useSession } from '../hooks/useSession.ts';
 import { supabase } from '../lib/supabase.ts';
+import { noteSearchLanguage } from '../services/search/searchLocale.ts';
 type LanguageContextType = {
   currentLanguage: Language;
   setLanguage: (lang: Language) => void;
@@ -87,6 +88,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
       const foundLang = languages.find((l: Language) => l.code === langCode);
       setCurrentLanguage(foundLang || languages[0]); // Set language, default to first if not found
+      noteSearchLanguage((foundLang || languages[0]).code);
       setJustLoadedFromSupabase(loadedFromSupabase);
       setLanguageLoading(false);
     };
@@ -125,6 +127,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const setLanguage = (lang: Language) => {
     setCurrentLanguage(lang);
+    noteSearchLanguage(lang.code);
   };
 
   const setAutoDetect = (on: boolean) => {
@@ -135,7 +138,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const followQuestion = (code: string | null) => {
     if (!autoDetect || !code || code === currentLanguage.code) return;
     const lang = languages.find((l) => l.code === code);
-    if (lang) setCurrentLanguage(lang);
+    if (lang) {
+      setCurrentLanguage(lang);
+      noteSearchLanguage(lang.code); // searches started next use it right away
+    }
   };
 
   // Optionally, show a loading spinner or fallback while language is loading

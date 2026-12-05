@@ -1,9 +1,13 @@
 // Media Search Provider — Default tier routing.
-// Images and videos: SerpAPI primary, Brave fallback when sparse.
+// Images: Octen (each result page's own pictures, filtered by language) → Brave → SerpAPI,
+// each fallback only while there are fewer than MIN_IMAGES. Videos: SerpAPI → Brave.
 
 import { searchSerpApiImages } from './engines/serpApiImages';
 import { searchSerpApiVideos } from './engines/serpApiVideos';
 import { searchBraveImages, searchBraveVideos } from './engines/braveAdapter';
+import { searchOcten } from './engines/octenService';
+import { withinTime } from './webSearchProvider';
+import { searchLanguage, SEARCH_COUNT } from '../searchLocale';
 import { logger } from '../../../utils/logger';
 
 export interface ImageResult {
@@ -24,8 +28,9 @@ export interface VideoResult {
   platform?: string;
 }
 
-// Below this many SerpAPI images / videos we consider it "few" and bring in Brave.
-const MIN_IMAGES = 4;
+// Below this many images the next engine runs; below MIN_VIDEOS SerpAPI videos, Brave does.
+const MIN_IMAGES = 8;
+const MAX_IMAGES = 12;
 const MIN_VIDEOS = 2;
 
 function dedupeByUrl(images: ImageResult[]): ImageResult[] {
@@ -40,13 +45,14 @@ function dedupeByUrl(images: ImageResult[]): ImageResult[] {
 }
 
 /**
- * Execute image search: SerpAPI primary, Brave fallback when sparse.
+ * Execute image search: Octen → Brave → SerpAPI, stopping once there are MIN_IMAGES.
+ * Octen's images come from the pages it found, so pictures and sources match.
  *
- * `skipSerpApi`: go straight to Brave. Used when buy intent is confirmed — the
- * sponsor products carousel already spends one SerpAPI call (search-amazon-products,
- * same shared SERPAPI_API_KEY as this engine's google-images-search), and the image
- * carousel isn't even shown in that case (only the Images tab still needs the data),
- * so there's no reason to double-spend the shared SerpAPI quota on the same query.
+ * `skipSerpApi`: never call SerpAPI. Used when buy intent is confirmed — the sponsor
+ * products carousel already spends one SerpAPI call (search-amazon-products, same shared
+ * SERPAPI_API_KEY as google-images-search), and the image carousel isn't even shown in
+ * that case (only the Images tab still needs the data), so there's no reason to
+ * double-spend the shared SerpAPI quota on the same query.
  */
 export async function searchImages(query: string, opts: { skipSerpApi?: boolean } = {}): Promise<ImageResult[]> {
   if (!query?.trim()) {
@@ -54,25 +60,22 @@ export async function searchImages(query: string, opts: { skipSerpApi?: boolean 
     return [];
   }
 
-  if (opts.skipSerpApi) {
-    logger.info('MediaSearchProvider: Skipping SerpAPI (buy intent), using Brave images directly');
-    return (await searchBraveImages(query)).slice(0, 12);
+  const chain: [string, () => Promise<ImageResult[]>][] = [
+    ['octen', () => searchOcten(query, { count: SEARCH_COUNT, language: searchLanguage(), includeImages: true }).then((r) => r.images)],
+    ['brave', () => searchBraveImages(query)],
+    ...(opts.skipSerpApi ? [] : [['serpapi', () => searchSerpApiImages(query)] as [string, () => Promise<ImageResult[]>]]),
+  ];
+
+  let images: ImageResult[] = [];
+  for (const [engine, search] of chain) {
+    images = dedupeByUrl([...images, ...(await withinTime(search()))]);
+    if (images.length >= MIN_IMAGES) {
+      logger.info('MediaSearchProvider: image search completed', { engine, resultCount: images.length });
+      break;
+    }
+    logger.info('MediaSearchProvider: few images, trying next engine', { after: engine, resultCount: images.length });
   }
-
-  const serpImages = await searchSerpApiImages(query);
-
-  if (serpImages.length >= MIN_IMAGES) {
-    logger.info('MediaSearchProvider: SerpAPI image search completed', {
-      resultCount: serpImages.length,
-    });
-    return serpImages;
-  }
-
-  logger.info('MediaSearchProvider: SerpAPI sparse, falling back to Brave images', {
-    serpCount: serpImages.length,
-  });
-  const braveImages = await searchBraveImages(query);
-  return dedupeByUrl([...serpImages, ...braveImages]).slice(0, 12);
+  return images.slice(0, MAX_IMAGES);
 }
 
 function dedupeVideosByUrl(videos: VideoResult[]): VideoResult[] {
