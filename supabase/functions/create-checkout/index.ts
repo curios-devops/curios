@@ -6,6 +6,10 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// The credit pack (10,000 credits, one-time). Price ids aren't secret; the credit count is the
+// price's metadata.credits, so Stripe is the single source of truth for what a pack holds.
+const CREDITS_PRICE_ID = Deno.env.get('STRIPE_CREDITS_PRICE_ID') || 'price_1UjSnBBIQFhjr01IAj9Av3fS';
+
 function classifyError(error: unknown) {
   const message = error instanceof Error ? error.message : 'Failed to create checkout session';
   const normalized = message.toLowerCase();
@@ -51,7 +55,7 @@ Deno.serve(async (req) => {
     });
 
     // Get request data
-  const { userId, email, interval } = await req.json();
+  const { userId, email, interval, kind, autoRecharge } = await req.json();
 
     // Validate required fields
     if (!userId?.trim()) {
@@ -60,6 +64,35 @@ Deno.serve(async (req) => {
     if (!email?.trim()) {
       throw new Error('Email is required');
     }
+    // Credit pack: a one-time payment, no subscription. With auto-recharge the card is saved
+    // (setup_future_usage) so credits-recharge can buy the next pack off-session.
+    if (kind === 'credits') {
+      const price = await stripe.prices.retrieve(CREDITS_PRICE_ID);
+      const credits = Number(price.metadata?.credits) || 0;
+      if (!price.active || price.type !== 'one_time' || !credits) throw new Error('Invalid price configuration');
+      const customers = await stripe.customers.list({ email, limit: 1 });
+      const customerId = customers.data[0]?.id;
+      const origin = req.headers.get('origin') || 'http://localhost:5173';
+      const meta = { userId, kind: 'credits', credits: String(credits), autoRecharge: autoRecharge ? 'true' : 'false' };
+      const session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        customer_email: customerId ? undefined : email,
+        customer_creation: customerId ? undefined : 'always',
+        client_reference_id: userId,
+        payment_method_types: ['card'],
+        line_items: [{ price: CREDITS_PRICE_ID, quantity: 1 }],
+        mode: 'payment',
+        payment_intent_data: { metadata: meta, ...(autoRecharge ? { setup_future_usage: 'off_session' } : {}) },
+        success_url: `${origin}/?credits=ok`,
+        cancel_url: `${origin}/`,
+        metadata: meta,
+      });
+      return new Response(JSON.stringify({ sessionId: session.id, url: session.url }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
+      });
+    }
+
     if (!['month', 'year'].includes(interval)) {
       throw new Error('Invalid subscription interval');
     }

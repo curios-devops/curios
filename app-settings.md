@@ -241,6 +241,24 @@ PRICE_MONTHLY / PRICE_YEARLY to match — the checkout doesn't change from here.
 PROMO_REGULAR_MONTHLY = $10
 ```
 
+### PACK_PRICE / PACK_REGULAR / PACK_CREDITS — the credit pack under the plans
+Credits without a subscription; they never expire and are spent after the plan's
+daily / weekly / monthly allowance. Optional auto-recharge buys the next pack with
+the saved card when they run out.
+The checkout charges the Stripe price STRIPE_CREDITS_PRICE_ID (Supabase secret; if
+unset, the code's default price_1UjSnBBIQFhjr01IAj9Av3fS = $10 one-time, product
+"Curios Credits — 10,000"). The credit count a pack adds is that price's
+metadata.credits in Stripe, so change both together.
+PACK_REGULAR is shown struck through; it must really exist in Stripe:
+price_1UjSsiBIQFhjr01Id3x4nQLQ = $20 (regular, same product). OFF hides it.
+Plan allowances (credits per day / week / month) live in the database table
+credit_plans; costs per action in src/config/proCredits.ts.
+```
+PACK_PRICE = $10
+PACK_REGULAR = $20
+PACK_CREDITS = 10000
+```
+
 
 ===============================================================
 ================= MODELS ======================================

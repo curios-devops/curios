@@ -20,6 +20,8 @@ export interface LineCheck { ok: boolean; issue?: 'rhyme' | 'length'; words: str
 
 export type SongLength = 'short' | 'long';
 /** Short (~1 min): verse + chorus. Long (~2–3 min): every part; the chorus repeats when sung. */
+/** About how long each length plays (it sets the credit cost: one per 10 s of audio). */
+export const SONG_SECONDS: Record<SongLength, number> = { short: 60, long: 150 };
 export const PARTS_BY_LENGTH: Record<SongLength, PartId[]> = {
   short: ['verse1', 'chorus'],
   long: ['verse1', 'chorus', 'verse2', 'bridge'],

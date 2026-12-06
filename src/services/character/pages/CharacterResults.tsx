@@ -7,6 +7,7 @@
 // 1 Pro Credit on connecting and 1 more each minute; out of credits → close and the
 // sign-up (guests) / Pro modal. 30 s idle → freeze the last frame and close.
 
+import { CREDIT_COSTS } from '../../../config/proCredits.ts';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Mic, Send, Loader2, Users, ThumbsUp, Volume2, RotateCcw, PersonStanding, UserRound, Captions } from 'lucide-react';
@@ -60,8 +61,8 @@ const ANAM_VIDEO_ID = 'character-stage-anam';
 // Full body: the presenter images are 2:3 (1024×1536) and Vivix squeezes that frame into
 // 672×1280 — the stage stays 2:3 and the video fills it, which undoes the squeeze.
 const FULL_BODY_RATIO = 2 / 3;
-// One credit buys this much live time.
-const MINUTE_SECONDS = 60;
+// One credit buys this much live time (DESIGN of credits v2: avatar 1 credit / 10 s).
+const MINUTE_SECONDS = CREDIT_COSTS.avatarSecondsPerCredit;
 // No input for this long (and the presenter not speaking) → freeze the last
 // frame and close the billable session; the page and conversation stay.
 const IDLE_PAUSE_MS = 30_000;

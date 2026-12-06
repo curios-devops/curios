@@ -10,6 +10,7 @@
 // failing → Video; a Video clip failing → its still frame animated (Ken Burns).
 // Every string comes from src/locales/video (the interface language).
 
+import { videoCost } from '../../../config/proCredits.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Bookmark, BookmarkCheck, Send, ChevronDown, ChevronsUp, Clapperboard, Compass, Crown, Download, Film, Heart, Image as ImageIcon, Link2, ListOrdered, Loader2, Play, Rotate3d, Share2, Sparkles } from 'lucide-react';
@@ -373,13 +374,13 @@ export default function MovieResults() {
   };
 
   // Single gated entry point for rendering a swipe's video. The CORE swipe is
-  // free; any non-core ("premium") swipe consumes 1 Pro Credit via the central
+  // free; any non-core ("premium") swipe costs its length (1 credit / 5 s) via the central
   // ProCreditsProvider, which opens the tier-appropriate modal when blocked.
   const requestRenderSwipe = async (swipe: MovieSwipe) => {
     if (enhanceRequestedRef.current.has(swipe.id)) return; // enhanced version is on its way
     if (swipe.videoUrl || generatingIds.has(swipe.id) || swipe.status === 'rendering' || !swipe.imageUrl) return;
     if (!swipe.isCore) {
-      const allowed = await requestProAccess();
+      const allowed = await requestProAccess(undefined, videoCost(swipe.durationSeconds));
       if (!allowed) return; // modal shown by the provider; nothing rendered
     }
     void triggerLazyVideo(swipe);
@@ -454,7 +455,7 @@ export default function MovieResults() {
       return;
     }
 
-    const allowed = await requestProAccess();
+    const allowed = await requestProAccess(undefined, videoCost(swipe.durationSeconds));
     if (!allowed) return; // modal shown by the provider
 
     const exp = experienceRef.current;

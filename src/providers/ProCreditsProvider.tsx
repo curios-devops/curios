@@ -20,8 +20,9 @@ import { useTranslation } from '../hooks/useTranslation.ts';
 import {
   getUserTier,
   getCreditState,
-  consumeCredit,
-  maxCreditsFor,
+  spendCredits,
+  initialState,
+  setAutoRecharge as saveAutoRecharge,
   type ProTier,
   type CreditState,
   type BatteryLevel,
@@ -37,6 +38,12 @@ interface ProCreditsContextValue {
   tier: ProTier;
   remaining: number;
   max: number;
+  /** Purchased credits (never expire), included in `remaining`. */
+  purchased: number;
+  /** Full credit state (day / week / month left, plan limits, auto-recharge). */
+  state: CreditState;
+  /** Switch auto-recharge on/off; resolves to the saved value. */
+  setAutoRecharge: (enabled: boolean) => Promise<boolean>;
   battery: BatteryLevel;
   warning: WarningState;
   loading: boolean;
@@ -44,12 +51,12 @@ interface ProCreditsContextValue {
   /** Refresh the credit state from storage/DB (applies lazy reset). */
   refresh: () => void;
   /**
-   * Single gate for Pro Features. If a credit is available it is consumed and
-   * `true` is returned; otherwise the tier-appropriate modal opens and `false`
-   * is returned. Never throws. `message` replaces the modal's default text so it
-   * fits the situation (e.g. "out of free credits for today" on Listen).
+   * Single gate for paid actions. If `cost` credits (default 1) are available they are spent
+   * and `true` is returned; otherwise the tier-appropriate modal opens and `false` is
+   * returned. Never throws. `message` replaces the modal's default text so it fits the
+   * situation (e.g. "out of free credits for today" on Listen).
    */
-  requestProAccess: (message?: string) => Promise<boolean>;
+  requestProAccess: (message?: string, cost?: number) => Promise<boolean>;
   /**
    * Opens the tier-appropriate promo modal: guests are offered sign in, free
    * users are offered the upgrade. No-op for pro users (nothing to promote).
@@ -57,10 +64,10 @@ interface ProCreditsContextValue {
    */
   promptUpgrade: () => void;
   /**
-   * Spend one credit silently (no modal). Used where running out has a graceful
-   * fallback (Astra → Sol), so the caller shows its own notice instead.
+   * Spend `cost` credits (default 1) silently (no modal). Used where running out has a
+   * graceful fallback (Astra → Sol), so the caller shows its own notice instead.
    */
-  tryConsumeCredit: () => Promise<boolean>;
+  tryConsumeCredit: (cost?: number) => Promise<boolean>;
 }
 
 const ProCreditsContext = createContext<ProCreditsContextValue | null>(null);
@@ -70,14 +77,7 @@ export function ProCreditsProvider({ children }: { children: ReactNode }) {
   const { subscription, loading: subLoading } = useSubscription(session);
   const tier = getUserTier(session, subscription);
 
-  const [state, setState] = useState<CreditState>(() => ({
-    tier,
-    remaining: maxCreditsFor(tier),
-    max: maxCreditsFor(tier),
-    battery: 'full',
-    warning: 'none',
-    canUse: true,
-  }));
+  const [state, setState] = useState<CreditState>(() => initialState(tier));
   const [loading, setLoading] = useState(true);
   const { t } = useTranslation();
   const [blockedModal, setBlockedModal] = useState<BlockedModal>(null);
@@ -106,22 +106,31 @@ export function ProCreditsProvider({ children }: { children: ReactNode }) {
     void load();
   }, [load]);
 
+  // Back from a credit-pack checkout (?credits=ok): the Stripe webhook adds the credits a few
+  // seconds later, so read the balance again then.
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('credits')) return;
+    const timers = [3000, 8000].map((ms) => setTimeout(() => void load(), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [load]);
+
   const openBlockedModal = useCallback((t: ProTier, message?: string) => {
     setBlockedMessage(message);
     setBlockedModal(t === 'guest' ? 'register' : t === 'free' ? 'upgrade' : 'quota');
   }, []);
 
-  const requestProAccess = useCallback(async (message?: string): Promise<boolean> => {
+  const requestProAccess = useCallback(async (message?: string, cost = 1): Promise<boolean> => {
     if (consuming.current) return false;
 
-    if (!state.canUse) {
+    // Short with no auto-recharge to save it: the modal at once, no round trip.
+    if (stateRef.current.remaining < cost && !stateRef.current.autoRecharge) {
       openBlockedModal(tier, message);
       return false;
     }
 
     consuming.current = true;
     try {
-      const { ok, state: next } = await consumeCredit(tier, session, state.remaining);
+      const { ok, state: next } = await spendCredits(tier, session, cost, stateRef.current);
       stateRef.current = next;
       setState(next);
       if (!ok) {
@@ -132,13 +141,14 @@ export function ProCreditsProvider({ children }: { children: ReactNode }) {
     } finally {
       consuming.current = false;
     }
-  }, [state.canUse, state.remaining, tier, session, openBlockedModal]);
+  }, [tier, session, openBlockedModal]);
 
-  const tryConsumeCredit = useCallback(async (): Promise<boolean> => {
-    if (consuming.current || !stateRef.current.canUse) return false;
+  const tryConsumeCredit = useCallback(async (cost = 1): Promise<boolean> => {
+    if (consuming.current) return false;
+    if (stateRef.current.remaining < cost && !stateRef.current.autoRecharge) return false;
     consuming.current = true;
     try {
-      const { ok, state: next } = await consumeCredit(tier, session, stateRef.current.remaining);
+      const { ok, state: next } = await spendCredits(tier, session, cost, stateRef.current);
       stateRef.current = next;
       setState(next);
       return ok;
@@ -158,6 +168,13 @@ export function ProCreditsProvider({ children }: { children: ReactNode }) {
     tier,
     remaining: state.remaining,
     max: state.max,
+    purchased: state.purchased,
+    state,
+    setAutoRecharge: async (enabled: boolean) => {
+      const saved = await saveAutoRecharge(enabled);
+      setState((s) => ({ ...s, autoRecharge: saved }));
+      return saved;
+    },
     battery: state.battery,
     warning: state.warning,
     loading,
