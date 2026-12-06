@@ -2,8 +2,8 @@
 // Credit pack, back from Checkout: the app sends the Checkout session id; this asks Stripe
 // whether that session is a paid credit pack of the signed-in user and adds its credits once
 // (add_purchased_credits is idempotent on the session id, shared with stripe-webhook, so a
-// webhook added later can never double them). With auto-recharge it saves the card.
-// This exists because the live Stripe account has no webhook endpoint.
+// webhook can never double them). With auto-recharge it saves the card. It credits the pack the
+// moment the user is back, without waiting for the webhook event.
 import Stripe from 'https://esm.sh/stripe@14.21.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
