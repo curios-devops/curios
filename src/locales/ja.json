@@ -146,7 +146,7 @@
   "autoRecharge": "自動チャージ",
   "creditPackAmount": "{n}クレジット",
   "creditsYouHave": "購入済みクレジット: {n}",
-  "creditsHowItWorks": "各アクションは1クレジット。アバターと音声は10秒ごとに1、動画は5秒ごとに1。検索は無料です。",
+  "creditsHowItWorks": "各アクションは1クレジット。アバターと音声は5秒ごとに1、動画は2秒ごとに1。検索は無料です。",
   "creditPackBody": "サブスクなしでお気に入りの機能を使えます。クレジットは期限切れになりません。いつでも追加できます。",
   "creditPackTitle": "クレジットを購入",
   "uploadUnlimitedFiles": "無制限のファイルアップロード",

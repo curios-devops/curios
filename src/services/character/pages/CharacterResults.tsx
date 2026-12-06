@@ -61,7 +61,7 @@ const ANAM_VIDEO_ID = 'character-stage-anam';
 // Full body: the presenter images are 2:3 (1024×1536) and Vivix squeezes that frame into
 // 672×1280 — the stage stays 2:3 and the video fills it, which undoes the squeeze.
 const FULL_BODY_RATIO = 2 / 3;
-// One credit buys this much live time (DESIGN of credits v2: avatar 1 credit / 10 s).
+// One credit buys this much live time (DESIGN of credits v2: avatar 1 credit / 5 s).
 const MINUTE_SECONDS = CREDIT_COSTS.avatarSecondsPerCredit;
 // No input for this long (and the presenter not speaking) → freeze the last
 // frame and close the billable session; the page and conversation stay.

@@ -149,7 +149,7 @@
   "autoRecharge": "Recarga automática",
   "creditPackAmount": "{n} créditos",
   "creditsYouHave": "Tienes {n} créditos comprados",
-  "creditsHowItWorks": "Cada acción usa 1 crédito; avatar y audio, 1 cada 10 s; video, 1 cada 5 s. Las búsquedas son gratis.",
+  "creditsHowItWorks": "Cada acción usa 1 crédito; avatar y audio, 1 cada 5 s; video, 1 cada 2 s. Las búsquedas son gratis.",
   "creditPackBody": "Usa tus funciones favoritas sin suscripción. Los créditos nunca caducan; recarga cuando quieras.",
   "creditPackTitle": "Compra créditos",
   "uploadUnlimitedFiles": "Sube archivos ilimitados",

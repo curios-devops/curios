@@ -52,14 +52,15 @@ beforeEach(() => {
   Object.assign(db, { dayLeft: 50, weekLeft: 250, monthLeft: 1000, purchased: 0, autoRecharge: false, rechargeWorks: false });
 });
 
-describe('what things cost (the user\'s price list: action 1, avatar/audio per 10 s, video per 5 s)', () => {
-  it('a 5–10 s generated video costs one credit per started 5 seconds', () => {
-    expect(videoCost(5)).toBe(1);
-    expect(videoCost(6)).toBe(2);
-    expect(videoCost(10)).toBe(2);
+describe('what things cost (the user\'s price list: action 1, avatar/audio 1 per 5 s, video 1 per 2 s)', () => {
+  it('a 6–10 s generated video costs one credit per started 2 seconds', () => {
+    expect(videoCost(2)).toBe(1);
+    expect(videoCost(5)).toBe(3);
+    expect(videoCost(6)).toBe(3);
+    expect(videoCost(10)).toBe(5);
   });
-  it('a one-minute song costs 6; a few seconds of audio still cost one', () => {
-    expect(audioCost(60)).toBe(6);
+  it('a one-minute song costs 12; a few seconds of audio still cost one', () => {
+    expect(audioCost(60)).toBe(12);
     expect(audioCost(3)).toBe(1);
   });
 });

@@ -149,7 +149,7 @@
   "autoRecharge": "Auto-recharge",
   "creditPackAmount": "{n} credits",
   "creditsYouHave": "You have {n} purchased credits",
-  "creditsHowItWorks": "Each action uses 1 credit; avatar and audio 1 per 10 s, video 1 per 5 s. Searches are free.",
+  "creditsHowItWorks": "Each action uses 1 credit; avatar and audio 1 per 5 s, video 1 per 2 s. Searches are free.",
   "creditPackBody": "Use your favourite features without a subscription. Credits never expire; top up whenever you like.",
   "creditPackTitle": "Buy credits",
   "uploadUnlimitedFiles": "Upload unlimited files",

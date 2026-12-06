@@ -146,7 +146,7 @@
   "autoRecharge": "Automatisch aufladen",
   "creditPackAmount": "{n} Credits",
   "creditsYouHave": "Du hast {n} gekaufte Credits",
-  "creditsHowItWorks": "Jede Aktion kostet 1 Credit; Avatar und Audio 1 pro 10 s, Video 1 pro 5 s. Suchen sind kostenlos.",
+  "creditsHowItWorks": "Jede Aktion kostet 1 Credit; Avatar und Audio 1 pro 5 s, Video 1 pro 2 s. Suchen sind kostenlos.",
   "creditPackBody": "Nutze deine Lieblingsfunktionen ohne Abo. Credits verfallen nie; lade auf, wann du willst.",
   "creditPackTitle": "Credits kaufen",
   "uploadUnlimitedFiles": "Unbegrenzte Dateien hochladen",

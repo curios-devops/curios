@@ -155,7 +155,7 @@ export default function SongStudio({ info, onClose }: { info: SongSource; onClos
     return () => clearInterval(timer);
   }, [building]);
 
-  // Credits by length (one per 10 s of audio), then music + animations; the finished song opens on its own page.
+  // Credits by length (one per 5 s of audio), then music + animations; the finished song opens on its own page.
   const generate = async () => {
     if (!song) return;
     const outMessage = tier === 'guest' ? t('creditsOutSongGuest') : tier === 'free' ? t('creditsOutSongFree') : undefined;

@@ -3,7 +3,7 @@
 // guests are counted on the device, with the guest row of that table copied here.
 //
 // One credit per action. Media that runs is charged by its length: avatar and audio (songs,
-// Listen) one credit per 10 seconds, generated video one per 5 seconds. Plain searches are free.
+// Listen) one credit per 5 seconds, generated video one per 2 seconds. Plain searches are free.
 
 export interface PlanLimits {
   monthly: number;
@@ -19,9 +19,9 @@ export const FREE_PLAN_FALLBACK: PlanLimits = { monthly: 1000, weekly: 250, dail
 
 export const CREDIT_COSTS = {
   action: 1,
-  avatarSecondsPerCredit: 10,
-  audioSecondsPerCredit: 10,
-  videoSecondsPerCredit: 5,
+  avatarSecondsPerCredit: 5,
+  audioSecondsPerCredit: 5,
+  videoSecondsPerCredit: 2,
 };
 
 /** Credits for `seconds` of media at `perCredit` seconds a credit (never less than one). */

@@ -374,7 +374,7 @@ export default function MovieResults() {
   };
 
   // Single gated entry point for rendering a swipe's video. The CORE swipe is
-  // free; any non-core ("premium") swipe costs its length (1 credit / 5 s) via the central
+  // free; any non-core ("premium") swipe costs its length (1 credit / 2 s) via the central
   // ProCreditsProvider, which opens the tier-appropriate modal when blocked.
   const requestRenderSwipe = async (swipe: MovieSwipe) => {
     if (enhanceRequestedRef.current.has(swipe.id)) return; // enhanced version is on its way
