@@ -5,6 +5,7 @@ import { useTranslation, type TranslationKey } from '../../hooks/useTranslation'
 import { useAccentColor } from '../../hooks/useAccentColor';
 import { useTheme } from '../theme/ThemeContext';
 import CheckoutButton from './CheckoutButton';
+import ChristmasGarland from './ChristmasGarland';
 import { appSettings } from '../../config/appSettings.ts';
 
 interface ProModalProps {
@@ -24,6 +25,8 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
   const promo = appSettings.pricingPromo;
   // The note may be a locale key (e.g. twoMonthsFree); t() returns plain text unchanged.
   const yearlyNote = promo.yearlyNote ? t(promo.yearlyNote as TranslationKey) : '';
+  // The label may be a locale key too (promoChristmas).
+  const promoLabel = promo.label ? t(promo.label as TranslationKey) : '';
 
   if (!isOpen) return null;
 
@@ -32,6 +35,7 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
     <div className={`fixed inset-0 ${theme === 'dark' ? 'bg-black/70' : 'bg-gray-500/50'} z-50 overflow-y-auto`}>
       <div className="min-h-full flex items-center justify-center p-4">
       <div className={`${theme === 'dark' ? 'bg-night-850' : 'bg-white'} w-full max-w-[900px] p-5 sm:p-8 rounded-2xl relative overflow-hidden`}>
+        {promoLabel && promo.style === 'garland' && <ChristmasGarland />}
         <button
           onClick={onClose}
           className={`absolute top-6 right-6 ${theme === 'dark' ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-700'} transition-colors z-20`}
@@ -62,11 +66,11 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
           </div>
         </div>
 
-        {promo.label && (
+        {promoLabel && promo.style === 'band' && (
           <PromoBand
             parts={[
-              // "🖤 Black Friday — 90% off" → "Black Friday", "90% off"
-              ...promo.label.split(/\s+[—–-]\s+/).map((p) => p.replace(/^[^\p{L}\p{N}$]+/u, '')),
+              // "🎄 Christmas Special — 50% off" → "Christmas Special", "50% off"
+              ...promoLabel.split(/\s+[—–-]\s+/).map((p) => p.replace(/^[^\p{L}\p{N}$]+/u, '')),
               `${promo.monthly}${t('perMonth')}`,
               `${promo.yearly}${t('perYear')}`,
               yearlyNote,
@@ -106,13 +110,13 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
             <div>
               <div className="text-center mb-6">
                 <h3 className={`text-lg font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'} mb-2`}>{t('premium')}</h3>
-                {promo.label && (
+                {promoLabel && (
                   <div className="mb-2">
                     <span
                       className="inline-block text-xs font-semibold px-2.5 py-1 rounded-full"
                       style={{ backgroundColor: accentColor.primary, color: 'var(--ui-text-on-accent)' }}
                     >
-                      {promo.label}
+                      {promoLabel}
                     </span>
                   </div>
                 )}
