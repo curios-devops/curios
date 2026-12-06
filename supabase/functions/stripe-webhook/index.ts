@@ -10,7 +10,7 @@ const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') || '', {
 const supabaseUrl = Deno.env.get('SUPABASE_URL');
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
-const supabase = createClient(supabaseUrl, supabaseServiceKey);
+const supabase = createClient(supabaseUrl ?? '', supabaseServiceKey ?? '');
 
 serve(async (req) => {
   try {
@@ -46,8 +46,8 @@ serve(async (req) => {
         Stripe.createSubtleCryptoProvider()
       );
     } catch (err) {
-      console.error(`Webhook signature verification failed: ${err.message}`);
-      return new Response(`Webhook Error: ${err.message}`, { status: 400 });
+      console.error(`Webhook signature verification failed: ${errMessage(err)}`);
+      return new Response(`Webhook Error: ${errMessage(err)}`, { status: 400 });
     }
 
     // Handle the event
@@ -78,7 +78,7 @@ serve(async (req) => {
         status: 200,
       });
     } catch (err) {
-      console.error(`Error handling webhook event: ${err.message}`);
+      console.error(`Error handling webhook event: ${errMessage(err)}`);
       return new Response(
         JSON.stringify({ error: 'Error handling webhook event' }), 
         { 
@@ -88,7 +88,7 @@ serve(async (req) => {
       );
     }
   } catch (err) {
-    console.error(`General webhook error: ${err.message}`);
+    console.error(`General webhook error: ${errMessage(err)}`);
     return new Response(
       JSON.stringify({ error: 'Internal server error' }), 
       { 
@@ -98,6 +98,8 @@ serve(async (req) => {
     );
   }
 });
+
+const errMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 async function handleCheckoutSession(session: Stripe.Checkout.Session) {
   const userId = session.client_reference_id;
@@ -148,7 +150,7 @@ async function handleSubscriptionUpdate(subscription: Stripe.Subscription) {
     .from('profiles')
     .select('id')
     .eq('stripe_subscription_id', subscription.id)
-    .single();
+    .maybeSingle();
 
   if (fetchError) throw fetchError;
   if (!profile) return;
@@ -176,7 +178,7 @@ async function handleSubscriptionDeletion(subscription: Stripe.Subscription) {
     .from('profiles')
     .select('id')
     .eq('stripe_subscription_id', subscription.id)
-    .single();
+    .maybeSingle();
 
   if (fetchError) throw fetchError;
   if (!profile) return;
