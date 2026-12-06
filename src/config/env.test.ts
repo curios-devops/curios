@@ -5,8 +5,9 @@ import { env } from './env.ts';
 
 // Anything named VITE_ ships inside the public bundle. Only these are meant to be public: the
 // Supabase anon key, Stripe's publishable key and Mapbox's public (pk.) token, which the map
-// itself needs in the browser and Mapbox restricts by URL.
-const PUBLIC_KEYS = new Set(['VITE_SUPABASE_ANON_KEY', 'VITE_STRIPE_PUBLISHABLE_KEY', 'VITE_MAPBOX_TOKEN']);
+// itself needs in the browser and Mapbox restricts by URL, and the ArcGIS key for satellite
+// tiles (a "public application" key: basemap tiles only, restricted by referrer in Esri's console).
+const PUBLIC_KEYS = new Set(['VITE_SUPABASE_ANON_KEY', 'VITE_STRIPE_PUBLISHABLE_KEY', 'VITE_MAPBOX_TOKEN', 'VITE_ARCGIS_KEY']);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

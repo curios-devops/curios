@@ -16,5 +16,18 @@
   "mapsNoPlace": "Non ho trovato quel posto sulla mappa.",
   "mapsError": "La mappa non ha potuto rispondere. Riprova.",
   "mapsOutdoor": "Dehors",
-  "mapsWebsite": "Sito web"
+  "mapsWebsite": "Sito web",
+  "mapsMyLocation": "La mia posizione",
+  "mapsNorth": "Orienta a nord",
+  "mapsLocationDenied": "Non riesco ad accedere alla tua posizione. Controlla il permesso del browser.",
+  "mapsDrive": "In auto",
+  "mapsWalking": "A piedi",
+  "mapsBike": "In bici",
+  "mapsNoRoute": "Nessun percorso disponibile dalla tua posizione.",
+  "mapsOpenIn": "Apri in {app}",
+  "mapsTransit": "Trasporto pubblico",
+  "mapsSatellite": "Satellite",
+  "mapsMap": "Mappa",
+  "mapsDeparts": "Parte alle {time}",
+  "mapsLive": "in tempo reale"
 }

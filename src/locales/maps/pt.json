@@ -16,5 +16,18 @@
   "mapsNoPlace": "Não encontrei esse lugar no mapa.",
   "mapsError": "O mapa não conseguiu responder agora. Tente de novo.",
   "mapsOutdoor": "Esplanada",
-  "mapsWebsite": "Site"
+  "mapsWebsite": "Site",
+  "mapsMyLocation": "Minha localização",
+  "mapsNorth": "Apontar para o norte",
+  "mapsLocationDenied": "Não consegui acessar sua localização. Verifique a permissão do navegador.",
+  "mapsDrive": "De carro",
+  "mapsWalking": "A pé",
+  "mapsBike": "De bicicleta",
+  "mapsNoRoute": "Nenhuma rota disponível a partir da sua localização.",
+  "mapsOpenIn": "Abrir no {app}",
+  "mapsTransit": "Transporte público",
+  "mapsSatellite": "Satélite",
+  "mapsMap": "Mapa",
+  "mapsDeparts": "Sai às {time}",
+  "mapsLive": "em tempo real"
 }

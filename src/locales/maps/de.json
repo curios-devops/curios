@@ -16,5 +16,18 @@
   "mapsNoPlace": "Diesen Ort habe ich auf der Karte nicht gefunden.",
   "mapsError": "Die Karte konnte gerade nicht antworten. Versuch es noch einmal.",
   "mapsOutdoor": "Terrasse",
-  "mapsWebsite": "Website"
+  "mapsWebsite": "Website",
+  "mapsMyLocation": "Mein Standort",
+  "mapsNorth": "Nach Norden ausrichten",
+  "mapsLocationDenied": "Standort nicht verfügbar. Prüfe die Browser-Berechtigung.",
+  "mapsDrive": "Mit dem Auto",
+  "mapsWalking": "Zu Fuß",
+  "mapsBike": "Mit dem Rad",
+  "mapsNoRoute": "Keine Route von deinem Standort verfügbar.",
+  "mapsOpenIn": "In {app} öffnen",
+  "mapsTransit": "Öffentlicher Verkehr",
+  "mapsSatellite": "Satellit",
+  "mapsMap": "Karte",
+  "mapsDeparts": "Abfahrt {time}",
+  "mapsLive": "live"
 }

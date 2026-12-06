@@ -62,4 +62,5 @@ jobs:
             supabase/functions/generate-movie-video/index.ts \
             supabase/functions/storage-retention/index.ts \
             supabase/functions/social-share/index.ts \
-            supabase/functions/test-openai-key/index.ts
+            supabase/functions/test-openai-key/index.ts \
+            supabase/functions/transit-barcelona/index.ts

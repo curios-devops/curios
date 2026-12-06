@@ -7,6 +7,12 @@
 .maps-canvas .mapboxgl-ctrl-attrib a { color: var(--ui-text-muted); }
 .maps-canvas :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) { bottom: var(--maps-chat-h, 0px); transition: bottom 0.2s ease-out; }
 
+/* Map controls (top right): my location, 2D/3D, compass when turned. */
+.maps-ctrl { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--ui-text-secondary); }
+.maps-compass span { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 12px; font-weight: 700; color: var(--ui-text-primary); }
+.maps-compass i { position: absolute; top: 3px; left: 50%; margin-left: -3px; border: 3px solid transparent; border-top: 0; border-bottom: 5px solid #B8493B; } /* coral ink: north */
+.maps-route-on { outline: 2px solid #3C78B8; color: #3C78B8; } /* the route's blue ink */
+
 /* Title: the place, quiet capitals at the top. */
 .maps-title { font-family: var(--font-label, var(--font-ui)); font-weight: 600; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-text-secondary); text-shadow: 0 0 8px var(--ui-bg-primary); }
 

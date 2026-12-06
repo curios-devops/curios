@@ -179,27 +179,28 @@ tokens (never component classes) and its fonts in `THEME_FONTS` → document it 
 
 ## Map (AI map, `/maps-results`)
 
-The AI map is drawn for each question (Mapbox GL + Mapbox light tiles, `src/services/maps/`; a
+The AI map is drawn for each question (Mapbox GL + Mapbox Standard, `src/services/maps/`; a
 Mapbox map because its search results may only be shown on one). Its colours live in
-`mapStyle.ts`; UI around it (chips, chat, sheet) uses theme tokens.
+`mapStyle.ts`; UI around it (chips, chat, sheet, controls) uses theme tokens.
 
-**Base map follows the active theme** and restyles when the theme or light / dark changes.
-Terra uses the hand-tuned table below. Every other theme derives its map from its own tokens:
-land and halo = ground (`--ui-bg-primary`), roads = card (`--ui-bg-secondary`), casing = line
-(`--ui-border-subtle`), labels = muted; buildings = ground mixed 50% with line; water = ground
-with the teal ink (`#2F8C7C`) at 16% (22% dark); parks = ground with the green ink (`#4E8C3F`) at
-12% (14% dark), woods at 8%. Mapbox's logo and attribution stay visible, just above the chat.
+**Base map: bright and legible, the same on every theme** (a map is read, not themed). Mapbox
+Standard with 3D buildings, its light following the theme: day on light themes, night on dark
+ones. Base colours (Standard config): land `#F2F2EE`, water `#8BD5F5`, parks `#B8EA95`,
+buildings `#EAE3D4`, commercial `#F3EBDD`, roads / trunks / motorways `#FFFFFF`. Mapbox's POIs
+and landmark icons are off (our icons replace them); street names and stations show only in the
+detailed views. Mapbox's logo and attribution stay visible, just above the chat (required; the
+logo may move corners but can't be restyled or replaced).
 
-**Terra** (paper by day, night after dark):
+**Controls** (top right, 40px chips): my location (arrow, filled once located), satellite / map
+(a toggle, shown only when the Esri key is set), 2D / 3D (60° pitch), compass only while the map
+is turned (north needle in coral ink `#B8493B`). Satellite is Esri World Imagery under the map's
+labels, at full brightness in night themes, 3D buildings off, Esri's credit in the attribution.
+Only what the services serve: no traffic (needs a licence) and no street view (none of them has it).
 
-| Token | Light | Dark |
-|---|---|---|
-| land | `#F7F1E8` | `#14110E` |
-| water | `#D6E3E0` | `#1B2424` |
-| park / wood | `#E2E9D2` / `#E7EBD9` | `#1A1F17` / `#1B1F18` |
-| building | `#EFE6D9` | `#1E1A16` |
-| road / casing | `#FCF8F2` / `#E6DCCF` | `#2A241E` / `#221D18` |
-| label / water label / halo | `#6E655B` / `#7F9A96` / `#F7F1E8` | `#9C9184` / `#5E7472` / `#14110E` |
+**Routes** (place card): car, on foot, by bike from Mapbox Directions, and public transport only in
+cities with their own operator's data (Barcelona: TMB); a mode without a route is not offered.
+The chosen route draws in blue ink `#3C78B8` on a white `#FFFFFF` casing; a transit ride draws in
+its line's own colour (the operator's, e.g. L4 yellow), the walks between stops dotted blue.
 
 **Area palette** (fill at 55% over the map; ink for icons and the answer's underlines), assigned in
 this order, never cycled into new hues: pink `#F2A7C3`/`#C2477A`, orange `#F5B98B`/`#C0682C`,

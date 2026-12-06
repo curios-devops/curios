@@ -3,7 +3,8 @@
 // wanders while the model works, areas appear as dots that swell into soft hand-drawn shapes,
 // labels lay themselves out with pointers, and tapping an area zooms into a detailed view of
 // real places. "Near me" questions use Mapbox places (OpenStreetMap as backup) with opening hours, distance and
-// the weather at the hour asked. The conversation continues on the same map.
+// the weather at the hour asked. The conversation continues on the same map. Map controls
+// (my location, 2D/3D, compass) and routes use only what Mapbox serves.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import mapboxgl, { type GeoJSONSource, type Map as MLMap } from 'mapbox-gl';
@@ -11,15 +12,17 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import '../../../styles/maps.css';
 import {
   ArrowLeft, ArrowUp, Armchair, Beer, BedDouble, Binoculars, Building2, Castle, Church, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow,
-  Coffee, Footprints, Globe, GraduationCap, House, Landmark, MapPin, Moon, Music, Navigation, PartyPopper, Palette, Phone, Ship, ShoppingBag, Star,
-  Store, Sun, TrainFront, TreePalm, Trees, Users, Utensils, Waves, Wine, X, type LucideIcon,
+  Bike, Car, Coffee, Footprints, Globe, GraduationCap, House, Landmark, MapPin, Moon, Music, Navigation, PartyPopper, Palette, Phone, Ship, ShoppingBag, Star,
+  MapIcon, Satellite, Store, Sun, TrainFront, TreePalm, Trees, Users, Utensils, Waves, Wine, X, type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
 import { useLanguage } from '../../../contexts/LanguageContext.tsx';
 import { useTheme } from '../../../components/theme/ThemeContext';
 import { appSettings } from '../../../config/appSettings';
 import { streamLLMText } from '../../search/providers/llmProvider.ts';
-import { MAPBOX_TOKEN, areaColor, mapStyle, setStreetLabels, themeMapPalette } from '../mapStyle';
+import { ARCGIS_KEY, MAPBOX_TOKEN, MAP_STYLE_URL, areaColor, basemapConfig, setSatellite, setStreetLabels } from '../mapStyle';
+import { MODE_ORDER, TRAVEL_MODES, fetchRoute, formatDuration, type Route, type TravelMode } from '../directions';
+import { transitRoute } from '../cities';
 import { runMapTurn, type MapPlace, type MapTurn } from '../mapsAgent';
 import { answerParts } from '../mapStream';
 import { layoutLabels, leaderPath, type LabelIn } from '../labels';
@@ -70,9 +73,21 @@ function useThemeKey() {
 }
 
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent);
-const directionsUrl = (at: LngLat) => isIOS()
-  ? `https://maps.apple.com/?daddr=${at[1]},${at[0]}&dirflg=w`
-  : `https://www.google.com/maps/dir/?api=1&destination=${at[1]},${at[0]}&travelmode=walking`;
+const APPLE_FLAG: Record<TravelMode, string> = { driving: 'd', walking: 'w', transit: 'r', cycling: '' };
+const directionsUrl = (at: LngLat, mode: TravelMode = 'walking') => isIOS()
+  ? `https://maps.apple.com/?daddr=${at[1]},${at[0]}${APPLE_FLAG[mode] ? `&dirflg=${APPLE_FLAG[mode]}` : ''}`
+  : `https://www.google.com/maps/dir/?api=1&destination=${at[1]},${at[0]}&travelmode=${mode === 'cycling' ? 'bicycling' : mode}`;
+
+const MODE_ICONS: Record<TravelMode, LucideIcon> = { driving: Car, walking: Footprints, transit: TrainFront, cycling: Bike };
+const MODE_LABELS: Record<TravelMode, string> = { driving: 'mapsDrive', walking: 'mapsWalking', transit: 'mapsTransit', cycling: 'mapsBike' };
+const byMode = (a: Route, b: Route) => MODE_ORDER.indexOf(a.mode) - MODE_ORDER.indexOf(b.mode);
+const ROUTE = { line: '#3C78B8', casing: '#FFFFFF' }; // DESIGN.md → Map: blue ink on a white casing
+
+/** A fresh, precise fix for the location button and routes (geoData's is cached and coarse), or null. */
+const devicePosition = () => new Promise<LngLat | null>((resolve) => {
+  if (!navigator.geolocation) return resolve(null);
+  navigator.geolocation.getCurrentPosition((p) => resolve([p.coords.longitude, p.coords.latitude]), () => resolve(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+});
 
 export default function MapsPage() {
   const location = useLocation();
@@ -86,6 +101,11 @@ export default function MapsPage() {
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [myAt, setMyAt] = useState<LngLat | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [route, setRoute] = useState<Route | null>(null);
+  const [satellite, setSatelliteOn] = useState(false);
   const [, setTick] = useState(0);
   const [turns, setTurns] = useState<MapTurn[]>([]);
   const [detail, setDetail] = useState<MapTurn | null>(null);
@@ -98,35 +118,48 @@ export default function MapsPage() {
   const turn = turns[turns.length - 1] ?? null;
   const view = detail ?? turn;
   const busy = !!view && view.phase !== 'done' && view.phase !== 'error';
+  const dark = themeKey.endsWith(':dark');
+  const streets = !!detail || turn?.view === 'nearby';
+  const cfg = useRef({ dark, streets });
+  cfg.current = { dark, streets };
 
   // ── Map ──────────────────────────────────────────────────────────────────────────────
+  // Built once; the theme changes its light in place, so the camera stays where it is.
   useEffect(() => {
-    let cancelled = false;
-    let map: MLMap | null = null;
-    mapStyle(themeMapPalette()).then((style) => {
-      if (cancelled || !mapEl.current) return;
-      mapboxgl.accessToken = MAPBOX_TOKEN;
-      map = new mapboxgl.Map({
-        container: mapEl.current, style, center: [0, 25], zoom: 1.3, projection: 'mercator', attributionControl: false,
-        dragRotate: false, pitchWithRotate: false, fadeDuration: 150,
-      });
-      map.addControl(new mapboxgl.AttributionControl({ compact: true }));
-      map.touchZoomRotate.disableRotation();
-      map.on('load', () => {
-        map!.addSource('areas', { type: 'geojson', data: fc([]) });
-        map!.addSource('lines', { type: 'geojson', data: fc([]) });
-        map!.addLayer({ id: 'areas-fill', type: 'fill', source: 'areas', paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'opacity'] } });
-        map!.addLayer({ id: 'areas-outline', type: 'line', source: 'areas', paint: { 'line-color': ['get', 'ink'], 'line-width': 1.2, 'line-opacity': ['get', 'outline'], 'line-dasharray': [2, 2] } });
-        map!.addLayer({ id: 'lines', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'fill'], 'line-width': 7, 'line-opacity': 0.85 } });
-        mapRef.current = map;
-        setMapReady(true);
-      });
-      const redraw = () => setTick((n) => n + 1);
-      map.on('move', redraw);
-      map.on('resize', redraw);
-    }).catch(() => { /* style unreachable: the chat still answers */ });
-    return () => { cancelled = true; map?.remove(); mapRef.current = null; setMapReady(false); };
-  }, [themeKey]);
+    if (!mapEl.current) return;
+    mapboxgl.accessToken = MAPBOX_TOKEN;
+    const c = cfg.current;
+    const map = new mapboxgl.Map({
+      container: mapEl.current, style: MAP_STYLE_URL, config: { basemap: basemapConfig(c.dark, c.streets) },
+      center: [0, 25], zoom: 1.3, projection: 'mercator', attributionControl: false, fadeDuration: 150,
+    });
+    map.addControl(new mapboxgl.AttributionControl({ compact: true }));
+    // Our sources and layers, in Standard's top slot (over 3D buildings).
+    map.on('style.load', () => {
+      map.addSource('areas', { type: 'geojson', data: fc([]) });
+      map.addSource('lines', { type: 'geojson', data: fc([]) });
+      map.addSource('route', { type: 'geojson', data: fc([]) });
+      map.addLayer({ id: 'areas-fill', type: 'fill', slot: 'top', source: 'areas', paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'opacity'] } });
+      map.addLayer({ id: 'areas-outline', type: 'line', slot: 'top', source: 'areas', paint: { 'line-color': ['get', 'ink'], 'line-width': 1.2, 'line-opacity': ['get', 'outline'], 'line-dasharray': [2, 2] } });
+      map.addLayer({ id: 'lines', type: 'line', slot: 'top', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'fill'], 'line-width': 7, 'line-opacity': 0.85 } });
+      map.addLayer({ id: 'route-casing', type: 'line', slot: 'top', source: 'route', filter: ['!', ['get', 'walk']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE.casing, 'line-width': 9 } });
+      map.addLayer({ id: 'route', type: 'line', slot: 'top', source: 'route', filter: ['!', ['get', 'walk']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } });
+      // Transit trips: the walks between stops dotted, each ride in its line's colour.
+      map.addLayer({ id: 'route-walk', type: 'line', slot: 'top', source: 'route', filter: ['get', 'walk'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE.line, 'line-width': 4, 'line-dasharray': [0.1, 1.8] } });
+      mapRef.current = map;
+      setMapReady(true);
+    });
+    const redraw = () => setTick((n) => n + 1);
+    map.on('move', redraw);
+    map.on('resize', redraw);
+    return () => { map.remove(); mapRef.current = null; setMapReady(false); };
+  }, []);
+
+  // Theme: day or night light.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && mapReady) map.setConfigProperty('basemap', 'lightPreset', dark ? 'night' : 'day');
+  }, [dark, mapReady]);
 
   const chatHeight = () => chatRef.current?.getBoundingClientRect().height ?? 200;
   // Mapbox's logo and attribution sit just above the chat, wherever its height goes.
@@ -149,7 +182,7 @@ export default function MapsPage() {
     if (fitted.current === key) return;
     fitted.current = key;
     const [w, s, e, n] = view.bbox;
-    map.fitBounds([[w, s], [e, n]], { padding: padding(), duration: 1800, maxZoom: view.view === 'nearby' ? 16 : 15.5, essential: true });
+    map.fitBounds([[w, s], [e, n]], { padding: padding(), pitch: map.getPitch(), bearing: map.getBearing(), duration: 1800, maxZoom: view.view === 'nearby' ? 16 : 15.5, essential: true });
   }, [view?.bbox, view?.title, view?.view, mapReady, padding]);
 
   const shapes = useMemo(() => (turn ? cleanShapes(turn.areas, turn.bbox) : new Map<string, LngLat[]>()), [turn]);
@@ -163,14 +196,14 @@ export default function MapsPage() {
     if (reframed.current === key) return;
     reframed.current = key;
     const b = bboxOf([...shapes.values()].flat());
-    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: padding(), duration: 1200, maxZoom: 14 });
+    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: padding(), pitch: map.getPitch(), bearing: map.getBearing(), duration: 1200, maxZoom: 14 });
   }, [turn, shapes, detail, mapReady, padding]);
 
   // Street names only in the detailed views.
   useEffect(() => {
     const map = mapRef.current;
-    if (map && mapReady) setStreetLabels(map, !!detail || turn?.view === 'nearby');
-  }, [detail, turn?.view, mapReady]);
+    if (map && mapReady) setStreetLabels(map, streets);
+  }, [streets, mapReady]);
 
   // ── Areas: dots swell into shapes ─────────────────────────────────────────────────────
 
@@ -209,6 +242,59 @@ export default function MapsPage() {
     const lines = (detail?.lines ?? []).map((l, i): Feature => ({ type: 'Feature', properties: { fill: areaColor(3 + i * 2).fill }, geometry: { type: 'LineString', coordinates: l.path } }));
     (map.getSource('lines') as GeoJSONSource | undefined)?.setData(fc(lines));
   }, [detail?.lines, mapReady]);
+
+  // ── Controls: my location, 2D / 3D, compass, routes ──────────────────────────────────
+  const say = useCallback((msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice(''), 3500);
+  }, []);
+
+  /** Ask the device where we are; remembered for the dot and for routes. */
+  const findMe = useCallback(async () => {
+    setLocating(true);
+    const at = await devicePosition();
+    setLocating(false);
+    if (at) setMyAt(at);
+    else say(t('mapsLocationDenied'));
+    return at;
+  }, [say, t]);
+
+  const locate = async () => {
+    const at = await findMe();
+    const map = mapRef.current;
+    if (at && map) map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 15.5), duration: 1400, padding: padding(), essential: true });
+  };
+
+  const toggle3d = () => {
+    const map = mapRef.current;
+    if (map) map.easeTo({ pitch: map.getPitch() > 5 ? 0 : 60, duration: 700 });
+  };
+
+  const north = () => mapRef.current?.easeTo({ bearing: 0, duration: 600 });
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && mapReady) setSatellite(map, satellite);
+  }, [satellite, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const segs = route ? route.legs ?? [{ walk: false, color: null, path: route.path }] : [];
+    const f: Feature[] = segs.map((l) => ({ type: 'Feature', properties: { walk: l.walk, color: l.color ?? ROUTE.line }, geometry: { type: 'LineString', coordinates: l.path } }));
+    (map.getSource('route') as GeoJSONSource | undefined)?.setData(fc(f));
+  }, [route, mapReady]);
+
+  const showRoute = useCallback((r: Route | null) => {
+    setRoute(r);
+    const map = mapRef.current;
+    if (!r || !map) return;
+    const b = bboxOf(r.path);
+    // The place card covers the lower half: frame the route above it.
+    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { top: 90, left: 40, right: 64, bottom: window.innerHeight * 0.5 }, pitch: map.getPitch(), bearing: map.getBearing(), duration: 1000, maxZoom: 17 });
+  }, []);
+
+  useEffect(() => { if (!sheet) setRoute(null); }, [sheet]);
 
   // ── Turns ─────────────────────────────────────────────────────────────────────────────
   const ask = useCallback((q: string) => {
@@ -325,7 +411,10 @@ export default function MapsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-projected on every map move (tick)
   }, [map, view, detail, shapes, vw, vh, map?.getZoom(), map?.getCenter().lng, map?.getCenter().lat]);
 
-  const me = view?.me?.precise && view.me.at && map ? map.project(view.me.at as [number, number]) : null;
+  const meAt = myAt ?? (view?.me?.precise && view.me.at ? view.me.at : null);
+  const me = meAt && map ? map.project(meAt as [number, number]) : null;
+  const bearing = map?.getBearing() ?? 0;
+  const pitched = (map?.getPitch() ?? 0) > 5;
 
   // ── Render ────────────────────────────────────────────────────────────────────────────
   const W = view?.weather;
@@ -371,9 +460,9 @@ export default function MapsPage() {
               </div>
             );
           })}
-          {me && <div className="maps-me" style={{ left: me.x, top: me.y }} />}
         </div>
       )}
+      {me && <div className="maps-me" style={{ left: me.x, top: me.y }} />}
 
       {/* Searching */}
       {view && busy && !view.areas.length && !view.places.length && <div className="maps-search-ring" />}
@@ -392,6 +481,25 @@ export default function MapsPage() {
           </div>
         ) : <div className="w-9" />}
       </div>
+
+      {/* Map controls: my location, 2D/3D, compass (only when the map is turned). */}
+      <div className="absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+48px)] flex flex-col items-end gap-2">
+        <button type="button" aria-label={t('mapsMyLocation')} onClick={locate} className="maps-chip maps-ctrl rounded-[var(--radius-lg)]">
+          <Navigation size={16} className={locating ? 'animate-pulse' : ''} fill={myAt ? 'currentColor' : 'none'} />
+        </button>
+        {ARCGIS_KEY && (
+          <button type="button" onClick={() => setSatelliteOn((v) => !v)} aria-pressed={satellite} aria-label={t(satellite ? 'mapsMap' : 'mapsSatellite')} className="maps-chip maps-ctrl rounded-[var(--radius-lg)]">
+            {satellite ? <MapIcon size={16} /> : <Satellite size={16} />}
+          </button>
+        )}
+        <button type="button" onClick={toggle3d} aria-label={pitched ? '2D' : '3D'} className="maps-chip maps-ctrl rounded-[var(--radius-lg)] text-[13px] font-semibold">{pitched ? '2D' : '3D'}</button>
+        {Math.abs(bearing) > 1 && (
+          <button type="button" onClick={north} aria-label={t('mapsNorth')} className="maps-chip maps-ctrl maps-compass rounded-full">
+            <span style={{ transform: `rotate(${-bearing}deg)` }}><i />N</span>
+          </button>
+        )}
+      </div>
+      {notice && <div className="maps-chip absolute left-1/2 -translate-x-1/2 top-[calc(max(env(safe-area-inset-top),12px)+48px)] rounded-full px-3 py-1.5 text-xs max-w-[70vw] text-center">{notice}</div>}
 
       {/* Chat */}
       <div ref={chatRef} className="absolute inset-x-0 bottom-0 px-3 pb-[max(env(safe-area-inset-bottom),12px)] pointer-events-none">
@@ -436,12 +544,16 @@ export default function MapsPage() {
         </form>
       </div>
 
-      {sheet && <PlaceSheet place={sheet.place} area={sheet.area} query={view?.query ?? ''} placeName={view?.place ?? ''} language={language} targetTime={view?.targetTime ?? ''} onClose={() => setSheet(null)} />}
+      {sheet && <PlaceSheet place={sheet.place} area={sheet.area} query={view?.query ?? ''} placeName={view?.place ?? ''} language={language} targetTime={view?.targetTime ?? ''}
+        from={meAt} findMe={findMe} route={route} onRoute={showRoute} onClose={() => setSheet(null)} />}
     </div>
   );
 }
 
-function PlaceSheet({ place, area, query, placeName, language, targetTime, onClose }: { place: MapPlace; area: string; query: string; placeName: string; language: string; targetTime: string; onClose: () => void }) {
+function PlaceSheet({ place, area, query, placeName, language, targetTime, from, findMe, route, onRoute, onClose }: {
+  place: MapPlace; area: string; query: string; placeName: string; language: string; targetTime: string;
+  from: LngLat | null; findMe: () => Promise<LngLat | null>; route: Route | null; onRoute: (r: Route | null) => void; onClose: () => void;
+}) {
   const { t } = useTranslation();
   const [more, setMore] = useState('');
   const [writing, setWriting] = useState(true);
@@ -458,6 +570,35 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, onClo
       .finally(() => { if (alive) setWriting(false); });
     return () => { alive = false; };
   }, [place.name, place.kind, place.address, area, placeName, query, language]);
+
+  // Routes from where you are: the modes Mapbox finds a route for, plus the city's public
+  // transport where we have it (cities/). Mapbox's show at once; transit joins when it answers.
+  const [routes, setRoutes] = useState<Route[] | null>(null);
+  const [routing, setRouting] = useState(false);
+  const routeTo = useCallback(async (origin: LngLat, signal?: AbortSignal) => {
+    setRouting(true);
+    const transit = transitRoute(origin, place.at, signal);
+    const found = await Promise.all(TRAVEL_MODES.map((m) => fetchRoute(m, origin, place.at, signal)));
+    if (signal?.aborted) return;
+    setRoutes(found.filter((r): r is Route => r !== null));
+    setRouting(false);
+    const tr = await transit;
+    if (tr && !signal?.aborted) setRoutes((rs) => [...(rs ?? []), tr].sort(byMode));
+  }, [place.at]);
+  const fromKey = from ? from.join(',') : '';
+  useEffect(() => {
+    setRoutes(null);
+    onRoute(null);
+    if (!from) return;
+    const ctrl = new AbortController();
+    void routeTo(from, ctrl.signal);
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per place and origin
+  }, [place.id, fromKey]);
+  const askRoute = async () => {
+    const at = from ?? await findMe();
+    if (at && !from) void routeTo(at);
+  };
 
   const status = place.open === true ? (targetTime ? t('mapsOpenAt').replace('{time}', targetTime) : t('mapsOpenNow'))
     : place.open === false ? (targetTime ? t('mapsClosedAt').replace('{time}', targetTime) : t('mapsClosedNow'))
@@ -491,8 +632,36 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, onClo
           {place.hours && <p className="text-xs text-[var(--ui-text-muted)]">{place.hours}</p>}
           {place.address && <p className="text-xs text-[var(--ui-text-muted)]">{place.address}</p>}
           <div className="flex flex-col gap-2 pb-2">
-            <a href={directionsUrl(place.at)} target="_blank" rel="noreferrer" className="maps-chip rounded-[var(--radius-lg)] px-3 py-2.5 flex items-center gap-2 text-sm">
-              <Navigation size={15} /> {t('mapsDirections')}<span className="ml-auto text-xs text-[var(--ui-text-muted)]">{isIOS() ? 'Apple Maps' : 'Google Maps'}</span>
+            {routes?.length ? (
+              <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${routes.length}, minmax(0, 1fr))` }}>
+                {routes.map((r) => {
+                  const ModeIcon = MODE_ICONS[r.mode];
+                  const on = route?.mode === r.mode;
+                  return (
+                    <button key={r.mode} type="button" aria-pressed={on} aria-label={t(MODE_LABELS[r.mode])} onClick={() => onRoute(on ? null : r)}
+                      className={`maps-chip maps-route rounded-[var(--radius-lg)] px-2 py-2 flex flex-col items-center gap-0.5 ${on ? 'maps-route-on' : ''}`}>
+                      <ModeIcon size={16} />
+                      <span className="text-sm font-semibold">{formatDuration(r.durationS)}</span>
+                      <span className="text-[11px] text-[var(--ui-text-muted)] truncate max-w-full">{r.legs ? r.legs.filter((l) => !l.walk).map((l) => l.line).join(' · ') : formatDistance(r.distanceM)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : routes ? (
+              <p className="text-xs text-[var(--ui-text-muted)]">{t('mapsNoRoute')}</p>
+            ) : null}
+            {route?.mode === 'transit' && route.departs && (
+              <p className="text-xs text-[var(--ui-text-muted)] flex items-center gap-1.5">
+                <Clock size={12} />{t('mapsDeparts').replace('{time}', route.departs)}{route.live ? ` · ${t('mapsLive')}` : ''} · TMB
+              </p>
+            )}
+            {routes ? null : (
+              <button type="button" onClick={askRoute} disabled={routing} className="maps-chip rounded-[var(--radius-lg)] px-3 py-2.5 flex items-center gap-2 text-sm">
+                <Navigation size={15} /> {routing ? <span className="maps-shimmer">{t('mapsDirections')}</span> : t('mapsDirections')}
+              </button>
+            )}
+            <a href={directionsUrl(place.at, route?.mode)} target="_blank" rel="noreferrer" className="maps-chip rounded-[var(--radius-lg)] px-3 py-2.5 flex items-center gap-2 text-sm">
+              <Navigation size={15} /> {t('mapsOpenIn').replace('{app}', isIOS() ? 'Apple Maps' : 'Google Maps')}
             </a>
             {place.website && <a href={place.website} target="_blank" rel="noreferrer" className="maps-chip rounded-[var(--radius-lg)] px-3 py-2.5 flex items-center gap-2 text-sm"><Globe size={15} /> {t('mapsWebsite')}</a>}
             {place.phone && <a href={`tel:${place.phone}`} className="maps-chip rounded-[var(--radius-lg)] px-3 py-2.5 flex items-center gap-2 text-sm"><Phone size={15} /> {place.phone}</a>}

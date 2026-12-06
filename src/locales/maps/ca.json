@@ -16,5 +16,18 @@
   "mapsNoPlace": "No he trobat aquest lloc al mapa.",
   "mapsError": "El mapa no ha pogut respondre ara. Torna-ho a provar.",
   "mapsOutdoor": "Terrassa",
-  "mapsWebsite": "Lloc web"
+  "mapsWebsite": "Lloc web",
+  "mapsMyLocation": "La meva ubicació",
+  "mapsNorth": "Orientar al nord",
+  "mapsLocationDenied": "No he pogut accedir a la teva ubicació. Revisa el permís del navegador.",
+  "mapsDrive": "En cotxe",
+  "mapsWalking": "A peu",
+  "mapsBike": "En bici",
+  "mapsNoRoute": "No hi ha ruta disponible des de la teva ubicació.",
+  "mapsOpenIn": "Obrir a {app}",
+  "mapsTransit": "Transport públic",
+  "mapsSatellite": "Satèl·lit",
+  "mapsMap": "Mapa",
+  "mapsDeparts": "Surt a les {time}",
+  "mapsLive": "en temps real"
 }
