@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { X, BatteryWarning } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
+import CreditPack from './CreditPack';
 import { useTheme } from '../theme/ThemeContext';
 
 interface QuotaExhaustedModalProps {
@@ -9,17 +11,18 @@ interface QuotaExhaustedModalProps {
   message?: string;
 }
 
-// Shown to Pro subscribers who have used all of their daily Pro Credits.
-// Status/message only — no checkout (they already pay). Credits refill next day.
+// Shown to Pro subscribers who have used their plan's credits for now: the allowance refills
+// (day / week / month); meanwhile they can buy the credit pack.
 export default function QuotaExhaustedModal({ isOpen, onClose, message }: QuotaExhaustedModalProps) {
   const { t } = useTranslation();
   const { theme } = useTheme();
+  const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   return (
     <div className={`fixed inset-0 ${theme === 'dark' ? 'bg-black/70' : 'bg-gray-500/50'} flex items-center justify-center z-50`}>
-      <div className={`${theme === 'dark' ? 'bg-night-850' : 'bg-white'} w-full max-w-[420px] p-8 rounded-2xl relative text-center`}>
+      <div className={`${theme === 'dark' ? 'bg-night-850' : 'bg-white'} w-full max-w-[560px] p-6 sm:p-8 max-h-[100dvh] overflow-y-auto rounded-2xl relative text-center`}>
         <button
           onClick={onClose}
           className={`absolute top-5 right-5 ${theme === 'dark' ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-700'} transition-colors`}
@@ -37,6 +40,9 @@ export default function QuotaExhaustedModal({ isOpen, onClose, message }: QuotaE
         <p className={`text-sm mb-6 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
           {message || t('quotaExhaustedBody') || 'Your daily Pro Credits are used up. They refresh tomorrow.'}
         </p>
+
+        {error && <p className="mb-3 text-red-500 text-sm">{error}</p>}
+        <div className="text-left mb-4"><CreditPack onError={setError} /></div>
 
         <button
           onClick={onClose}

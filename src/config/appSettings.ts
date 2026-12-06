@@ -62,6 +62,8 @@ export interface AppSettings {
   credits: { display: CreditsDisplay; iconSize: number };
   // Pricing modal: the prices shown (they must match the Stripe prices the checkout uses), a promo
   // tag above them, the struck-through regular monthly price and the yearly note. Empty hides.
+  /** The credit pack shown under the plans (Stripe price: the pack's one-time price). */
+  creditPack: { price: string; regular: string; credits: number };
   pricingPromo: { label: string; style: 'band' | 'garland'; regularMonthly: string; monthly: string; yearly: string; yearlyNote: string };
   // AI models. Questions are rated easy/normal/complex → luna/sol/astra (see MODELS
   // in app-settings.md); router OFF = always sol.
@@ -240,6 +242,11 @@ export const appSettings: AppSettings = {
   credits: {
     display: asCredits(cfg.CREDITS),
     iconSize: 16,
+  },
+  creditPack: {
+    price: cfg.PACK_PRICE || '$10',
+    regular: cfg.PACK_REGULAR === 'OFF' ? '' : cfg.PACK_REGULAR || '',
+    credits: Number(cfg.PACK_CREDITS) || 10000,
   },
   pricingPromo: {
     label: cfg.PROMO_LABEL === 'OFF' ? '' : cfg.PROMO_LABEL || '',

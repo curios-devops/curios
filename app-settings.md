@@ -168,10 +168,12 @@ HEADER_THEME_TOGGLE = OFF
 
 ### CREDITS — the Pro-credits indicator
 BATTERY = little battery · DIAL = round gauge · OFF = hidden. Default = BATTERY
-This is only the starting look: each visitor can change it in Settings → Credits
+BATTERY / DIAL are only the starting look: each visitor can change it in Settings → Credits
 (on/off, battery · gauge · ring, digital · analog), saved in their browser.
+OFF hides the counter for everyone (header and home) and removes Settings → Credits too.
+Off since 2026-12-06; set DIAL to bring it back.
 ```
-CREDITS = DIAL
+CREDITS = OFF
 ```
 
 ### GET_STARTED — how the sign-up call-to-action looks
@@ -239,6 +241,24 @@ BANNER = OFF, point the Supabase secrets back to the regular prices and set
 PRICE_MONTHLY / PRICE_YEARLY to match — the checkout doesn't change from here.
 ```
 PROMO_REGULAR_MONTHLY = $10
+```
+
+### PACK_PRICE / PACK_REGULAR / PACK_CREDITS — the credit pack under the plans
+Credits without a subscription; they never expire and are spent after the plan's
+daily / weekly / monthly allowance. Optional auto-recharge buys the next pack with
+the saved card when they run out.
+The checkout charges the Stripe price STRIPE_CREDITS_PRICE_ID (Supabase secret; if
+unset, the code's default price_1UjSnBBIQFhjr01IAj9Av3fS = $10 one-time, product
+"Curios Credits — 10,000"). The credit count a pack adds is that price's
+metadata.credits in Stripe, so change both together.
+PACK_REGULAR is shown struck through; it must really exist in Stripe:
+price_1UjSsiBIQFhjr01Id3x4nQLQ = $20 (regular, same product). OFF hides it.
+Plan allowances (credits per day / week / month) live in the database table
+credit_plans; costs per action in src/config/proCredits.ts.
+```
+PACK_PRICE = $10
+PACK_REGULAR = $20
+PACK_CREDITS = 10000
 ```
 
 

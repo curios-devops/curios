@@ -5,6 +5,7 @@ import { Gauge } from 'lucide-react';
 import ToggleSwitch from './ToggleSwitch';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useCreditsDisplay } from '../../hooks/useCreditsDisplay';
+import { appSettings } from '../../config/appSettings.ts';
 import type { CreditsLook, CreditsStyle } from '../../services/creditsLook';
 
 const svg = (children: ReactNode) => (
@@ -73,6 +74,9 @@ export default function CreditsSetting({ compact = false }: { compact?: boolean 
     { key: 'digital', label: t('creditsDigital'), icon: DIGITAL_ICON },
     { key: 'analog', label: t('creditsAnalog'), icon: <Gauge size={18} /> },
   ];
+
+  // CREDITS = OFF in app-settings.md: no counter anywhere, so nothing to set either.
+  if (appSettings.credits.display === 'off') return null;
 
   return (
     <div className={compact ? 'py-5' : 'py-6'}>

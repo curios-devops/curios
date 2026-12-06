@@ -106,6 +106,10 @@ async function handleCheckoutSession(session: Stripe.Checkout.Session) {
   if (!userId) {
     throw new Error('No client_reference_id in session');
   }
+  if (session.mode === 'payment' && session.metadata?.kind === 'credits') {
+    await handleCreditPack(session, userId);
+    return;
+  }
 
   const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
 
@@ -192,4 +196,28 @@ async function handleSubscriptionDeletion(subscription: Stripe.Subscription) {
     .eq('id', profile.id);
 
   if (error) throw error;
+}
+// Credit pack paid: add its credits once (the session id makes webhook retries harmless, and
+// it is the same id credits-claim uses, so the two never double a pack). Whichever of the two
+// runs first (this event, or credits-claim on the user's return from Checkout) adds the credits.
+// With auto-recharge the saved card is kept for credits-recharge.
+async function handleCreditPack(session: Stripe.Checkout.Session, userId: string) {
+  if (session.payment_status !== 'paid') return;
+  const credits = Number(session.metadata?.credits) || 0;
+  if (!credits) throw new Error('Credit pack without a credit count');
+  const { error } = await supabase.rpc('add_purchased_credits', {
+    p_user: userId, p_credits: credits, p_id: session.id, p_amount_cents: session.amount_total ?? null, p_kind: 'pack',
+  });
+  if (error) throw error;
+
+  // The customer id stays as the subscription set it; credits-recharge reads the customer from
+  // the saved card itself.
+  if (session.metadata?.autoRecharge !== 'true' || !session.payment_intent) return;
+  const pi = await stripe.paymentIntents.retrieve(session.payment_intent as string);
+  const pm = typeof pi.payment_method === 'string' ? pi.payment_method : pi.payment_method?.id;
+  if (!pm) return;
+  const { error: profileError } = await supabase.from('profiles')
+    .update({ recharge_payment_method: pm, auto_recharge: true, updated_at: new Date().toISOString() })
+    .eq('id', userId);
+  if (profileError) throw profileError;
 }

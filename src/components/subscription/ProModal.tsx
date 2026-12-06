@@ -6,6 +6,7 @@ import { useAccentColor } from '../../hooks/useAccentColor';
 import { useTheme } from '../theme/ThemeContext';
 import CheckoutButton from './CheckoutButton';
 import ChristmasGarland from './ChristmasGarland';
+import CreditPack from './CreditPack';
 import { appSettings } from '../../config/appSettings.ts';
 
 interface ProModalProps {
@@ -159,6 +160,8 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
             </CheckoutButton>
           </div>
         </div>
+
+        <CreditPack onError={setError} />
 
         {/* Maybe Later Button */}
         <button

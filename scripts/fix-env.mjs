@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, '..');
-const candidates = ['.env.local', 'supabase/functions/.env'];
+const candidates = ['.env', 'supabase/functions/.env'];
 const shouldWrite = process.argv.includes('--write');
 
 for (const relPath of candidates) {

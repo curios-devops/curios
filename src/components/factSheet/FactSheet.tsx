@@ -1,6 +1,7 @@
 // Building blocks shared by the fact-sheet pages (Movie 🍿, Games 🎮): tabs, compact
 // cards, the Home-style dropdown, "About {title}" with paragraph narration, and the
 // Videos / Sources tabs. Extracted from MovieFactPage so both pages stay identical.
+import { audioCost } from '../../config/proCredits.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Headphones, Loader2, Pause, Play, type LucideIcon } from 'lucide-react';
 import { useProCredits } from '../../providers/ProCreditsProvider.tsx';
@@ -212,7 +213,7 @@ export function AboutSection({ title, text, done }: { title: string; text: strin
     setNarration('loading');
     // Out of credits: the modal says why, in this situation's words.
     const outMessage = tier === 'guest' ? t('creditsOutListenGuest') : tier === 'free' ? t('creditsOutListenFree') : undefined;
-    if (!(await requestProAccess(outMessage))) {
+    if (!(await requestProAccess(outMessage, audioCost(listenSeconds)))) {
       narrator.stop();
       narratorRef.current = null;
       setNarration('idle');

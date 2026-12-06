@@ -8,9 +8,10 @@ import { useNavigate } from 'react-router-dom';
 import { useProCredits } from '../../../providers/ProCreditsProvider.tsx';
 import { ArrowLeft, Check, Crown, Loader2, Music, Pencil, RefreshCw, Sparkles, Wand2 } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
+import { audioCost } from '../../../config/proCredits.ts';
 import { useLanguage } from '../../../contexts/LanguageContext.tsx';
 import {
-  PARTS_BY_LENGTH, SONG_STYLES, checkLines, draftSong, fetchSongIdeas, generateSong, replaceLastWord, rewritePart, songMusicReady, syllables,
+  PARTS_BY_LENGTH, SONG_SECONDS, SONG_STYLES, checkLines, draftSong, fetchSongIdeas, generateSong, replaceLastWord, rewritePart, songMusicReady, syllables,
   type LineCheck, type PartId, type SongDraft, type SongLength, type SongSource, type SongStyle,
 } from './songService.ts';
 
@@ -154,11 +155,11 @@ export default function SongStudio({ info, onClose }: { info: SongSource; onClos
     return () => clearInterval(timer);
   }, [building]);
 
-  // One credit, then music + animations; the finished song opens on its own page.
+  // Credits by length (one per 5 s of audio), then music + animations; the finished song opens on its own page.
   const generate = async () => {
     if (!song) return;
     const outMessage = tier === 'guest' ? t('creditsOutSongGuest') : tier === 'free' ? t('creditsOutSongFree') : undefined;
-    if (!(await requestProAccess(outMessage))) return;
+    if (!(await requestProAccess(outMessage, audioCost(SONG_SECONDS[length])))) return;
     setBuildFailed(false);
     setElapsed(0);
     setBuilding(true);

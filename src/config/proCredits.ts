@@ -1,36 +1,34 @@
-// Pro Credits configuration — the single place that maps a user tier to its
-// daily credit allowance and warning threshold. All values come from the
-// environment so pricing/quota can change without code changes.
+// Credits (v2, 2026-12-06): what each thing costs and the guest allowance. Signed-in plans
+// (free / pro) live in the database table credit_plans and are enforced by spend_credits();
+// guests are counted on the device, with the guest row of that table copied here.
+//
+// One credit per action. Media that runs is charged by its length: avatar and audio (songs,
+// Listen) one credit per 5 seconds, generated video one per 2 seconds. Plain searches are free.
 
-// NOTE: the tier union is inlined here (not imported from proCreditsService) to avoid
-// a config ↔ service import cycle. It must stay in sync with ProTier in that file.
-type ProTier = 'guest' | 'free' | 'pro';
-
-// Each variable is read by its literal name: a dynamic import.meta.env[key] makes Vite inline
-// the WHOLE env object into the bundle — every VITE_ value, keys included.
-const readInt = (raw: string | undefined, fallback: number): number => {
-  const parsed = raw != null && raw !== '' ? Number(raw) : NaN;
-  return Number.isFinite(parsed) ? parsed : fallback;
-};
-
-export interface TierConfig {
-  /** Pro credits granted per day. */
-  dailyCredits: number;
-  /** Remaining-credit count at or below which the warning state shows. */
-  warningThreshold: number;
+export interface PlanLimits {
+  monthly: number;
+  weekly: number;
+  daily: number;
 }
 
-export const PRO_CREDITS_CONFIG: Record<ProTier, TierConfig> = {
-  guest: {
-    dailyCredits: readInt(import.meta.env.VITE_GUEST_DAILY_PRO_CREDITS, 1),
-    warningThreshold: 0, // guests have a single credit; no separate warning band
-  },
-  free: {
-    dailyCredits: readInt(import.meta.env.VITE_FREE_DAILY_PRO_CREDITS, 3),
-    warningThreshold: readInt(import.meta.env.VITE_FREE_WARNING_THRESHOLD, 1),
-  },
-  pro: {
-    dailyCredits: readInt(import.meta.env.VITE_PRO_DAILY_PRO_CREDITS, 25),
-    warningThreshold: readInt(import.meta.env.VITE_PRO_WARNING_THRESHOLD, 10),
-  },
+/** Guests: same numbers as credit_plans 'guest' (supabase/migrations/20261206120000_credits_v2.sql). */
+export const GUEST_PLAN: PlanLimits = { monthly: 100, weekly: 25, daily: 10 };
+
+/** Used until the database answers (and if it can't): the free plan of credit_plans. */
+export const FREE_PLAN_FALLBACK: PlanLimits = { monthly: 1000, weekly: 250, daily: 50 };
+
+export const CREDIT_COSTS = {
+  action: 1,
+  avatarSecondsPerCredit: 5,
+  audioSecondsPerCredit: 5,
+  videoSecondsPerCredit: 2,
 };
+
+/** Credits for `seconds` of media at `perCredit` seconds a credit (never less than one). */
+const bySeconds = (seconds: number, perCredit: number) => Math.max(1, Math.ceil(seconds / perCredit));
+
+export const videoCost = (seconds: number) => bySeconds(seconds, CREDIT_COSTS.videoSecondsPerCredit);
+export const audioCost = (seconds: number) => bySeconds(seconds, CREDIT_COSTS.audioSecondsPerCredit);
+
+/** Below this share of the daily allowance the indicator turns to its warning colour. */
+export const WARNING_SHARE = 0.2;

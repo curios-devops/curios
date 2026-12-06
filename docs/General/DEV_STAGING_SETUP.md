@@ -5,13 +5,13 @@ This guide explains how to run **CuriosAI** locally and how to set up an isolate
 ## 1. Local Development (Isolated)
 
 1. Copy templates if not already present:
-   - Frontend: `cp .env.example .env.local`
+   - Frontend: everything goes in the single root `.env` (git-ignored; there is no template file)
    - Edge Functions: `cp supabase/functions/.env.example supabase/functions/.env`
 2. Start local Supabase (requires Docker):
    ```bash
    npm run dev:supabase
    ```
-   Copy the local `API URL` (`http://127.0.0.1:54321`), `anon key`, and `service_role key` into `.env.local` and `supabase/functions/.env`.
+   Copy the local `API URL` (`http://127.0.0.1:54321`), `anon key`, and `service_role key` into `.env` and `supabase/functions/.env`.
 3. Serve Edge Functions locally with isolated secrets:
    ```bash
    supabase functions serve --env-file supabase/functions/.env

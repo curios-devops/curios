@@ -151,3 +151,13 @@ export async function cancelSubscription(): Promise<void> {
     throw new Error(data?.error || 'Failed to cancel subscription');
   }
 }
+/** Checkout for the credit pack (one-time payment). `autoRecharge` saves the card for top-ups. */
+export async function createCreditsCheckout(userId: string, email: string, autoRecharge: boolean): Promise<CheckoutSession> {
+  const { data, error } = await supabase.functions.invoke('create-checkout', {
+    body: { userId, email, kind: 'credits', autoRecharge },
+  });
+  if (error || !data?.url) {
+    throw new Error((data as { error?: string } | null)?.error || error?.message || 'Failed to create checkout session');
+  }
+  return { id: data.sessionId, url: data.url };
+}

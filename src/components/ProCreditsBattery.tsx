@@ -13,6 +13,7 @@ import type { BatteryLevel } from '../services/proCreditsService.ts';
 import { BARS, creditBars, creditTone } from '../services/creditsLook.ts';
 import { useCreditsDisplay, useLoadCreditsDisplay } from '../hooks/useCreditsDisplay.ts';
 import { useSession } from '../hooks/useSession.ts';
+import { appSettings } from '../config/appSettings.ts';
 
 // A first-time guest doesn't see the counter on Home; once they open any service
 // page it appears and stays (remembered in localStorage).
@@ -32,7 +33,8 @@ export default function ProCreditsBattery() {
   useLoadCreditsDisplay(useSession().session?.user?.id);
   const isHome = useLocation().pathname === '/';
 
-  if (!display.on) return null;
+  // CREDITS = OFF in app-settings.md hides the counter for everyone, whatever the visitor chose.
+  if (appSettings.credits.display === 'off' || !display.on) return null;
   if (loading) return null;
   if (tier === 'guest') {
     let seen = false;
@@ -83,7 +85,7 @@ function Battery({ remaining, color }: { remaining: number; color: string }) {
         className="inline-flex items-center justify-center rounded-[3px] border font-semibold"
         style={{ borderColor: color, color, height: '16px', minWidth: '20px', padding: '0 3px', fontSize: '10px' }}
       >
-        {remaining}
+        {compact(remaining)}
       </div>
       <div style={{ width: '2px', height: '7px', backgroundColor: color, borderRadius: '0 1px 1px 0' }} />
     </>
@@ -117,7 +119,7 @@ function Dial({ remaining, max, pct, color, needle }: { remaining: number; max: 
   const rot = 90 + GAP_DEG / 2; // start so the gap is centred at the bottom (6 o'clock)
   const trackLen = c * spanFrac;
   const valueLen = c * spanFrac * pct;
-  const bigFont = remaining >= 100 ? 8 : remaining >= 10 ? 9.5 : 11;
+  const bigFont = compact(remaining).length >= 3 ? 8 : compact(remaining).length === 2 ? 9.5 : 11;
 
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
@@ -134,7 +136,7 @@ function Dial({ remaining, max, pct, color, needle }: { remaining: number; max: 
       ) : (
         <>
           <text x={cx} y="12.75" textAnchor="middle" dominantBaseline="central" fontSize={bigFont} fontWeight="700" fill={color}>
-            {remaining}
+            {compact(remaining)}
           </text>
           <text x={cx} y="24" textAnchor="middle" dominantBaseline="central" fontSize="9" fontWeight="600" fill="var(--ui-text-muted, #9ca3af)">
             {max}
@@ -181,4 +183,11 @@ function Ring({ pct, color, showNumber }: { pct: number; color: string; showNumb
       )}
     </svg>
   );
+}
+
+/** Purchased credits can push the count to thousands: 1,250 → "1.2k", 10,000 → "10k". */
+function compact(n: number): string {
+  if (n < 1000) return String(n);
+  const k = n / 1000;
+  return `${k < 10 ? Math.floor(k * 10) / 10 : Math.floor(k)}k`;
 }
