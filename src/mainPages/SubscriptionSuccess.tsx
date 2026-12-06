@@ -20,21 +20,20 @@ export default function SubscriptionSuccess() {
           throw new Error('No authenticated user found');
         }
 
-        // Update user profile with new subscription status and top up the daily
-        // Pro Credits battery to the pro allotment (25 = VITE_PRO_DAILY_PRO_CREDITS).
-        const { error: updateError } = await supabase
-          .from('profiles')
-          .update({
-            subscription_status: 'active',
-            remaining_credits: 25,
-            credits_reset_at: new Date().toISOString()
-          })
-          .eq('id', session.user.id);
-
-        if (updateError) throw updateError;
+        // Only the server can make the account Pro: subscription-claim checks this Checkout
+        // session with Stripe and writes the profile (the browser can't write those columns).
+        const sessionId = new URLSearchParams(window.location.search).get('session_id');
+        if (!sessionId) throw new Error('Missing checkout session');
+        const { data, error: claimError } = await supabase.functions.invoke('subscription-claim', {
+          body: { sessionId },
+        });
+        if (claimError) throw claimError;
+        if (!(data as { active?: boolean } | null)?.active) {
+          throw new Error('Your payment is still being confirmed. Please refresh in a minute.');
+        }
       } catch (err) {
-        console.error('Error updating user profile:', err);
-        setError(err instanceof Error ? err.message : 'Failed to update subscription');
+        console.error('Error confirming subscription:', err);
+        setError(err instanceof Error ? err.message : 'Failed to confirm subscription');
       } finally {
         setLoading(false);
       }
