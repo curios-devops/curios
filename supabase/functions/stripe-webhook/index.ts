@@ -197,7 +197,9 @@ async function handleSubscriptionDeletion(subscription: Stripe.Subscription) {
 
   if (error) throw error;
 }
-// Credit pack paid: add its credits once (the session id makes webhook retries harmless).
+// Credit pack paid: add its credits once (the session id makes webhook retries harmless, and
+// it is the same id credits-claim uses, so the two never double a pack). The live account has
+// no webhook endpoint today; credits-claim does the job on the user's return from Checkout.
 // With auto-recharge the saved card is kept for credits-recharge.
 async function handleCreditPack(session: Stripe.Checkout.Session, userId: string) {
   if (session.payment_status !== 'paid') return;

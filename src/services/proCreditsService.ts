@@ -203,3 +203,10 @@ export async function setAutoRecharge(enabled: boolean): Promise<boolean> {
   if (error) throw error;
   return !!data;
 }
+
+/** After a pack checkout: have the server verify the Stripe session and add its credits once. */
+export async function claimCreditPack(checkoutSessionId: string): Promise<boolean> {
+  const { data, error } = await supabase.functions.invoke('credits-claim', { body: { sessionId: checkoutSessionId } });
+  if (error) { console.warn('credits-claim failed', error); return false; }
+  return !!(data as { claimed?: boolean } | null)?.claimed;
+}

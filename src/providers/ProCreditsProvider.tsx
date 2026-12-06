@@ -23,6 +23,7 @@ import {
   spendCredits,
   initialState,
   setAutoRecharge as saveAutoRecharge,
+  claimCreditPack,
   type ProTier,
   type CreditState,
   type BatteryLevel,
@@ -106,13 +107,17 @@ export function ProCreditsProvider({ children }: { children: ReactNode }) {
     void load();
   }, [load]);
 
-  // Back from a credit-pack checkout (?credits=ok): the Stripe webhook adds the credits a few
-  // seconds later, so read the balance again then.
+  // Back from a credit-pack checkout (?credits=<Checkout session id>): credits-claim checks the
+  // payment with Stripe and adds the credits once; then the balance is read again.
   useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has('credits')) return;
-    const timers = [3000, 8000].map((ms) => setTimeout(() => void load(), ms));
-    return () => timers.forEach(clearTimeout);
-  }, [load]);
+    if (!session?.user) return;
+    const params = new URLSearchParams(window.location.search);
+    const checkout = params.get('credits');
+    if (!checkout?.startsWith('cs_')) return;
+    params.delete('credits');
+    window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
+    void claimCreditPack(checkout).finally(() => void load());
+  }, [session?.user, load]);
 
   const openBlockedModal = useCallback((t: ProTier, message?: string) => {
     setBlockedMessage(message);

@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
         line_items: [{ price: CREDITS_PRICE_ID, quantity: 1 }],
         mode: 'payment',
         payment_intent_data: { metadata: meta, ...(autoRecharge ? { setup_future_usage: 'off_session' } : {}) },
-        success_url: `${origin}/?credits=ok`,
+        success_url: `${origin}/?credits={CHECKOUT_SESSION_ID}`, // credits-claim verifies it
         cancel_url: `${origin}/`,
         metadata: meta,
       });
