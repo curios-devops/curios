@@ -104,6 +104,12 @@ html[data-theme='light'] .home-tile {
   animation: home-line 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .home-composer-enter { animation: home-composer 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.64s both; }
+.home-word { display: inline-block; opacity: 0; white-space: pre; }
+.home-subtitle[data-on] .home-word { animation: home-word 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes home-word {
+  from { opacity: 0; transform: translate3d(0, 0.4em, 0); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
 @keyframes home-lift {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
   to   { opacity: 1; transform: none; }
@@ -131,12 +137,13 @@ html[data-theme='light'] .home-tile {
 }
 a.home-subtitle:hover { color: var(--ui-text-primary); }
 
-/* The composer writes in the subtitle's type: same face and size (16px, 18px from sm), and its
-   placeholder in the same muted ink. 16px also keeps iOS from zooming in on focus. */
-.home-composer { --placeholder-opacity: 1; }
+/* The composer writes in the subtitle's type: same face and size (16px, 18px from sm); its
+   placeholder is the same muted ink, fainter (it is a hint, not text). 16px also keeps iOS from
+   zooming in on focus. */
+.home-composer { --placeholder-opacity: 0.6; }
 .home-composer .ui-search-textarea { font-size: 16px; line-height: 1.5; }
 @media (min-width: 640px) { .home-composer .ui-search-textarea { font-size: 18px; } }
-html .home-composer .ui-search-textarea.ui-search-textarea::placeholder { color: var(--ui-text-muted); opacity: 1; }
+html .home-composer .ui-search-textarea.ui-search-textarea::placeholder { color: var(--ui-text-muted); opacity: 0.6; }
 
 /* ── Composer ───────────────────────────────────────────────────────────────────────────────── */
 .home-composer {
@@ -253,7 +260,37 @@ html[data-theme='light'] .home-composer:focus-within::after { opacity: 0.75; }
 /* ── Reduced motion: everything in place, no drift, no sweep. ───────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .home-enter, .home-line, .home-composer-enter, .home-composer::after { animation: none; }
+  .home-subtitle[data-on] .home-word { animation: none; opacity: 1; }
   .home-send[data-ring='true']::before { animation: none; }
   .home-composer, .home-chip, .home-send { transition: none; }
   .home-composer:hover { transform: none; }
+}
+
+/* ── Christmas landing (app-settings.md → SEASON) ─────────────────────────────────────────────── */
+.christmas-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.christmas-snow span {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: var(--ui-text-muted);
+  opacity: 0.35;
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes snow-fall {
+  to { transform: translate3d(var(--drift, 0), 105vh, 0); }
+}
+/* The hat settles once, as if it had just been put on. */
+.logo-hat { animation: hat-on 900ms cubic-bezier(.2,.9,.3,1.3) 500ms both; }
+@keyframes hat-on { from { opacity: 0; translate: 0 -60px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow { display: none; }
+  .logo-hat { animation: none; }
 }

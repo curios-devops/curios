@@ -65,5 +65,8 @@
   "phEx_immersion_1": "Une ville du Far West en 1880",
   "phEx_immersion_2": "Le marché de Tenochtitlan",
   "homeHintImmersion": "Immersion : entre dans le monde de ta question",
-  "homeSubtitle": "Un moteur de curiosité visuel. Des réponses à voir, écouter et explorer."
+  "homeSubtitle": "Un moteur de curiosité visuel. Des réponses à voir, écouter et explorer.",
+  "greetChristmas": "Joyeux Noël de la part de Curios",
+  "phMode_maps": "Pose une question sur un lieu et vois la réponse sur une carte...",
+  "phEx_maps_1": "Où manger des tapas à Barcelone ?"
 }

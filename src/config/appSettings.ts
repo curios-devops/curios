@@ -49,6 +49,8 @@ export interface AppSettings {
   // Logo mark: frame color, center-dot color ('accent' follows the theme), pulse.
   logoMark: { iconColor: string; dotColor: string | 'accent'; dotPulse: boolean };
   banner: { enabled: boolean; text: string };
+  // Seasonal landing (SEASON): Christmas look on the welcome screen, only inside its dates.
+  season: 'christmas' | 'off';
   // Shared wordmark typography (family/weight); size is per-context (L/M/S).
   wordmarkFont: { fontFamily: string; fontWeight: number; letterSpacing: string };
   wordmarkColor: WordmarkColor;
@@ -216,6 +218,7 @@ export const appSettings: AppSettings = {
     dotColor: (cfg.LOGO_DOT_COLOR || '').trim().toUpperCase() === 'ACCENT' ? 'accent' : asLogoColor(cfg.LOGO_DOT_COLOR, LOGO_NAMED.RED),
     dotPulse: onOff(cfg.LOGO_DOT_PULSE, true),
   },
+  season: (cfg.SEASON || '').trim().toUpperCase() === 'CHRISTMAS' ? 'christmas' : 'off',
   banner: {
     enabled: onOff(cfg.BANNER, false),
     text: cfg.BANNER_TEXT || DEFAULT_BANNER_TEXT,

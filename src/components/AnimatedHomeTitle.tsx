@@ -6,6 +6,8 @@ interface AnimatedHomeTitleProps {
   name: string | null;
   className?: string;
   style?: CSSProperties;
+  /** Christmas landing: "Merry Christmas from Curios" over "What are you curious about today?". */
+  christmas?: boolean;
   /** Fires once both lines have landed. */
   onDone?: () => void;
 }
@@ -54,14 +56,15 @@ const HOME_PROMPTS = 9; // homePrompt_1 … homePrompt_9 in locales/home
  * over one of the open prompts ("Where should we begin?"), each line rising out of a mask. Replaces
  * the 2025 typewriter; the words and their rotation are the same.
  */
-export default function AnimatedHomeTitle({ name, className, style, onDone }: AnimatedHomeTitleProps) {
+export default function AnimatedHomeTitle({ name, className, style, christmas = false, onDone }: AnimatedHomeTitleProps) {
   const { t } = useTranslation();
   // Second line: one of a few open prompts ("Where should we begin?"), picked per visit.
-  const QUESTION = useMemo(() => t(`homePrompt_${1 + Math.floor(Math.random() * HOME_PROMPTS)}` as never), [t]);
+  const QUESTION = useMemo(() => t(`homePrompt_${christmas ? 5 : 1 + Math.floor(Math.random() * HOME_PROMPTS)}` as never), [t, christmas]);
   const salutation = useMemo(() => {
+    if (christmas) return t('greetChristmas');
     const all = buildSalutations(name, t);
     return all[Math.floor(Math.random() * all.length)];
-  }, [name, t]);
+  }, [name, t, christmas]);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   // City and weather for a later greeting (and the Character), looked up in the background.

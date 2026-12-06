@@ -10,7 +10,11 @@ interface CuriosLogoProps {
   pulse?: boolean; // center square slowly breathes (LOGO_DOT_PULSE)
   ping?: boolean; // radar ping like Search's "sources" dot: a 40% copy grows ×2 and fades (big Home mark)
   eyes?: boolean; // the center square becomes two eyes that look at the pointer and blink (big Home mark)
+  hat?: boolean; // a small Santa hat on the top-right corner (Christmas landing)
 }
+
+/** The Santa hat's red: the logo's own RED (app-settings.md → LOGO_DOT_COLOR). */
+export const SANTA_RED = "#E5484D";
 
 // Eyes: how far (viewBox units) they move toward the pointer, and the distance (px) at which
 // they reach it.
@@ -41,7 +45,7 @@ function useLookAt(enabled: boolean) {
   return { ref, look };
 }
 
-export default function CuriosLogo({ size = 16, className = "", colorOverride, frameColor = "#9A9A9A", pulse = false, ping = false, eyes = false }: CuriosLogoProps) {
+export default function CuriosLogo({ size = 16, className = "", colorOverride, frameColor = "#9A9A9A", pulse = false, ping = false, eyes = false, hat = false }: CuriosLogoProps) {
   const { ref, look } = useLookAt(eyes);
   const accentColor = useAccentColor();
   const { theme, accentColor: selectedAccentColor } = useTheme();
@@ -67,6 +71,8 @@ export default function CuriosLogo({ size = 16, className = "", colorOverride, f
       height={size}
       viewBox="0 0 500 500"
       xmlns="http://www.w3.org/2000/svg"
+      // The hat rises above the mark's box.
+      style={hat ? { overflow: "visible" } : undefined}
     >
       <defs>
         <mask id={maskId}>
@@ -105,6 +111,15 @@ export default function CuriosLogo({ size = 16, className = "", colorOverride, f
           {ping && <rect x="200" y="200" width="100" height="100" rx="20" fill={centerColor} className="logo-dot-ping" />}
           <rect x="200" y="200" width="100" height="100" rx="20" fill={centerColor} className={pulse && !ping ? "logo-dot-pulse" : undefined} />
         </>
+      )}
+      {hat && (
+        // Tilted over the top-right corner: red cone, white brim and pom (a hairline keeps the
+        // white visible on a white page).
+        <g transform="rotate(14 380 0)"><g className="logo-hat">
+          <path d="M282 -8 C300 -120 390 -185 478 -150 L462 -8 Z" fill={SANTA_RED} />
+          <rect x="262" y="-30" width="222" height="52" rx="26" fill="#FFFFFF" stroke="rgba(0,0,0,.12)" strokeWidth="4" />
+          <circle cx="482" cy="-148" r="30" fill="#FFFFFF" stroke="rgba(0,0,0,.12)" strokeWidth="4" />
+        </g></g>
       )}
     </svg>
   );
