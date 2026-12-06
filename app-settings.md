@@ -168,10 +168,12 @@ HEADER_THEME_TOGGLE = OFF
 
 ### CREDITS — the Pro-credits indicator
 BATTERY = little battery · DIAL = round gauge · OFF = hidden. Default = BATTERY
-This is only the starting look: each visitor can change it in Settings → Credits
+BATTERY / DIAL are only the starting look: each visitor can change it in Settings → Credits
 (on/off, battery · gauge · ring, digital · analog), saved in their browser.
+OFF hides the counter for everyone (header and home) and removes Settings → Credits too.
+Off since 2026-12-06; set DIAL to bring it back.
 ```
-CREDITS = DIAL
+CREDITS = OFF
 ```
 
 ### GET_STARTED — how the sign-up call-to-action looks

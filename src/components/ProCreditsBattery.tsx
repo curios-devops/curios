@@ -13,6 +13,7 @@ import type { BatteryLevel } from '../services/proCreditsService.ts';
 import { BARS, creditBars, creditTone } from '../services/creditsLook.ts';
 import { useCreditsDisplay, useLoadCreditsDisplay } from '../hooks/useCreditsDisplay.ts';
 import { useSession } from '../hooks/useSession.ts';
+import { appSettings } from '../config/appSettings.ts';
 
 // A first-time guest doesn't see the counter on Home; once they open any service
 // page it appears and stays (remembered in localStorage).
@@ -32,7 +33,8 @@ export default function ProCreditsBattery() {
   useLoadCreditsDisplay(useSession().session?.user?.id);
   const isHome = useLocation().pathname === '/';
 
-  if (!display.on) return null;
+  // CREDITS = OFF in app-settings.md hides the counter for everyone, whatever the visitor chose.
+  if (appSettings.credits.display === 'off' || !display.on) return null;
   if (loading) return null;
   if (tier === 'guest') {
     let seen = false;
