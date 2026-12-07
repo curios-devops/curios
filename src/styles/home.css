@@ -2,9 +2,8 @@
    send ring. Looks only: every color is a token, so themes and light / dark keep working. */
 
 /* ── Tile field (after motionsites.ai's tile wall) ───────────────────────────────────────────
-   Rounded tiles in front of a light. HomeTiles.tsx pulls the tiles near the pointer out of the
-   screen (translateZ + a dome tilt, in perspective), so they spread and the light leaks through
-   the joints; --l (0–1, how far a tile is pulled) lights its edge. */
+   HomeTiles.tsx places the tiles and pulls the ones near the pointer (or a finger) out of the
+   screen; --l (0–1, how far a tile is pulled) lights its edge. Same geometry in every theme. */
 .home-tiles {
   position: absolute;
   inset: 0 0 auto 0;
@@ -12,82 +11,68 @@
   overflow: hidden;
   pointer-events: none;
   z-index: -1; /* Home is isolate: above its ground, under all content */
-  /* The tiles show along the top and the sides, clear out behind the headline and the composer
-     (centre ≈ 290px down), and fade away before the Discover posts. */
+  /* No light behind: the tiles show most in the top corners and fade gradually toward the
+     centre and down, gone before the Discover posts. */
   -webkit-mask-image:
-    linear-gradient(to bottom, #000 0, #000 140px, rgb(0 0 0 / 0.5) 330px, transparent 520px),
-    radial-gradient(600px 270px at 50% 290px, transparent 60%, #000 100%);
+    linear-gradient(to bottom, #000 0, rgb(0 0 0 / 0.5) 28%, rgb(0 0 0 / 0.14) 50%, transparent 72%),
+    linear-gradient(to right, #000 0, rgb(0 0 0 / 0.42) 22%, rgb(0 0 0 / 0.06) 50%, rgb(0 0 0 / 0.42) 78%, #000 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    linear-gradient(to bottom, #000 0, #000 140px, rgb(0 0 0 / 0.5) 330px, transparent 520px),
-    radial-gradient(600px 270px at 50% 290px, transparent 60%, #000 100%);
+    linear-gradient(to bottom, #000 0, rgb(0 0 0 / 0.5) 28%, rgb(0 0 0 / 0.14) 50%, transparent 72%),
+    linear-gradient(to right, #000 0, rgb(0 0 0 / 0.42) 22%, rgb(0 0 0 / 0.06) 50%, rgb(0 0 0 / 0.42) 78%, #000 100%);
   mask-composite: intersect;
-  --tile-face: color-mix(in srgb, var(--ui-text-primary) 2.5%, var(--ui-bg-primary));
-  --tile-edge: color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
-  background: color-mix(in srgb, var(--ui-text-primary) 4%, var(--ui-bg-primary));
+  --tile-face: color-mix(in srgb, var(--ui-text-primary) 4%, var(--ui-bg-primary));
+  --tile-edge: color-mix(in srgb, var(--ui-text-primary) 9%, transparent);
+  --tile-bevel-hi: color-mix(in srgb, var(--ui-text-primary) 16%, transparent);
+  --tile-bevel-lo: rgb(0 0 0 / 0.45);
+  --tile-drop: rgb(0 0 0 / 0.5);
+  background: var(--ui-bg-primary);
 }
-/* The light behind the wall: a tight hot core under the headline fading through the glow colors. */
-.home-tiles__backlight {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at var(--light-x, 50%) var(--light-y, 34%),
-      color-mix(in srgb, var(--home-glow-b) 70%, white) 0,
-      color-mix(in srgb, var(--home-glow-a) 75%, transparent) 40px,
-      color-mix(in srgb, var(--home-glow-a) 32%, transparent) 150px,
-      color-mix(in srgb, var(--home-glow-a) 10%, transparent) 340px,
-      transparent 560px);
-  opacity: 0.85;
+html[data-theme='light'] .home-tiles {
+  --tile-face: color-mix(in srgb, var(--ui-text-primary) 3%, var(--ui-bg-primary));
+  --tile-edge: color-mix(in srgb, var(--ui-text-primary) 8%, transparent);
+  --tile-bevel-hi: rgb(255 255 255 / 0.9);
+  --tile-bevel-lo: color-mix(in srgb, var(--ui-text-primary) 10%, transparent);
+  --tile-drop: rgb(0 0 0 / 0.16);
 }
-html[data-theme='light'] .home-tiles__backlight { opacity: 0.5; }
-@media (max-width: 640px) {
-  html[data-theme='light'] .home-tiles__backlight { opacity: 0.3; }
-  html[data-theme='light'] .home-tiles.home-tiles { --tile-edge: color-mix(in srgb, var(--ui-text-primary) 4%, transparent); background: color-mix(in srgb, var(--ui-text-primary) 3%, var(--ui-bg-primary)); }
-}
-.home-tiles__grid {
-  position: absolute;
-  inset: 0;
-  perspective-origin: var(--light-x, 50%) var(--light-y, 34%);
-}
+.home-tiles__grid { position: absolute; inset: 0; }
 .home-tile {
   position: absolute;
   width: var(--tile, 56px);
   height: var(--tile, 56px);
   transform: translate(-50%, -50%);
   border-radius: var(--tile-radius, 9px);
-  /* Face lit from the top-left; the edge picks up the light as the tile is pulled out. */
-  background: linear-gradient(160deg, color-mix(in srgb, var(--ui-text-primary) 4%, var(--tile-face)), var(--tile-face) 60%);
+  /* A beveled tile lit from above: the face brighter at the top-left, a bright top bevel and a
+     dark lower one; pulled out, its edge catches the theme's accent and it casts a shadow. */
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ui-text-primary) 5%, var(--tile-face)), var(--tile-face) 55%);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--home-glow-a) calc(var(--l, 0) * 70%), var(--tile-edge)),
-    0 calc(var(--l, 0) * 18px) calc(var(--l, 0) * 30px) calc(var(--l, 0) * -6px) rgb(0 0 0 / 0.45);
+    inset 0 1px 0 0 var(--tile-bevel-hi),
+    inset 0 -1px 0 0 var(--tile-bevel-lo),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) calc(var(--l, 0) * 70%), var(--tile-edge)),
+    0 calc(var(--l, 0) * 18px) calc(var(--l, 0) * 30px) calc(var(--l, 0) * -6px) var(--tile-drop);
   backface-visibility: hidden;
   will-change: transform;
 }
-/* Phones: barely there. The tiles show faintly along the top edge and the upper corners, fade
-   out behind the headline and are gone by the composer. */
-@media (max-width: 640px) {
-  .home-tiles {
-    -webkit-mask-image:
-      linear-gradient(to bottom, rgb(0 0 0 / 0.6) 0, rgb(0 0 0 / 0.22) 110px, transparent 250px),
-      radial-gradient(75% 200px at 50% 230px, transparent 50%, #000 100%);
-    -webkit-mask-composite: source-in;
-    mask-image:
-      linear-gradient(to bottom, rgb(0 0 0 / 0.6) 0, rgb(0 0 0 / 0.22) 110px, transparent 250px),
-      radial-gradient(75% 200px at 50% 230px, transparent 50%, #000 100%);
-    mask-composite: intersect;
-  }
-  .home-tiles__backlight { opacity: 0.45; }
-}
 
-html[data-theme='light'] .home-tiles {
-  --tile-face: color-mix(in srgb, var(--ui-text-primary) 1.5%, var(--ui-bg-primary));
-  --tile-edge: color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
-  background: color-mix(in srgb, var(--ui-text-primary) 5%, var(--ui-bg-primary));
+/* Modern: motionsites' wall itself (WebGL), its glow showing first; it fades out below. */
+.home-tiles--gl {
+  height: 480px; /* HomeTiles sets the real height: 300 px under the headline */
+  background: #121212;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 100%);
 }
-html[data-theme='light'] .home-tile {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--home-glow-a) calc(var(--l, 0) * 60%), var(--tile-edge)),
-    0 calc(var(--l, 0) * 16px) calc(var(--l, 0) * 26px) calc(var(--l, 0) * -8px) rgb(0 0 0 / 0.18);
+.home-tiles__glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 45% 40% at 50% 40%, rgba(255, 42, 119, 0.45), rgba(156, 11, 71, 0.18) 45%, transparent 75%);
+}
+.home-tiles__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.7s ease;
 }
 
 /* ── Editorial entrance (once per visit to Home, about 1.6 s) ──────────────────────────────── */

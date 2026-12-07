@@ -37,7 +37,7 @@ const LanguageItem: React.FC<LanguageItemProps> = ({ lang, uiLang, setLanguage, 
 }
 
 
-export default function LanguageSelector({ openUp = false }: { openUp?: boolean }): JSX.Element {
+export default function LanguageSelector({ openUp = false, alignRight = false }: { openUp?: boolean; alignRight?: boolean }): JSX.Element {
   const DropdownIcon = ({ className }: { className?: string }) => (
     <svg className={className} width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -76,7 +76,7 @@ export default function LanguageSelector({ openUp = false }: { openUp?: boolean 
       </button>
       {isOpen && (
         <div
-          className={`absolute left-0 ${openUp ? 'bottom-full mb-2' : 'mt-2'} p-2 border shadow-lg z-50 w-max min-w-[200px] flex flex-col rounded-lg`}
+          className={`absolute ${alignRight ? 'right-0' : 'left-0'} ${openUp ? 'bottom-full mb-2' : 'mt-2'} p-2 border shadow-lg z-50 w-max min-w-[200px] flex flex-col rounded-lg`}
           style={{ backgroundColor: 'var(--ui-bg-elevated)', borderColor: 'var(--ui-border-default)' }}
         >
           {languages.map((lang: Language) => (

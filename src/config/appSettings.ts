@@ -17,15 +17,14 @@ export type Size = 'L' | 'M' | 'S';
 export type WordmarkColor = 'pamba' | 'default' | 'gray' | 'dark';
 // Accent themes offered to visitors in Settings: purple is Nebula, black & white is Space.
 // classic_blue (our original blue) stays here only to revert.
-export type ThemeColorName = 'terra' | 'nebula' | 'space' | 'ocean' | 'fire' | 'borealis' | 'classic_blue';
-export const VISITOR_THEMES: ThemeColorName[] = ['terra', 'ocean', 'fire', 'nebula', 'borealis', 'space'];
+export type ThemeColorName = 'terra' | 'nebula' | 'space' | 'ocean' | 'borealis' | 'classic_blue';
+export const VISITOR_THEMES: ThemeColorName[] = ['terra', 'ocean', 'nebula', 'borealis', 'space'];
 // Display names for the theme dots in Settings (brand names, not translated).
 export const THEME_NAMES: Record<ThemeColorName, string> = {
   terra: 'Terra',
   nebula: 'Nebula',
   space: 'Space',
   ocean: 'Aqua',
-  fire: 'Fire',
   borealis: 'Boreal',
   classic_blue: 'Classic Blue',
 };
@@ -126,7 +125,6 @@ const THEME_DEFAULTS: Record<ThemeColorName, string> = {
   nebula: '#6633FF',
   space: '#050505',
   ocean: '#1C8BFD',
-  fire: '#D97757',
   borealis: '#12A88C',
   classic_blue: '#4F6FE0',
 };
@@ -205,7 +203,6 @@ export const appSettings: AppSettings = {
       nebula: asHex(cfg.NEBULA, THEME_DEFAULTS.nebula),
       space: asHex(cfg.SPACE, THEME_DEFAULTS.space),
       ocean: asHex(cfg.OCEAN, THEME_DEFAULTS.ocean),
-      fire: asHex(cfg.FIRE, THEME_DEFAULTS.fire),
       borealis: asHex(cfg.BOREALIS, THEME_DEFAULTS.borealis),
       classic_blue: asHex(cfg.CLASSIC_BLUE, THEME_DEFAULTS.classic_blue),
     },

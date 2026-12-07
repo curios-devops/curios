@@ -108,6 +108,9 @@ export default function Home() {
 
 
   const isGuest = !session; // Guest = not logged in
+  const [isKnownDevice] = useState(() => {
+    try { return localStorage.getItem('curios_known_user') === '1'; } catch { return false; }
+  });
   const isStandard = session && !subscription?.isActive; // Logged in but not pro
   const isPro = !!session && !!subscription?.isActive; // Logged in with active subscription
 
@@ -247,7 +250,9 @@ export default function Home() {
             >
               {t('logIn') || 'Log in'}
             </button>
-            {appSettings.getStarted.mode === 'icon' ? (
+            {/* A first-time guest (this device never signed in, see App.tsx) gets a labelled Sign up
+                button; known devices keep the person icon. */}
+            {appSettings.getStarted.mode === 'icon' && isKnownDevice ? (
               <button
                 type="button"
                 onClick={handleShowSignUp}
@@ -283,7 +288,7 @@ export default function Home() {
                 type="button"
                 onClick={handleShowSignUp}
               >
-                {appSettings.getStarted.text}
+                {appSettings.getStarted.mode === 'icon' ? t('signUp') : appSettings.getStarted.text}
               </button>
             )}
           </>

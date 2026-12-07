@@ -97,7 +97,8 @@ export default function GeneralSection() {
             </div>
           </div>
 
-          {/* Language … Auto Detect (right): follows each question's language; off keeps the one picked here. */}
+          {/* Language … Auto Detect (right): follows each question's language. Off opens one more
+              line, Interface language with its selector. */}
           <div className="py-6">
             <div className="flex items-center justify-between gap-4">
               <h3 className="font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('language')}</h3>
@@ -111,10 +112,12 @@ export default function GeneralSection() {
                 <span className="w-6 text-xs">{autoDetect ? 'On' : 'Off'}</span>
               </label>
             </div>
-            <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{t('settingsLanguageDesc')}</p>
-            <div className="mt-3">
-              <LanguageSelector />
-            </div>
+            {!autoDetect && (
+              <div className="mt-3 flex items-center justify-between gap-4">
+                <span className="text-sm" style={{ color: 'var(--ui-text-secondary)' }}>{t('interfaceLanguage')}</span>
+                <LanguageSelector alignRight />
+              </div>
+            )}
           </div>
 
           {/* Credits: on/off, then the drawing and digital/analog. */}
