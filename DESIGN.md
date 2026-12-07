@@ -105,9 +105,11 @@ themes. Read it before writing any UI. Every line here should change what you bu
 - Dropdowns: elevated surface, 1px border, `shadow-lg`; the active item in the accent with a dot.
 - Primary button: accent fill, `var(--ui-text-on-accent)` text, `rounded-full` pill or `rounded-lg`.
 - Icons: `lucide-react` strokes, 14–20px.
-- **Tabs** (`PillTabs`): the default. A hairline pill holds the tabs; a raised pill (`night-800` /
-  white, 1px ring) slides to the active one, whose icon takes the accent. Scrolls sideways on phones.
-  Results pages use it in `TopBar`.
+- **Tabs** (`PillTabs`): the default, after motionsites.ai's segmented tabs. A hairline pill (ink at
+  10 %) holds the tabs; a tinted pill slides to the active one: the page lifted by 6 % ink, a 1px
+  ring of 17 % ink (Modern night: #202020 ringed #3B3B3B, motionsites' own). Idle tabs in 72 % ink,
+  14px/500, 6×20px; the active icon takes the accent. Scrolls sideways on phones. Results pages use
+  it in `TopBar` (Overview, Images, Videos, Sources: no Avatar tab), Discover (`/feed`) too.
 - **Home hero** (`src/styles/home.css`, after DeepThink / Draftwise / Fastshot, 2026-12): a two-line
   editorial headline (greeting over the question), a short subtitle, then the composer. The composer
   floats: glass surface, a hairline ring lit from the top-left into the glow colors, a thin glow line

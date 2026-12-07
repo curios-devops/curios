@@ -1,4 +1,4 @@
-import { Clock, Search, Image, Video, Newspaper, ArrowLeft, User } from 'lucide-react';
+import { Clock, Search, Image, Video, Newspaper, ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useGoBack } from '../../hooks/useGoBack.ts';
 import ShareMenu from '../ShareMenu';
@@ -34,7 +34,6 @@ export default function TopBar({
   const { t } = useTranslation();
   
   const tabs = [
-    { id: 'avatar', label: t('avatar'), icon: User },
     { id: 'answer', label: t('tabOverview'), icon: Search },
     { id: 'images', label: t('images'), icon: Image },
     { id: 'videos', label: t('tabVideos'), icon: Video },

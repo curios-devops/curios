@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { listFeed } from '../nodePersistenceService';
 import type { FeedItem } from '../types';
 import ContentCard from '../components/ContentCard';
+import PillTabs from '../../../components/common/PillTabs.tsx';
 import { rankFeed, feedItemHref, FEED_TYPE_BADGE } from '../feedRanking';
 
 const RESET_EVERY = 6;
@@ -43,27 +44,8 @@ export default function FeedPage() {
       <h1 className="text-2xl font-semibold text-gray-900 dark:text-white mb-1">Discover</h1>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">Explanations shared across CuriosAI.</p>
 
-      {/* Tabs — same underline style as the results pages. */}
-      <div className="flex gap-6 border-b border-gray-200 dark:border-gray-800 mb-6" role="tablist">
-        {TABS.map((t) => {
-          const active = t.id === tab;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(t.id)}
-              className="pb-3 -mb-px border-b-2 text-sm font-medium transition-colors"
-              style={active
-                ? { color: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' }
-                : { color: 'var(--ui-text-secondary)', borderColor: 'transparent' }}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Tabs — the default pill tabs (DESIGN.md → Components), as on the results pages. */}
+      <PillTabs tabs={TABS} active={tab} onChange={setTab} className="mb-6" />
 
       {loading ? (
         <div className="py-20 flex justify-center">
