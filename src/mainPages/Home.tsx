@@ -23,6 +23,7 @@ import EnhancedVideoCard from '../services/movie/components/EnhancedVideoCard.ts
 import AnimatedHomeTitle from '../components/AnimatedHomeTitle.tsx';
 import CuriosLogo, { SANTA_RED } from '../components/common/CuriosLogo.tsx';
 import ChristmasSnow from '../components/home/ChristmasSnow.tsx';
+import ChristmasStars from '../components/home/ChristmasStars.tsx';
 import { christmasLanding } from '../config/season.ts';
 import DayNightToggle from '../components/theme/DayNightToggle.tsx';
 import HomeTiles from '../components/home/HomeTiles.tsx';
@@ -304,7 +305,8 @@ export default function Home() {
         <div className="relative flex flex-col items-center justify-center">
           {/* Big logo mark above the title, only on the welcome screen (first time on Home this
               visit) — absolute so the title/input keep their position. */}
-          {christmas && <ChristmasSnow />}
+          {/* Space gets a starry sky with a Christmas star; every other theme, the snow. */}
+          {christmas && (selectedAccentColor === 'space' ? <ChristmasStars /> : <ChristmasSnow />)}
           {isWelcome && (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-6" data-logo-mark data-christmas={christmas ? "" : undefined}>
               <div className="home-enter">

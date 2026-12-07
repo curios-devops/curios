@@ -116,6 +116,18 @@ html[data-theme='light'] .home-tiles {
   text-wrap: balance;
 }
 .home-title__greeting { color: var(--ui-text-secondary); }
+/* Christmas: the greeting steps back — the UI face, small, plain case, light and muted, so it
+   reads as a quiet note above the question rather than a second headline. */
+.home-title .home-title__greeting--christmas {
+  font-family: var(--font-ui);
+  font-size: max(14px, 0.36em) !important;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  font-variation-settings: normal;
+  color: var(--ui-text-muted) !important; /* over Modern's white greeting */
+  margin-bottom: 0.7em !important;
+}
 .home-subtitle {
   color: var(--ui-text-muted);
   text-wrap: balance;
@@ -272,10 +284,45 @@ html[data-theme='light'] .home-composer:focus-within::after { opacity: 0.75; }
 @keyframes snow-fall {
   to { transform: translate3d(var(--drift, 0), 105vh, 0); }
 }
+/* Space: twinkling stars and one Christmas star instead of the snow (ChristmasStars.tsx). */
+.christmas-stars {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  color: var(--ui-text-primary);
+}
+.christmas-stars span {
+  position: absolute;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.5;
+  animation: star-twinkle ease-in-out infinite;
+}
+@keyframes star-twinkle {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.75; }
+}
+.christmas-stars__star {
+  position: absolute;
+  top: 13%;
+  left: 74%;
+  filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px color-mix(in srgb, currentColor 45%, transparent));
+  animation: star-glow 4.5s ease-in-out infinite;
+}
+@keyframes star-glow {
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@media (max-width: 639px) {
+  .christmas-stars__star { top: 9%; left: 78%; }
+}
 /* The hat settles once, as if it had just been put on. */
 .logo-hat { animation: hat-on 900ms cubic-bezier(.2,.9,.3,1.3) 500ms both; }
 @keyframes hat-on { from { opacity: 0; translate: 0 -60px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
   .christmas-snow { display: none; }
+  .christmas-stars span, .christmas-stars__star { animation: none; }
   .logo-hat { animation: none; }
 }

@@ -24,8 +24,8 @@ THEME = DARK
 ```
 
 ### SEASON — seasonal look on the landing (welcome screen only)
-CHRISTMAS = green logo mark with a red centre and a Santa hat, light snowfall and a
-"Merry Christmas from Curios" greeting. It only shows from 1 December to 6 January,
+CHRISTMAS = green logo mark with a red centre and a Santa hat, light snowfall (in Space: twinkling
+stars and one Christmas star) and a quiet "Merry Christmas from Curios" greeting. It only shows from 1 December to 6 January,
 so it can stay on; the rest of the app never changes. OFF = never. Default = OFF
 ```
 SEASON = CHRISTMAS

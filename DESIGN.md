@@ -123,8 +123,12 @@ themes. Read it before writing any UI. Every line here should change what you bu
   - **Seasonal landing (Christmas, `SEASON` in app-settings.md, 1 Dec–6 Jan):** only on the welcome
     screen. The mark's C turns the map palette's green ink (#4E8C3F) with the logo red (#E5484D)
     centre and a small Santa hat that settles once; ~20 small muted flakes fall slowly behind it
-    (35 % opacity, none with reduced motion); the greeting is "Merry Christmas from Curios" over
-    "What are you curious about today?". Sober: no other colour, glow or decoration.
+    (35 % opacity, none with reduced motion). Space (black and white, a sky) gets ~26 tiny stars in
+    ink instead, twinkling between 12 % and 75 % (they dim, never go out), and one four-point
+    Christmas star (22px, upper right of the headline) that glows slowly; still with reduced motion.
+    The greeting "Merry Christmas from Curios" is a quiet note over "What are you curious about
+    today?": the UI face, max(14px, .36em), regular, plain case, muted ink, never the display style.
+    Sober: no other colour, glow or decoration.
   - **One quiet type for the rest:** the subtitle's face, size (`text-base sm:text-lg`, 16 / 18px) and
     muted ink (`.home-subtitle`) are also the composer's text and placeholder (the placeholder at 60 %
     opacity: a hint reads fainter than typed text), the Discover header
