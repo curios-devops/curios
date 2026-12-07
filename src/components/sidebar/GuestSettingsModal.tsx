@@ -65,7 +65,7 @@ export default function GuestSettingsModal({ isOpen, onClose }: GuestSettingsMod
             </div>
           </div>
 
-          {/* Language … Auto Detect (right); the description; then the selector. */}
+          {/* Language … Auto Detect (right). Off opens Interface language with its selector. */}
           <div className="py-5">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('language')}</h3>
@@ -79,10 +79,12 @@ export default function GuestSettingsModal({ isOpen, onClose }: GuestSettingsMod
                 <span className="w-6">{autoDetect ? 'On' : 'Off'}</span>
               </label>
             </div>
-            <div className="mt-1.5 flex flex-col items-start gap-3">
-              <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">{t('settingsLanguageDesc')}</p>
-              <LanguageSelector openUp />
-            </div>
+            {!autoDetect && (
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <span className="text-xs" style={{ color: 'var(--ui-text-secondary)' }}>{t('interfaceLanguage')}</span>
+                <LanguageSelector openUp alignRight />
+              </div>
+            )}
           </div>
 
           {/* Credits: on/off, then the drawing and digital/analog. */}

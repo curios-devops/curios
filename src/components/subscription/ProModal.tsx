@@ -1,11 +1,12 @@
 import { X, Check } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSession } from '../../hooks/useSession';
 import { useTranslation, type TranslationKey } from '../../hooks/useTranslation';
 import { useAccentColor } from '../../hooks/useAccentColor';
 import { useTheme } from '../theme/ThemeContext';
 import CheckoutButton from './CheckoutButton';
 import ChristmasGarland from './ChristmasGarland';
+import { pricePromo } from '../../promos/pricePromo';
 import CreditPack from './CreditPack';
 import { appSettings } from '../../config/appSettings.ts';
 
@@ -28,6 +29,19 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
   const yearlyNote = promo.yearlyNote ? t(promo.yearlyNote as TranslationKey) : '';
   // The label may be a locale key too (promoChristmas).
   const promoLabel = promo.label ? t(promo.label as TranslationKey) : '';
+  // Promo animation (src/promos/<name>/, optional): each time the window opens it plays over the
+  // price; the regular monthly price shows until it drops to the promo one. Yearly has no real
+  // regular price, so it never shows one.
+  const PromoAnimation = pricePromo?.Animation;
+  const promoAnim = !!pricePromo && !!promoLabel && !!promo.regularMonthly
+    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [dropped, setDropped] = useState(!promoAnim);
+  useEffect(() => {
+    if (!isOpen || !promoAnim) return;
+    setDropped(false);
+    const id = window.setTimeout(() => setDropped(true), pricePromo?.dropAtMs ?? 0);
+    return () => window.clearTimeout(id);
+  }, [isOpen, promoAnim]);
 
   if (!isOpen) return null;
 
@@ -121,15 +135,24 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
                     </span>
                   </div>
                 )}
-                <div className="flex items-center justify-center gap-2">
+                <div className="relative flex items-center justify-center gap-2">
+                  {promoAnim && PromoAnimation && <PromoAnimation />}
+                  {selectedInterval === 'month' && !dropped ? (
+                    <span className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                      {promo.regularMonthly}
+                    </span>
+                  ) : (
+                  <>
                   {selectedInterval === 'month' && promo.regularMonthly && (
                     <span className={`text-xl line-through ${theme === 'dark' ? 'text-gray-500' : 'text-gray-400'}`}>
                       {promo.regularMonthly}
                     </span>
                   )}
-                  <span className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                  <span key={dropped ? 'promo' : 'plain'} className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'} ${promoAnim ? 'anim-callout' : ''}`}>
                     {selectedInterval === 'month' ? promo.monthly : promo.yearly}
                   </span>
+                  </>
+                  )}
                   <span className={`${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
                     {selectedInterval === 'month' ? t('perMonth') : t('perYear')}
                   </span>

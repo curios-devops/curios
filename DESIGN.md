@@ -105,9 +105,11 @@ themes. Read it before writing any UI. Every line here should change what you bu
 - Dropdowns: elevated surface, 1px border, `shadow-lg`; the active item in the accent with a dot.
 - Primary button: accent fill, `var(--ui-text-on-accent)` text, `rounded-full` pill or `rounded-lg`.
 - Icons: `lucide-react` strokes, 14–20px.
-- **Tabs** (`PillTabs`): the default. A hairline pill holds the tabs; a raised pill (`night-800` /
-  white, 1px ring) slides to the active one, whose icon takes the accent. Scrolls sideways on phones.
-  Results pages use it in `TopBar`.
+- **Tabs** (`PillTabs`): the default, after motionsites.ai's segmented tabs. A hairline pill (ink at
+  10 %) holds the tabs; a tinted pill slides to the active one: the page lifted by 6 % ink, a 1px
+  ring of 17 % ink (Modern night: #202020 ringed #3B3B3B, motionsites' own). Idle tabs in 72 % ink,
+  14px/500, 6×20px; the active icon takes the accent. Scrolls sideways on phones. Results pages use
+  it in `TopBar` (Overview, Images, Videos, Sources: no Avatar tab), Discover (`/feed`) too.
 - **Home hero** (`src/styles/home.css`, after DeepThink / Draftwise / Fastshot, 2026-12): a two-line
   editorial headline (greeting over the question), a short subtitle, then the composer. The composer
   floats: glass surface, a hairline ring lit from the top-left into the glow colors, a thin glow line
@@ -123,22 +125,30 @@ themes. Read it before writing any UI. Every line here should change what you bu
   - **Seasonal landing (Christmas, `SEASON` in app-settings.md, 1 Dec–6 Jan):** only on the welcome
     screen. The mark's C turns the map palette's green ink (#4E8C3F) with the logo red (#E5484D)
     centre and a small Santa hat that settles once; ~20 small muted flakes fall slowly behind it
-    (35 % opacity, none with reduced motion); the greeting is "Merry Christmas from Curios" over
-    "What are you curious about today?". Sober: no other colour, glow or decoration.
+    (35 % opacity, none with reduced motion). Space (black and white, a sky) gets ~26 tiny stars in
+    ink instead, twinkling between 12 % and 75 % (they dim, never go out), and one four-point
+    Christmas star (22px, upper right of the headline) that glows slowly; still with reduced motion.
+    The greeting "Merry Christmas from Curios" is a quiet note over "What are you curious about
+    today?": the UI face, max(14px, .36em), regular, plain case, muted ink, never the display style.
+    Sober: no other colour, glow or decoration.
   - **One quiet type for the rest:** the subtitle's face, size (`text-base sm:text-lg`, 16 / 18px) and
     muted ink (`.home-subtitle`) are also the composer's text and placeholder (the placeholder at 60 %
     opacity: a hint reads fainter than typed text), the Discover header
     ("Discover" / "See all →", sentence case, See all turns ink on hover) and the cookie icon.
   - **Cookie preferences:** the cookie icon alone, bottom right, muted (ink on hover), on a 70 % page
     color disc so it reads over cards. Its name is the button's label and tooltip.
-  - **Tile wall** (`HomeTiles.tsx`, after motionsites.ai): rounded tiles (motionsites' size: one unit =
-    min(width, 408) / 6.43, so ≈ 63px tiles on a 1.05 pitch, radius 0.14 unit) in front of a light.
-    The pointer pulls nearby tiles out of the screen — a soft gaussian bump that tilts them like a
-    dome — so the joints open and the light leaks through and catches their edges; a ripple runs out
-    from the headline once on load. CSS 3D, no WebGL; the loop sleeps when nothing moves; flat with
-    reduced motion. Desktop: tiles along the top and the sides, clear behind the headline and the
-    composer, gone before Discover. Phones: barely there — faint at the top edge and upper corners,
-    gone by the composer; a slow virtual pointer drifts in that band at half the pull.
+  - **Tile wall** (`HomeTiles.tsx` + `tileField.ts`, after motionsites.ai's own code): rounded beveled
+    tiles (one unit = min(width, 408) / 6.43, ≈ 63px tiles on a 1.05 pitch, radius 0.14 unit, camera
+    12 units away, light at the headline's centre). The pointer — or a finger sliding over a phone,
+    also while it scrolls — pulls nearby tiles out of the screen in a gaussian bump that tilts them
+    like a dome; a ripple runs out from the headline once on load. Same geometry and motion in every
+    theme, on desktop and phone; still with reduced motion.
+    - **Modern (dark):** motionsites' scene itself in WebGL (`tileWallGL.ts`, three.js loaded only
+      then): their pink backlight, glow, light rays, rim light on the tile edges and bloom, fading out
+      ~300px under the headline.
+    - **Every other theme:** the same tiles in CSS 3D in the theme's colours, no light behind: a bright
+      top bevel and a dark lower one; pulled out, the edge takes the accent and the tile casts a
+      shadow. Strongest in the top corners, fading gradually toward the centre and down.
 - **Home mode menu.** Space: the Tesla Roadster lift-off — four chrome nozzles just outside its left
   and right edges, all firing down a short dotted core into billowing smoke (white at night, graphite by
   day), one 3D spin with a small settle wobble, then a slow hover (`.rocket-menu` in `themes.css`; after
@@ -161,25 +171,24 @@ fonts a theme needs beyond index.html are fetched only when it is picked (`THEME
 1. The one they picked (signed in: saved in their profile as `theme:<name>`; also on the device).
 2. Otherwise the default from `app-settings.md` (`THEME_COLOR`, today Space, dark).
 3. A saved theme that was retired maps to its replacement (`RETIRED_THEMES`): Nebula, Sky, Borealis →
-   Modern; Aqua (`ocean`), Classic Blue, Classic → System.
+   Modern; Fire (retired 2026-12-07) → Modern; Aqua (`ocean`), Classic Blue, Classic → System.
 
-**The five themes** (2026-12-05: Classic was dropped, it overlapped System)
+**The four themes** (2026-12-05: Classic was dropped, it overlapped System; 2026-12-07: Fire too)
 
 | Theme | Inspiration | Mode | Ground / ink / muted | Accent | Type | Corners lg / xl / 2xl |
 |---|---|---|---|---|---|---|
 | **Space** | spacex.com, grok.com | dark (Auto: follows the sun) | `#000000` / `#FFFFFF` / `#858585`; light `#FFFFFF` / `#050505` / `#636363` | white / black (no color) | **D-DIN** 700 −0.035em, labels 11px +0.08em | 12 / 16 / 24 |
 | **Terra** | poffle.app | light | paper `#F7F1E8`, card `#FCF8F2`, line `#E6DCCF` / `#1F1C19` / `#6E655B`; dark `#14110E` / `#F3ECE2` / `#9C9184` | copper `#B4643C` (`TERRA`), night `#DE8E62` | **Manrope** 600 −0.055em; the question in **Instrument Serif** italic in the accent | 12 / 16 / 22 |
-| **Fire** | claudia.gallery | dark | `#0E0D0C`, card `#181614`, line `#2C2925` / bone `#ECE9E2` / `#9A958C`; light `#ECE9E2` / `#141210` | hot orange `#F2784B` (`FIRE`) | title **Barlow Condensed** 800 uppercase, greeting in the accent; UI **Archivo**; labels **JetBrains Mono** | 4 / 6 / 8 |
-| **Modern** | inference.fluence.cloud | dark | night blue `#07081A`, card `#0F1126`, line `#232744` / `#FFFFFF` / `#9AA0BC`; light `#F6F7FB` / `#0B0D1A` | electric indigo `#4F5BFF`; glow indigo → `#E0335A` | **Plus Jakarta Sans** 800 −0.035em; labels **Geist Mono** | 10 / 14 / 18 |
+| **Modern** | motionsites.ai | dark | `#121212`, card `#292929`, line `#303030` / `#F5F5F5` / `#ABABAB`; light `#F5F5F5` / `#121212` / `#5C5C5C` | blue `#1A40FF`; Home light pink `#FF2A77` → `#9C0B47` | title **Roboto Flex** wdth 151, 800, −0.04em, uppercase, white with a pink glow, question `#FFDBE8`; text the system sans | 12 / 16 / 20 |
 | **System** | marked.dev | the device's | white / `#0A0A0A` / `#737373`; dark black / `#FFFFFF` / `#A3A3A3` | black / white | **Inter** 600 −0.022em | 12 / 16 / 22 |
 
 - Space only: the `DAY · NIGHT` switch on Home (desktop), the Auto switch in Settings → Theme (DAY from
   sunrise to sunset at the reader's place via `/api/geo`, 07:00–20:00 when unknown, checked every 5
   min; picking Day or Night turns it off), the Roadster mode menu, the logo mark hidden
   (`[data-logo-mark]`), and the Nebula sky (a few tiny stars drifting, `.nebula-sky`) on dark Home.
-- Home glow: Space glows in the CuriosAI blue → cyan; Terra, Fire, Modern in their accent; System in ink.
+- Home glow (composer ring): Space in the CuriosAI blue → cyan; Terra in its accent; Modern in motionsites' pink; System in ink.
 - Overrides live in `src/styles/themes.css` (`html[data-accent="<name>"]`, tokens only) and
-  `themeColors.ts` (`spaceTheme`, `terraTheme`, `fireTheme`, `modernTheme`, `systemTheme`).
+  `themeColors.ts` (`spaceTheme`, `terraTheme`, `modernTheme`, `systemTheme`).
 
 **Adding a theme:** a preset in `themePresets.ts` (id, name, mode, card swatch) → its colors in
 `curiosThemes` (`themeColors.ts`) → an `html[data-accent="<name>"]` block in `themes.css` overriding

@@ -13,7 +13,7 @@ export type LegacyAccentColor = 'blue' | 'teal' | 'purple' | 'orange' | 'gray';
 
 // 2026 redesign themes (app-settings.md → THEMES). terra/classic_blue are new;
 // ocean is re-tuned (Pamba blue). The old purple 'sky' is gone — Nebula is the purple theme.
-export type CuriosThemeColor = 'terra' | 'nebula' | 'space' | 'ocean' | 'fire' | 'borealis' | 'classic_blue' | 'modern' | 'system';
+export type CuriosThemeColor = 'terra' | 'nebula' | 'space' | 'ocean' | 'borealis' | 'classic_blue' | 'modern' | 'system';
 
 export type AccentColor = NatureAccentColor | LegacyAccentColor | CuriosThemeColor;
 export type ColorTemperature = 'cold' | 'warm' | 'neutral';
@@ -371,21 +371,15 @@ function terraTheme(day: string, night: string): { light: DesignColorSet; dark: 
   };
 }
 
-// Fire (claudia.gallery): near-black, bone text, one hot orange. Modern (inference.fluence.cloud):
-// deep night blue, white type, an electric indigo. System (marked.dev): plain black / white that
-// follows the device. Fixed hexes — these themes are not retuned from app-settings.md.
+// Modern (motionsites.ai): their dark greys, near-white type and blue buttons. System (marked.dev):
+// plain black / white that follows the device. Fixed hexes — these themes are not retuned from
+// app-settings.md.
 function solidTheme(light: DesignColorSet, dark: DesignColorSet) {
   return { light, dark };
 }
-function fireTheme(hex: string) {
-  return solidTheme(
-    { bg: '#ECE9E2', surface: '#F5F3EE', border: '#D6D1C6', text: '#141210', muted: '#5F5A52', onAccent: '#141210', brandLight: mix(hex, '#FFFFFF', 0.25), brand: mix(hex, '#000000', 0.12), brandDark: mix(hex, '#000000', 0.25), brandSubtle: mix(hex, '#ECE9E2', 0.82) },
-    { bg: '#0E0D0C', surface: '#181614', border: '#2C2925', text: '#ECE9E2', muted: '#9A958C', onAccent: '#0E0D0C', brandLight: mix(hex, '#FFFFFF', 0.35), brand: hex, brandDark: mix(hex, '#000000', 0.15), brandSubtle: mix(hex, '#0E0D0C', 0.82) },
-  );
-}
 const modernTheme = solidTheme(
-  { bg: '#F6F7FB', surface: '#FFFFFF', border: '#E1E4EE', text: '#0B0D1A', muted: '#5A6075', onAccent: '#FFFFFF', brandLight: '#7C85FF', brand: '#3B46F1', brandDark: '#2C35C9', brandSubtle: '#E8EAFF' },
-  { bg: '#07081A', surface: '#0F1126', border: '#232744', text: '#FFFFFF', muted: '#9AA0BC', onAccent: '#FFFFFF', brandLight: '#8C94FF', brand: '#4F5BFF', brandDark: '#3B46F1', brandSubtle: '#161A3A' },
+  { bg: '#F5F5F5', surface: '#FFFFFF', border: '#E0E0E0', text: '#121212', muted: '#5C5C5C', onAccent: '#FFFFFF', brandLight: '#4D6BFF', brand: '#1A40FF', brandDark: '#1533CC', brandSubtle: '#E6EBFF' },
+  { bg: '#121212', surface: '#292929', border: '#303030', text: '#F5F5F5', muted: '#ABABAB', onAccent: '#FFFFFF', brandLight: '#4D6BFF', brand: '#1A40FF', brandDark: '#1533CC', brandSubtle: '#171D33' },
 );
 const systemTheme = solidTheme(
   { bg: '#FFFFFF', surface: '#FFFFFF', border: '#E5E5E5', text: '#0A0A0A', muted: '#737373', onAccent: '#FFFFFF', brandLight: '#404040', brand: '#0A0A0A', brandDark: '#262626', brandSubtle: '#F5F5F5' },
@@ -442,7 +436,6 @@ const curiosThemes: Record<CuriosThemeColor, { light: DesignColorSet; dark: Desi
   nebula: nebulaTheme(t.nebula, appSettings.themes.night.nebula ?? t.nebula),
   space: spaceTheme(t.space, appSettings.themes.night.space ?? '#FFFFFF'),
   ocean: curiosTheme(t.ocean, natureDesignSystemThemes.ocean.dark),
-  fire: fireTheme(t.fire),
   borealis: curiosTheme(t.borealis, natureDesignSystemThemes.borealis.dark),
   classic_blue: curiosTheme(t.classic_blue, natureDesignSystemThemes.sky.dark), // our original blue
   modern: modernTheme,

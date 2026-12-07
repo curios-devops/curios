@@ -80,7 +80,7 @@ export default function AnimatedHomeTitle({ name, className, style, christmas = 
   return (
     <h1 className={className} style={style} aria-label={`${salutation}. ${QUESTION}`}>
       <span className="home-line-mask" aria-hidden>
-        <span className="home-line home-title__greeting" style={{ animationDelay: '200ms', fontSize: '0.56em', marginBottom: '0.2em' }}>
+        <span className={`home-line home-title__greeting${christmas ? ' home-title__greeting--christmas' : ''}`} style={{ animationDelay: '200ms', fontSize: '0.56em', marginBottom: '0.2em' }}>
           {salutation}
         </span>
       </span>

@@ -24,8 +24,8 @@ THEME = DARK
 ```
 
 ### SEASON — seasonal look on the landing (welcome screen only)
-CHRISTMAS = green logo mark with a red centre and a Santa hat, light snowfall and a
-"Merry Christmas from Curios" greeting. It only shows from 1 December to 6 January,
+CHRISTMAS = green logo mark with a red centre and a Santa hat, light snowfall (in Space: twinkling
+stars and one Christmas star) and a quiet "Merry Christmas from Curios" greeting. It only shows from 1 December to 6 January,
 so it can stay on; the rest of the app never changes. OFF = never. Default = OFF
 ```
 SEASON = CHRISTMAS
@@ -49,11 +49,11 @@ BANNER_TEXT = 🎄 Christmas Special — Pro 50% OFF · $5/month · $50/year
 ================= THEMES ======================================
 ===============================================================
 A theme is the accent color used everywhere (active buttons, links, labels,
-focus). Visitors can switch between the five themes in Settings; this picks the
+focus). Visitors can switch between the four themes in Settings; this picks the
 one they start with.
 
 ### THEME_COLOR — default theme
-Default = SPACE · Valid: TERRA / NEBULA / SPACE / OCEAN / FIRE / BOREALIS / CLASSIC_BLUE
+Default = SPACE · Valid: TERRA / NEBULA / SPACE / OCEAN / BOREALIS / CLASSIC_BLUE
 (purple is NEBULA, black & white is SPACE; CLASSIC_BLUE, our original blue, is kept here to go
 back to, not offered to visitors)
 ```
@@ -64,7 +64,7 @@ THEME_COLOR = SPACE
 TERRA = poffle.app copper (DAY) · TERRA_NIGHT = lighter copper (NIGHT) · OCEAN = Pamba blue
 NEBULA = Singularity Hub violet (light) · NEBULA_NIGHT = Upcomers violet (dark)
 SPACE = black buttons (light) · SPACE_NIGHT = white buttons (dark) — black & white only, no color
-FIRE = claudia.gallery orange · BOREALIS = teal · CLASSIC_BLUE = our original blue (pinned)
+BOREALIS = teal · CLASSIC_BLUE = our original blue (pinned)
 Terra, Nebula and Space also bring their own grounds, fonts and corners — see DESIGN.md → Themes.
 ```
 TERRA = #B4643C
@@ -74,7 +74,6 @@ NEBULA_NIGHT = #9945FF
 SPACE = #050505
 SPACE_NIGHT = #FFFFFF
 OCEAN = #1C8BFD
-FIRE = #F2784B
 BOREALIS = #12A88C
 CLASSIC_BLUE = #4F6FE0
 ```
@@ -225,6 +224,12 @@ BAND = the animated diagonal band · GARLAND = a garland of coloured Christmas l
 ```
 PROMO_STYLE = GARLAND
 ```
+
+### Promo animation over the price (no setting: a folder)
+While PROMO_LABEL and PROMO_REGULAR_MONTHLY are on, the pricing window opens on the regular monthly
+price and a small animation plays over the Premium price, then the price drops to the promo one.
+Each animation is a folder in `src/promos/` (today `christmas-santa`: Santa's sleigh crossing once).
+Delete the folder and the window just shows the promo price; drop in another folder to replace it.
 
 ### PROMO_REGULAR_MONTHLY — regular monthly price, shown struck through next to the price
 Monthly view only. Default = OFF · any price text (e.g. $10), or OFF
