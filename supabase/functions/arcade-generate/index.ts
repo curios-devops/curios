@@ -247,7 +247,8 @@ Colors: start from the inspiration's own colors (the screenshot) and shift them 
 Write plain JavaScript (no imports, DOM, timers, storage, network, async or while loops) that defines:
 function init() — resets ALL game state (called at start and after every game over)
 function update() — called 60 times per second: input, logic, then draw the whole frame${mode === "3d" ? " (view3d first)" : " starting with cls(0)"}.
-Rules: one screen; no levels, saves or menus; difficulty rises with time; a run lasts 1-3 minutes; call over(score) when the player loses; draw the score with text(). Use only the buttons the game needs. Simple shapes, under ${mode === "3d" ? 180 : 150} lines, no comments, readable (not minified). Use ONE coordinate system consistently (if the world is a tile grid, convert to pixels only when drawing) and make sure the player is on screen from the first frame.
+Never declare or assign variables with the console's names (${["P", "W", "C", "state", "game"].join(", ")} or any API function above such as spr, img, rect, text): use your own names (player, foes, shots…).
+Rules: one screen; no levels, saves or menus; difficulty rises with time; a run lasts 1-3 minutes; call over(score) when the player loses; draw the score with text(). Use only the buttons the game needs. Simple shapes, under ${mode === "3d" ? 180 : 150} lines, no comments, readable: one statement per line, never minified. Use ONE coordinate system consistently (if the world is a tile grid, convert to pixels only when drawing) and make sure the player is on screen from the first frame.
 Stay true to the inspiration's spirit: keep its core mechanic, perspective, setting and kind of enemies (a DOOM-like stays a demon shooter; never turn it into a different classic such as Pac-Man). Keep its iconic visual details too, mapped onto the palette — e.g. Pac-Man's four ghosts each in their own color (red, pink, cyan, orange) that turn blue when frightened.
 If the player gives an idea, build the game around it as long as it fits a one-screen arcade game.
 Return JSON: title (short and original, not the inspiration's name), howTo (one short sentence in language "${language}" naming the controls: the pad and the button labels), buttons ({ a, b, c, d }: what each button does as ONE short uppercase word in language "${language}", max 7 letters, e.g. DISPARA / SALTA; "" for every button the game doesn't use. Use as many as the original needs, filled in order (A is the main action): Pac-Man none (a, b, c, d all "" — the player starts by moving), Galaga or Rally-X one (FIRE / SMOKE), a fighting game up to four), axes ("x" if the player only moves left/right, like Space Invaders or Galaga, else "xy"), palette (8 hex colors in the roles above), code.`;
@@ -389,7 +390,12 @@ async function withFallback(chain: Level[], run: (w: ReturnType<typeof writer>) 
   throw last ?? new Error("no model available");
 }
 
-// Parse only (new Function compiles, it doesn't run the code) + the two required functions.
+// Names the game must not redeclare or overwrite (the console's API and its own state).
+const API_NAMES = ["cls", "rect", "rectb", "circ", "line", "text", "btn", "btnp", "rnd", "over", "spr", "grad", "img", "bg", "sfx", "tone", "view3d", "sprite3d", "wall"];
+const CONSOLE_GLOBALS = ["P", "W", "C", "HALF", "UI", "held", "prev", "state", "game"];
+
+// Parse only (new Function compiles, it doesn't run the code), the two required functions, no
+// clash with the console's names, not minified.
 function codeProblem(code: string): string | null {
   try {
     new Function(code);
@@ -398,6 +404,14 @@ function codeProblem(code: string): string | null {
   }
   if (!/function\s+init\s*\(/.test(code)) return "function init() is missing";
   if (!/function\s+update\s*\(/.test(code)) return "function update() is missing";
+  // Haiku once wrote `const spr = …` (then spr() threw) and `P = {…}` (the console's palette).
+  const shadow = code.match(new RegExp(`\\b(?:const|let|var|function)\\s+(${API_NAMES.join("|")})\\b`));
+  if (shadow) return `"${shadow[1]}" is a console function: rename your variable (never reuse ${API_NAMES.join(", ")})`;
+  // Its own `let state` is fine (scoped to the game); a bare `state = …` overwrites the console's.
+  const global = CONSOLE_GLOBALS.map((n) => code.match(new RegExp(`(?:^|[;{}\\s])(${n})\\s*=(?!=)`)))
+    .find((m) => m && !new RegExp(`\\b(?:const|let|var)\\s+${m[1]}\\b`).test(code));
+  if (global) return `"${global[1]}" is the console's own variable: keep your state in your own names (never assign ${CONSOLE_GLOBALS.join(", ")})`;
+  if (code.length > 1500 && code.split("\n").length < 15) return "the code is minified on a few lines: write it readable, one statement per line";
   return null;
 }
 
