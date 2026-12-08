@@ -15,7 +15,7 @@ interface Mode {
 
 // 'fastsearch' is the new primary "Search" (default). Legacy 'search' is kept in
 // the type for old routes but is no longer offered in the dropdown.
-// The menu shows Auto, Search, Maps, Video, Clips, Immersion, Magazine and Character; "More" opens the rest. Auto
+// The menu shows Auto, Search, Maps, Video, Clips, Magazine and Talk (id 'character'); "More" opens the rest. Auto
 // reaches every mode by itself (movies, games and music included).
 const modes: Mode[] = [
   { id: 'auto', label: 'auto', icon: AutoModeIcon }, // the Roadster on the Space theme
@@ -26,8 +26,6 @@ const modes: Mode[] = [
   { id: 'movie', label: 'video', icon: Film },
   // Clips: the moment of a real video (YouTube, a film scene) that answers, and you can talk to it.
   { id: 'clips', label: 'clips', icon: Clapperboard },
-  // Immersion: a generated 3D world of the question, explored through the eyes of its people.
-  { id: 'immersion', label: 'immersion', icon: Rotate3d },
   // Magazine (route 'stories'): the answer as a magazine story.
   { id: 'stories', label: 'stories', icon: BookOpen },
   // Avatar was merged into Character (half-body option inside the page).
@@ -40,6 +38,8 @@ const moreModes: Mode[] = [
   { id: 'games', label: 'games', icon: Gamepad2 },
   // Music 🎵: song / artist / album fact sheet (Auto also routes music questions here).
   { id: 'music', label: 'music', icon: Music },
+  // Immersion: a generated 3D world of the question, explored through the eyes of its people.
+  { id: 'immersion', label: 'immersion', icon: Rotate3d },
 ];
 
 interface ModeSelectorProps {
@@ -56,7 +56,7 @@ export default function ModeSelector({ selectedMode, onModeSelect, onClose }: Mo
   const [showMore, setShowMore] = useState(() => moreModes.some((m) => m.id === selectedMode));
   const shown = showMore ? [...modes, ...moreModes] : modes;
   const MoreIcon = showMore ? ChevronUp : ChevronDown;
-  // Opening "More" scrolls the menu so the modes it adds (Music is last) are in view.
+  // Opening "More" scrolls the menu so the modes it adds (Immersion is last) are in view.
   const moreRef = useRef<HTMLButtonElement>(null);
   const opened = useRef(showMore);
   useEffect(() => {
