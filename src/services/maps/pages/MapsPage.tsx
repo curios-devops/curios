@@ -153,6 +153,10 @@ export default function MapsPage() {
     const redraw = () => setTick((n) => n + 1);
     map.on('move', redraw);
     map.on('resize', redraw);
+    // While the camera moves, the labels follow it at once (no easing, maps.css), pinned to their places.
+    const page = mapEl.current.parentElement;
+    map.on('movestart', () => page?.setAttribute('data-moving', ''));
+    map.on('moveend', () => page?.removeAttribute('data-moving'));
     return () => { map.remove(); mapRef.current = null; setMapReady(false); };
   }, []);
 
@@ -409,8 +413,10 @@ export default function MapsPage() {
     const visible = items.filter((i) => i.x > -40 && i.y > -40 && i.x < vw + 40 && i.y < vh + 40);
     const laid = layoutLabels(visible.filter((i) => !i.dot), { width: vw, height: vh });
     return { items: visible, laid, project };
+    // Pitch and bearing too: tilting to 3D or turning the map moves every point on screen, and
+    // the icons and labels must stay pinned to their places.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-projected on every map move (tick)
-  }, [map, view, detail, shapes, vw, vh, map?.getZoom(), map?.getCenter().lng, map?.getCenter().lat]);
+  }, [map, view, detail, shapes, vw, vh, map?.getZoom(), map?.getCenter().lng, map?.getCenter().lat, map?.getPitch(), map?.getBearing()]);
 
   const meAt = myAt ?? (view?.me?.precise && view.me.at ? view.me.at : null);
   // "How do I get there": the destination's card opens by itself, routed from the turn's start.

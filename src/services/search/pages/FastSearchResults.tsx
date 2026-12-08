@@ -18,6 +18,8 @@ import SourcesLoader from '../../../components/SourcesLoader.tsx';
 import { appSettings } from '../../../config/appSettings.ts';
 import AstraNotice from '../../../components/AstraNotice.tsx';
 import CustomMarkdown from '../../../components/CustomMarkdown';
+import SmartCard, { SmartCardPending } from '../smartCards/SmartCard';
+import { splitAnswer, stripCards } from '../smartCards/cards';
 import TopBar from '../../../components/results/TopBar';
 import DynamicShareRow from '../../../components/share/DynamicShareRow';
 import { formatTimeAgo } from '../../../utils/time';
@@ -106,7 +108,7 @@ function cleanAnswerText(raw: string): string {
 // "## Know more: …" label lines removed (they only drive the button).
 function articleForSave(main: string, expansions: string[]): string {
   const strip = (t: string) => t.replace(/^\s*#{0,3}\s*\**Know more:.*$/gim, '').trim();
-  const m = strip(main);
+  const m = strip(stripCards(main)); // the cards are drawn live; the saved article keeps the prose
   const idx = m.search(/\n\s*##?\s*Follow-?up\s+(?:Questions?|Topics?)/i);
   const body = idx >= 0 ? m.slice(0, idx).trim() : m;
   const followUps = idx >= 0 ? m.slice(idx).trim() : '';
@@ -185,6 +187,7 @@ export default function FastSearchResults() {
 
   // Process answer text separately (same cleanup for "Know more" expansions)
   const processedAnswer = useMemo(() => (streamingAnswer ? cleanAnswerText(streamingAnswer) : ''), [streamingAnswer]);
+  const answerParts = useMemo(() => splitAnswer(processedAnswer), [processedAnswer]);
 
   // Scroll to top on mount
   useEffect(() => {
@@ -389,7 +392,7 @@ export default function FastSearchResults() {
   const handleKnowMore = async () => {
     if (isExpanding) return;
     const topic = knowMoreLabel || 'Know more';
-    const previous = [processedAnswer, ...expansions.map(cleanAnswerText)].join('\n\n');
+    const previous = [stripCards(processedAnswer), ...expansions.map(cleanAnswerText)].join('\n\n');
     const index = expansions.length;
     setIsExpanding(true);
     setExpansions((prev) => [...prev, '']);
@@ -623,9 +626,11 @@ export default function FastSearchResults() {
                 </div>
                 <div className="px-4 py-5 sm:p-6">
                   <div className="fs-answer-body prose dark:prose-invert max-w-none break-words [&_pre]:overflow-x-auto [&_pre]:max-w-full [&_table]:block [&_table]:overflow-x-auto">
-                    <CustomMarkdown citations={citations}>
-                      {processedAnswer}
-                    </CustomMarkdown>
+                    {/* Prose, with a smart card where the answer put one (smartCards/cards.ts). */}
+                    {answerParts.map((part, i) => part.kind === 'text'
+                      ? <CustomMarkdown key={i} citations={citations}>{part.text}</CustomMarkdown>
+                      : part.kind === 'card' ? <div key={i} className="not-prose"><SmartCard card={part.card} /></div>
+                      : <div key={i} className="not-prose"><SmartCardPending /></div>)}
                     {isLoading && (
                       <span className="inline-block w-2 h-4 ml-1 animate-pulse align-middle" style={{ backgroundColor: 'var(--accent-primary)' }}></span>
                     )}

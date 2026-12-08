@@ -122,10 +122,6 @@ export default function HomeTiles() {
         el.className = 'home-tile';
         el.style.left = `${f.lightX + field.x[i] * unit}px`;
         el.style.top = `${f.lightY - field.y[i] * unit}px`;
-        // Height in the wall (0 top, 1 bottom) and a fixed random: Sky dissolves its sky into the
-        // page with them (themes.css).
-        el.style.setProperty('--y', Math.min(1, Math.max(0, (f.lightY - field.y[i] * unit) / f.height)).toFixed(3));
-        el.style.setProperty('--r', ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1 + '');
         grid.appendChild(el);
         tiles.push(el);
       }

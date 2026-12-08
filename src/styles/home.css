@@ -314,29 +314,40 @@ html[data-theme='light'] .home-composer:focus-within::after { opacity: 0.75; }
   left: 82%;
   width: 24px;
   height: 24px;
-  filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 16px color-mix(in srgb, currentColor 50%, transparent));
+  rotate: 15deg;
+  filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px color-mix(in srgb, currentColor 45%, transparent));
   animation: star-glow 4.5s ease-in-out infinite;
 }
 .christmas-stars__star svg { position: relative; display: block; }
-/* Its halo swells and fades with the glow, so the big star reads from afar. */
-.christmas-stars__halo {
+/* Its light: two thin beams along its points (a +), that stretch a little as it glows. */
+.christmas-stars__rays::before,
+.christmas-stars__rays::after {
+  content: '';
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 150px;
-  height: 150px;
-  margin: -75px 0 0 -75px;
   border-radius: 9999px;
-  background: radial-gradient(circle, color-mix(in srgb, currentColor 55%, transparent) 0%, color-mix(in srgb, currentColor 14%, transparent) 30%, transparent 68%);
-  animation: star-halo 4.5s ease-in-out infinite;
+  animation: star-ray 4.5s ease-in-out infinite;
+}
+.christmas-stars__rays::before {
+  width: 64px;
+  height: 2px;
+  margin: -1px 0 0 -32px;
+  background: linear-gradient(to right, transparent, color-mix(in srgb, currentColor 70%, transparent), transparent);
+}
+.christmas-stars__rays::after {
+  width: 2px;
+  height: 64px;
+  margin: -32px 0 0 -1px;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, currentColor 70%, transparent), transparent);
 }
 @keyframes star-glow {
-  0%, 100% { opacity: 0.6; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.08); }
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.06); }
 }
-@keyframes star-halo {
-  0%, 100% { opacity: 0.3; transform: scale(0.5); }
-  50% { opacity: 0.9; transform: scale(1.4); }
+@keyframes star-ray {
+  0%, 100% { opacity: 0.25; scale: 0.6; }
+  50% { opacity: 0.8; scale: 1.15; }
 }
 @media (max-width: 639px) {
   .christmas-stars__star { top: 30%; left: 84%; }
@@ -347,6 +358,6 @@ html[data-theme='light'] .home-composer:focus-within::after { opacity: 0.75; }
 @media (prefers-reduced-motion: reduce) {
   .christmas-snow { display: none; }
   .christmas-stars > span { animation: none; opacity: 0.5; }
-  .christmas-stars__star, .christmas-stars__halo { animation: none; }
+  .christmas-stars__star, .christmas-stars__rays::before, .christmas-stars__rays::after { animation: none; }
   .logo-hat { animation: none; }
 }

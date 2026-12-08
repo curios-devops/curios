@@ -4,7 +4,7 @@ import { createBrowserRouter, RouterProvider, Navigate, useLocation } from 'reac
 import { AuthProvider } from './components/auth/AuthContext.tsx';
 import App from './App.tsx';
 import Home from './mainPages/Home.tsx'; // Keep Home page eager loaded as it's the landing page
-import OfflineError from './components/OfflineError.tsx'; // eager: must render when chunks fail
+import OfflineError, { ErrorScreen } from './components/OfflineError.tsx'; // eager: must render when chunks fail
 
 // Resilient lazy(): a dynamic import can fail on flaky/lost connectivity ("Importing a module
 // script failed") or — more commonly — because a new deploy replaced the hashed chunk this
@@ -38,7 +38,7 @@ import { logger } from './utils/logger.ts';
 import './index.css';
 import { applyThemeColors, type AccentColor } from './config/themeColors';
 import { appSettings } from './config/appSettings.ts';
-import { PRESET_IDS, RETIRED_THEMES } from './config/themePresets.ts';
+import { DEFAULT_THEME, DEFAULT_THEME_MODE, PICKER_IDS, RETIRED_THEMES } from './config/themePresets.ts';
 
 // Dev only: /?reset=1 wipes this browser's app data (guest credits, session, "known user")
 // and reloads clean — "start the day" in the VS Code preview. Never shipped to production.
@@ -59,13 +59,13 @@ if (import.meta.env.DEV && window.location.hash.startsWith('#dev_session=')) {
 
 // Apply theme synchronously before React renders — prevents black flash on load
 (function applyInitialTheme() {
-  const stored = localStorage.getItem('theme') || appSettings.theme.default;
+  const stored = localStorage.getItem('theme') || (localStorage.getItem('accentTheme') ? appSettings.theme.default : DEFAULT_THEME_MODE);
   // Mirrors ThemeContext.tsx's getInitialAccentColor (same 'accentTheme' key and
   // app-settings default); this runs pre-hydration to avoid a flash of the
   // wrong accent, ThemeContext.tsx is the source of truth once React mounts.
   const accent = localStorage.getItem('accentTheme');
   const named = accent && RETIRED_THEMES[accent] ? RETIRED_THEMES[accent] : accent;
-  const safeAccent = (named && PRESET_IDS.includes(named as AccentColor) ? named : appSettings.themes.default) as AccentColor;
+  const safeAccent = (named && PICKER_IDS.includes(named as AccentColor) ? named : DEFAULT_THEME) as AccentColor;
   const effectiveTheme: 'light' | 'dark' =
     stored === 'system'
       ? window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
@@ -323,6 +323,7 @@ interface ErrorBoundaryProps {
 // Error boundary functional component
 function ErrorBoundary({ children }: ErrorBoundaryProps) {
   const [hasError, setHasError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     const errorHandler = (error: ErrorEvent) => {
@@ -333,6 +334,7 @@ function ErrorBoundary({ children }: ErrorBoundaryProps) {
         colno: error.colno,
         timestamp: new Date().toISOString()
       });
+      setErrorMessage(error.message || '');
       setHasError(true);
     };
 
@@ -344,23 +346,7 @@ function ErrorBoundary({ children }: ErrorBoundaryProps) {
   // you might need a dedicated library like react-error-boundary or implement a componentDidCatch equivalent
   // using a class component as a wrapper if needed for specific cases not covered by global error handling.
 
-  if (hasError) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--background)' }}>
-        <div className="text-center">
-          <h1 className="text-2xl font-semibold mb-4" style={{ color: 'var(--ui-text-primary)' }}>Something went wrong</h1>
-          <p className="mb-4" style={{ color: 'var(--ui-text-muted)' }}>We&apos;re sorry, but something went wrong. Please try refreshing the page.</p>
-          <button
-            onClick={() => globalThis.location.reload()}
-            className="px-4 py-2 rounded-lg transition-colors"
-            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' }}
-          >
-            Refresh Page
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (hasError) return <ErrorScreen message={errorMessage} />;
 
   return <>{children}</>;
 }

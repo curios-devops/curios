@@ -3,8 +3,7 @@ import { signUpWithEmail, signInWithEmail } from '../../../commonApp/auth/authSe
 import { validateEmail } from '../../../utils/validation.ts';
 import EmailInput from './EmailInput.tsx';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
-import { useAccentColor } from '../../../hooks/useAccentColor.ts';
-import { useTheme } from '../../theme/ThemeContext.tsx'; // Import useTheme
+import { ArrowRight } from 'lucide-react';
 interface EmailFormProps {
   mode?: 'signup' | 'login';
   onSubmit: (email: string) => void;
@@ -16,8 +15,6 @@ export default function EmailForm({ mode = 'signup', onSubmit }: EmailFormProps)
   const [_error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { t } = useTranslation();
-  const { theme } = useTheme(); // Get the current theme
-  const accentColor = useAccentColor();
 
   const handleSubmit = async () => {
     // Validate email format
@@ -54,32 +51,18 @@ export default function EmailForm({ mode = 'signup', onSubmit }: EmailFormProps)
           setEmail(value as string);
           setError('');
         }}
+        onEnter={() => { if (email.trim() && !loading) void handleSubmit(); }}
+        error={_error || undefined}
         disabled={loading}
       />
-
       <button
         type="button"
         onClick={handleSubmit}
         disabled={!email.trim() || loading}
-        className="w-full rounded-lg px-4 py-3 text-center font-medium transition-colors text-[var(--ui-text-on-accent)]"
-        style={{ 
-          backgroundColor: accentColor.primary,
-          opacity: (!email.trim() || loading) ? 0.5 : 1,
-          cursor: (!email.trim() || loading) ? 'not-allowed' : 'pointer',
-          border: theme === 'dark' ? '1px solid rgba(255,255,255,0.04)' : undefined
-        }}
-        onMouseEnter={(e) => {
-          if (email.trim() && !loading) {
-            e.currentTarget.style.backgroundColor = accentColor.hover;
-          }
-        }}
-        onMouseLeave={(e) => {
-          if (email.trim() && !loading) {
-            e.currentTarget.style.backgroundColor = accentColor.primary;
-          }
-        }}
+        className="auth-primary"
       >
-        {loading ? 'Please wait...' : t('continue_with_email_button')}
+        {loading ? t('authVerifying') : t('continue_with_email_button')}
+        {!loading && <ArrowRight size={18} />}
       </button>
     </div>
   );

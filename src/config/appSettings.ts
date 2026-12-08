@@ -18,6 +18,9 @@ export type WordmarkColor = 'pamba' | 'default' | 'gray' | 'dark';
 // Accent themes offered to visitors in Settings: purple is Nebula, black & white is Space.
 // classic_blue (our original blue) stays here only to revert.
 export type ThemeColorName = 'terra' | 'nebula' | 'space' | 'ocean' | 'borealis' | 'classic_blue';
+/** The four themes of the picker (Settings, header). */
+export type PickerThemeName = 'space' | 'terra' | 'modern' | 'system';
+const PICKER_THEME_NAMES: PickerThemeName[] = ['space', 'terra', 'modern', 'system'];
 export const VISITOR_THEMES: ThemeColorName[] = ['terra', 'ocean', 'nebula', 'borealis', 'space'];
 // Display names for the theme dots in Settings (brand names, not translated).
 export const THEME_NAMES: Record<ThemeColorName, string> = {
@@ -44,7 +47,9 @@ export interface AppSettings {
   theme: { default: ThemeName };
   // Accent theme: default + each theme's base hex (hover/tints derived).
   // A theme may have its own NIGHT (dark-mode) accent; otherwise it is derived from the base.
-  themes: { default: ThemeColorName; colors: Record<ThemeColorName, string>; night: Partial<Record<ThemeColorName, string>> };
+  themes: { default: ThemeColorName; colors: Record<ThemeColorName, string>; night: Partial<Record<ThemeColorName, string>>;
+    /** The theme new visitors start with (THEME_COLOR) and which themes the picker offers (THEME_<NAME> = ON / OFF). */
+    start: PickerThemeName; enabled: Record<PickerThemeName, boolean> };
   // Logo mark: frame color, center-dot color ('accent' follows the theme), pulse.
   logoMark: { iconColor: string; dotColor: string | 'accent'; dotPulse: boolean };
   banner: { enabled: boolean; text: string };
@@ -129,6 +134,11 @@ const THEME_DEFAULTS: Record<ThemeColorName, string> = {
   classic_blue: '#4F6FE0',
 };
 
+const asPickerTheme = (v: string | undefined): PickerThemeName => {
+  const t = (v || '').trim().toLowerCase() as PickerThemeName;
+  return PICKER_THEME_NAMES.includes(t) ? t : 'system';
+};
+
 const asThemeName = (v: string | undefined): ThemeColorName => {
   const t = (v || '').toLowerCase() as ThemeColorName;
   return t in THEME_DEFAULTS ? t : 'terra';
@@ -198,6 +208,13 @@ export const appSettings: AppSettings = {
   },
   themes: {
     default: asThemeName(cfg.THEME_COLOR),
+    start: asPickerTheme(cfg.THEME_COLOR),
+    enabled: {
+      space: onOff(cfg.THEME_SPACE, true),
+      terra: onOff(cfg.THEME_TERRA, true),
+      modern: onOff(cfg.THEME_MODERN, true),
+      system: onOff(cfg.THEME_SYSTEM, true),
+    },
     colors: {
       terra: asHex(cfg.TERRA, THEME_DEFAULTS.terra),
       nebula: asHex(cfg.NEBULA, THEME_DEFAULTS.nebula),

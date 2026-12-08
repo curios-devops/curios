@@ -1,22 +1,14 @@
-import _React from 'react';
-import { useTheme } from '../../theme/ThemeContext.tsx';
-
 interface DividerProps {
   text: string;
 }
 
+// "or continue with" between two hairlines.
 export default function Divider({ text }: DividerProps) {
-  const { theme } = useTheme();
   return (
-    <div className="relative">
-      <div className="absolute inset-0 flex items-center">
-        <div className="w-full border-t border-gray-800"></div>
-      </div>
-      <div className="relative flex justify-center text-sm">
-        <span className={`px-4 ${theme === 'dark' ? 'bg-night-850 text-gray-500' : 'bg-white text-gray-600'}`}>
-          {text}
-        </span>
-      </div>
+    <div className="flex items-center gap-3 text-sm" style={{ color: 'var(--ui-text-muted)' }}>
+      <span className="h-px flex-1" style={{ background: 'var(--ui-border-default)' }} />
+      {text}
+      <span className="h-px flex-1" style={{ background: 'var(--ui-border-default)' }} />
     </div>
   );
 }

@@ -191,5 +191,21 @@
   "lessModes": "Menys",
   "themeDesc": "Colors, tipografia i formes de tota l'app",
   "appearance": "Aparença",
-  "immersion": "Immersió"
+  "immersion": "Immersió",
+  "authSignInSub": "Inicia sessió i continua just on ho vas deixar.",
+  "authSignUpTitle": "Crea el teu compte",
+  "authSignUpSub": "Gratis, en segons. Desa les teves respostes i aconsegueix més crèdits.",
+  "authOrContinue": "o continua amb",
+  "authNewHere": "Ets nou?",
+  "authCreateAccount": "Crea un compte",
+  "authHaveAccount": "Ja tens compte?",
+  "authEnterCode": "Introdueix el codi",
+  "authSentTo": "Enviat a",
+  "authChange": "Canvia",
+  "authResendIn": "Reenvia el codi en",
+  "authResend": "Reenvia el codi",
+  "authPaste": "Enganxa",
+  "authVerifying": "Comprovant…",
+  "authBadCode": "Aquest codi no ha funcionat. Revisa'l i torna-ho a provar.",
+  "authOrLink": "O toca l'enllaç del correu."
 }

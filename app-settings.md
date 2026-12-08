@@ -16,7 +16,8 @@ Sizes use **L / M / S** (M is the everyday size; L is bigger, S smaller).
 ====================================================================
 
 ### THEME — light or dark background for first-time visitors
-Applies before a visitor picks their own. LIGHT uses Vivix's warm off-white
+Brand-new visitors get the default theme's own mode instead (THEME_COLOR below; System follows
+the device). This applies to visitors who kept an older theme but never picked a mode. LIGHT uses Vivix's warm off-white
 background (#F9F6F4), near-black ink and Inter. AUTO follows the device.
 Default = DARK · Valid: LIGHT / DARK / AUTO
 ```
@@ -49,17 +50,30 @@ BANNER_TEXT = 🎄 Christmas Special — Pro 50% OFF · $5/month · $50/year
 ===============================================================
 ================= THEMES ======================================
 ===============================================================
-A theme is the accent color used everywhere (active buttons, links, labels,
-focus). Visitors can switch between the five themes in Settings (Space, Sky, Terra, Modern,
-System); this picks the
-one they start with.
+A theme sets the whole look (grounds, accent, fonts, corners) and whether the page is light or
+dark. Visitors pick theirs in Settings → Theme; a choice is remembered on the device (and in the
+profile when signed in).
 
-### THEME_COLOR — default theme
-Default = SPACE · Valid: TERRA / NEBULA / SPACE / OCEAN / BOREALIS / CLASSIC_BLUE
-(purple is NEBULA, black & white is SPACE; CLASSIC_BLUE, our original blue, is kept here to go
-back to, not offered to visitors)
+### THEMES — which themes visitors can pick
+ON = offered in the theme picker · OFF = hidden (anyone who had it moves to the default theme).
+Keep at least one ON. Each line says the site it is inspired by.
+- SPACE — spacex.com, grok.com: black & white, D-DIN; follows the sun with Auto
+- TERRA — poffle.app: warm paper, copper, Manrope + Instrument Serif
+- MODERN — motionsites.ai: dark, blue buttons, pink-lit tile wall, Roboto Flex
+- SYSTEM — gluestack.io (first visit: blue silk background, sweeping border on the question box);
+  rapidnative.com (returning visitors: only the question, underlined in blue). Follows the device.
 ```
-THEME_COLOR = SPACE
+THEME_SPACE = ON
+THEME_TERRA = ON
+THEME_MODERN = ON
+THEME_SYSTEM = ON
+```
+
+### THEME_COLOR — default theme (the one new visitors start with)
+Default = SYSTEM · Valid: SPACE / TERRA / MODERN / SYSTEM (must be ON above; otherwise the first
+theme that is ON is used)
+```
+THEME_COLOR = SYSTEM
 ```
 
 ### Theme colors — edit any hex to retune a theme (hover / soft tints are derived)

@@ -10,5 +10,7 @@
   "settingsNarratorDesc": "Lit les réponses quand vous touchez Écouter",
   "voiceFemale": "Femme",
   "voiceMale": "Homme",
-  "languageAutoTip": "Curios détecte la langue de ta question et passe l'app dans cette langue pour toi."
+  "languageAutoTip": "Curios détecte la langue de ta question et passe l'app dans cette langue pour toi.",
+  "settingsIncognito": "Mode incognito",
+  "settingsIncognitoDesc": "Masque ta photo : un petit fantôme apparaît à la place"
 }

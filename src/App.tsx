@@ -5,7 +5,8 @@ import { LanguageProvider, useLanguage } from './contexts/LanguageContext.tsx';
 import { trackVisit } from './services/telemetry/trackVisit.ts';
 import Sidebar from './components/Sidebar.tsx';
 import Logo from './components/sidebar/Logo.tsx';
-import { Menu, Crown, CircleUserRound } from 'lucide-react';
+import { Menu } from 'lucide-react';
+import UserBadge from './components/common/UserBadge.tsx';
 import ThemeToggle from './components/theme/ThemeToggle.tsx';
 import ProCreditsBattery from './components/ProCreditsBattery.tsx';
 import SignUpModal from './components/auth/SignUpModal.tsx';
@@ -140,15 +141,8 @@ function AppContent() {
 
     // Pro users already started — show a Pro badge instead of "Get started"
     if (isPro) {
-      return (
-        <div
-          className="h-7 w-7 rounded-lg flex items-center justify-center shadow-md"
-          style={{ backgroundColor: accent.primary, color: 'var(--ui-text-on-accent)' }}
-          title={t('premiumActive') || 'Premium Subscription Active'}
-        >
-          <Crown size={15} />
-        </div>
-      );
+      // Their photo (or initials, or the incognito ghost) with a small crown.
+      return session ? <UserBadge user={session.user} size={30} pro title={t('premiumActive') || 'Premium Subscription Active'} /> : null;
     }
 
     // Logged-in non-pro users already started — offer Upgrade instead of "Get started"
@@ -195,21 +189,6 @@ function AppContent() {
       );
     }
 
-    // Icon mode: a compact person glyph instead of the labelled button.
-    if (appSettings.getStarted.mode === 'icon') {
-      return (
-        <button
-          type="button"
-          onClick={() => setShowSignUpModal(true)}
-          title={appSettings.getStarted.text}
-          aria-label={appSettings.getStarted.text}
-          className="h-8 w-8 flex items-center justify-center rounded-full transition-colors text-gray-600 dark:text-gray-300"
-        >
-          <CircleUserRound size={27} strokeWidth={1.75} />
-        </button>
-      );
-    }
-
     // Use the same visual style as the desktop "Get started" button (rounded-lg)
     return (
       <button
@@ -227,7 +206,7 @@ function AppContent() {
           e.currentTarget.style.color = textColor;
         }}
       >
-        {appSettings.getStarted.text}
+        {appSettings.getStarted.mode === 'icon' ? t('signUp') : appSettings.getStarted.text}
       </button>
     );
   }

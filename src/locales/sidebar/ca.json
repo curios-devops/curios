@@ -10,5 +10,7 @@
   "settingsNarratorDesc": "Llegeix les respostes quan toques Escolta",
   "voiceFemale": "Dona",
   "voiceMale": "Home",
-  "languageAutoTip": "Curios detecta l'idioma de la teva pregunta i canvia l'app a aquest idioma per tu."
+  "languageAutoTip": "Curios detecta l'idioma de la teva pregunta i canvia l'app a aquest idioma per tu.",
+  "settingsIncognito": "Mode incògnit",
+  "settingsIncognitoDesc": "Amaga la teva foto: hi apareix un fantasmet"
 }
