@@ -103,6 +103,18 @@ describe('style categories follow the game genres', async () => {
     expect(shapeOf('retro_arcade')).not.toBe(shapeOf('cyberpunk'));
     expect(shapeOf('retro')).toBe('round');
   });
+  // The modern glass pad is the standard; the retro joystick / arrows stay one tap away. Anything
+  // unknown (an old saved value, a bad message from the frame) must land on the modern pad.
+  it('controls default to the modern pad, retro on request', async () => {
+    const { safeControls } = await import('./arcadeRuntime');
+    expect(safeControls(undefined)).toBe('modern');
+    expect(safeControls('joystick')).toBe('modern');
+    expect(safeControls('stick')).toBe('stick');
+    expect(safeControls('pad')).toBe('pad');
+    const opts = (html: string) => JSON.parse(html.match(/OPTS = (\{[^\n]*?\}), C =/)?.[1] ?? '{}');
+    expect(opts(buildArcadeHtml('function init(){} function update(){}', null)).controls).toBe('modern');
+    expect(opts(buildArcadeHtml('function init(){} function update(){}', null, { controls: 'stick' })).controls).toBe('stick');
+  });
   it('old rows keep their look', () => {
     expect(lookOf('cyberpunk')).toBe('cyberpunk');
     expect(lookOf('scifi')).toBe('cyberpunk');

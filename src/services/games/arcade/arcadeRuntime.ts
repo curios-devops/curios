@@ -1,14 +1,14 @@
 // Curios Arcade fantasy console (WASM-4-like): the fixed, hand-written half of every
 // AI-made game. The model only writes init()/update() against this API (see the
 // arcade-generate edge function prompt), so the console — screen, palette (4 or 8 colors),
-// touch joystick or arrow pad + A/B, 8-bit sound effects, 60 fps loop, PRESS A / GAME OVER
+// touch pad (modern glass, or retro joystick / arrows) + A/B, 8-bit sound effects, 60 fps loop, PRESS A / GAME OVER
 // screens — is tested once and always works.
 // Runs in a sandboxed iframe (allow-scripts only): no storage, cookies or app access, so
 // a game can't save anything — every run starts from zero, like an arcade cabinet.
 //
 // Messages to the parent: { arcade: 'ready' } after the smoke test, { arcade: 'error', message },
 // { arcade: 'start' } when a run starts from the title, { arcade: 'over', score } at each game over,
-// { arcade: 'controls', mode } when the player switches joystick / arrows, { arcade: 'volume', level }.
+// { arcade: 'controls', mode } when the player switches modern / joystick / arrows, { arcade: 'volume', level }.
 // From the parent: { arcadeCmd: 'restart' }, { arcadeCmd: 'key', key, down }.
 
 export const DEFAULT_PALETTE = ['#e0f8cf', '#86c06c', '#306850', '#071821'];
@@ -302,7 +302,6 @@ function drawLabel(id, s){ s = s.normalize('NFD').replace(/[̀-ͯ]/g, ''); var c
 var BTN = { bA: [P[ROLE.a], P[ROLE.shineA]], bB: [P[ROLE.b], P[ROLE.shineB]] };
 drawBase(); drawKnob(); drawBtn('bA', BTN.bA[0], BTN.bA[1], false); drawBtn('bB', BTN.bB[0], BTN.bB[1], false);
 drawLabel('lA', LABELS.a); drawLabel('lB', LABELS.b);
-if (!LABELS.b) document.getElementById('wB').style.display = 'none';
 document.querySelectorAll('[data-b]').forEach(function(el){
   var b = +el.getAttribute('data-b'), id = el.id;
   function on(e){ held[b] = 1; drawBtn(id, BTN[id][0], BTN[id][1], true); e.preventDefault(); }
@@ -322,18 +321,27 @@ document.querySelectorAll('[data-d]').forEach(function(el){
   el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
 });
 
-// Joystick ↔ arrows switch (the page remembers the choice on this device).
+// Controls switch, cycling modern → retro joystick → retro arrows (the page remembers the choice
+// on this device). The icon shows the next one: a solid disc (modern), a ring with a knob
+// (joystick), a cross (arrows).
+var NEXT = { modern: 'stick', stick: 'pad', pad: 'modern' };
 function setControls(mode){
-  document.getElementById('stick').style.display = mode === 'pad' ? 'none' : '';
+  var modern = mode === 'modern';
+  document.body.classList.toggle('modern', modern);
+  document.getElementById('stick').style.display = mode === 'stick' ? '' : 'none';
   document.getElementById('dpad').style.display = mode === 'pad' ? '' : 'none';
-  var g = document.getElementById('sw').getContext('2d'); g.clearRect(0,0,9,9); g.fillStyle = P[ROLE.text];
-  if (mode === 'pad') { [[3,0],[4,0],[5,0],[1,1],[7,1],[0,3],[8,3],[0,4],[8,4],[0,5],[8,5],[1,7],[7,7],[3,8],[4,8],[5,8],[2,1],[6,1],[1,2],[7,2],[1,6],[7,6],[2,7],[6,7],[3,3],[4,3],[5,3],[3,4],[4,4],[5,4],[3,5],[4,5],[5,5]].forEach(function(q){ g.fillRect(q[0], q[1], 1, 1); }); }
-  else { g.fillRect(3,0,3,9); g.fillRect(0,3,9,3); }
+  document.getElementById('disc').style.display = modern ? '' : 'none';
+  ['wA', 'wB'].forEach(function(id){ document.getElementById(id).style.display = modern || (id === 'wB' && !LABELS.b) ? 'none' : ''; });
+  ['mA', 'mB'].forEach(function(id){ document.getElementById(id).style.display = !modern || (id === 'mB' && !LABELS.b) ? 'none' : ''; });
+  var g = document.getElementById('sw').getContext('2d'), next = NEXT[mode]; g.clearRect(0,0,9,9); g.fillStyle = P[ROLE.text];
+  if (next === 'stick') { [[3,0],[4,0],[5,0],[1,1],[7,1],[0,3],[8,3],[0,4],[8,4],[0,5],[8,5],[1,7],[7,7],[3,8],[4,8],[5,8],[2,1],[6,1],[1,2],[7,2],[1,6],[7,6],[2,7],[6,7],[3,3],[4,3],[5,3],[3,4],[4,4],[5,4],[3,5],[4,5],[5,5]].forEach(function(q){ g.fillRect(q[0], q[1], 1, 1); }); }
+  else if (next === 'pad') { g.fillRect(3,0,3,9); g.fillRect(0,3,9,3); }
+  else { g.fillRect(2,0,5,9); g.fillRect(0,2,9,5); g.fillRect(1,1,7,7); }
   CONTROLS = mode;
 }
-var CONTROLS = OPTS.controls === 'pad' ? 'pad' : 'stick';
+var CONTROLS = OPTS.controls;
 setControls(CONTROLS);
-document.getElementById('sw').addEventListener('pointerdown', function(e){ e.preventDefault(); setControls(CONTROLS === 'pad' ? 'stick' : 'pad'); post({ type: 'controls', mode: CONTROLS }); held[0] = held[1] = held[2] = held[3] = 0; });
+document.getElementById('sw').addEventListener('pointerdown', function(e){ e.preventDefault(); setControls(NEXT[CONTROLS]); post({ type: 'controls', mode: CONTROLS }); held[0] = held[1] = held[2] = held[3] = 0; lightKeys(); });
 
 // Speaker: tap to step the volume 3 → 2 → 1 → off → 3 (the page remembers it on this device).
 function drawVol(){
@@ -361,7 +369,45 @@ document.getElementById('vol').addEventListener('pointerdown', function(e){ e.pr
   stick.addEventListener('pointermove', function(e){ if (e.pointerId === id) move(e); });
   stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
 })();
+
+// Modern pad (the default): a glass disc with four arrow keys, after a phone game controller.
+// Press anywhere on it and slide: the angle from the center gives 8 directions, like the
+// joystick; the keys light up with the directions held (keyboard too). A/B are glass buttons
+// with the game's own labels. Glass = the palette's text color at low strength, so it reads on
+// light and dark games alike.
+document.documentElement.style.setProperty('--pt', P[ROLE.text]);
+if (OPTS.axes === 'x') document.getElementById('disc').classList.add('x');
+function lightKeys(){ for (var d = 0; d < 4; d++) document.getElementById('k' + d).classList.toggle('on', !!held[d]); }
+(function(){
+  var disc = document.getElementById('disc'), id = null;
+  function move(e){
+    var r = disc.getBoundingClientRect(), dx = e.clientX - (r.left + r.width/2), dy = OPTS.axes === 'x' ? 0 : e.clientY - (r.top + r.height/2), m = Math.sqrt(dx*dx + dy*dy);
+    if (m < r.width*0.1) { held[0] = held[1] = held[2] = held[3] = 0; }
+    // 0.38 ≈ sin 22.5°: eight equal slices, diagonals hold two directions.
+    else { dx /= m; dy /= m; held[0] = dx < -0.38 ? 1 : 0; held[1] = dx > 0.38 ? 1 : 0; held[2] = dy < -0.38 ? 1 : 0; held[3] = dy > 0.38 ? 1 : 0; }
+    lightKeys();
+  }
+  function end(e){ if (e.pointerId !== id) return; id = null; held[0] = held[1] = held[2] = held[3] = 0; lightKeys(); }
+  disc.addEventListener('pointerdown', function(e){ id = e.pointerId; disc.setPointerCapture(id); audio(); move(e); e.preventDefault(); });
+  disc.addEventListener('pointermove', function(e){ if (e.pointerId === id) move(e); });
+  disc.addEventListener('pointerup', end); disc.addEventListener('pointercancel', end);
+})();
+addEventListener('keydown', function(e){ if (e.key in KEYS && CONTROLS === 'modern') lightKeys(); });
+addEventListener('keyup', function(e){ if (e.key in KEYS && CONTROLS === 'modern') lightKeys(); });
+document.getElementById('mA').firstChild.textContent = LABELS.a;
+document.getElementById('mB').firstChild.textContent = LABELS.b;
+document.querySelectorAll('[data-m]').forEach(function(el){
+  var b = +el.getAttribute('data-m');
+  function on(e){ held[b] = 1; el.classList.add('on'); audio(); e.preventDefault(); }
+  function off(){ held[b] = 0; el.classList.remove('on'); }
+  el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+});
 `;
+
+/** On-screen controls: the modern glass pad (default) or the retro pixel joystick / arrows. */
+export type ControlMode = 'modern' | 'stick' | 'pad';
+export const safeControls = (v: unknown): ControlMode => (v === 'stick' || v === 'pad' ? v : 'modern');
 
 /** Self-contained page for <iframe sandbox="allow-scripts" srcdoc=…>. */
 export type ArcadeStyle = 'retro' | 'cyberpunk';
@@ -407,13 +453,13 @@ export function safeArt(art: unknown): { bg?: string; sheet?: string } | null {
 export function buildArcadeHtml(
   code: string,
   palette: unknown,
-  opts: { style?: ArcadeStyle; buttons?: unknown; res?: number; axes?: 'x' | 'xy'; controls?: 'stick' | 'pad'; volume?: number; art?: unknown; shape?: ButtonShape } = {},
+  opts: { style?: ArcadeStyle; buttons?: unknown; res?: number; axes?: 'x' | 'xy'; controls?: ControlMode; volume?: number; art?: unknown; shape?: ButtonShape } = {},
 ): string {
   const pal = safePalette(palette);
   const res = safeRes(opts.res);
   const style: ArcadeStyle = opts.style === 'cyberpunk' ? 'cyberpunk' : 'retro';
   const runtime = RUNTIME.replace('__RES__', String(res)).replace('__PALETTE__', JSON.stringify(pal)).replace('__LABELS__', JSON.stringify(safeLabels(opts.buttons)))
-    .replace('__OPTS__', JSON.stringify({ axes: opts.axes === 'x' ? 'x' : 'xy', controls: opts.controls === 'pad' ? 'pad' : 'stick', volume: opts.volume ?? 3, art: safeArt(opts.art), shape: SHAPES.includes(opts.shape as ButtonShape) ? opts.shape : 'round' }).replace(/</g, '\\u003c'));
+    .replace('__OPTS__', JSON.stringify({ axes: opts.axes === 'x' ? 'x' : 'xy', controls: safeControls(opts.controls), volume: opts.volume ?? 3, art: safeArt(opts.art), shape: SHAPES.includes(opts.shape as ButtonShape) ? opts.shape : 'round' }).replace(/</g, '\\u003c'));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
 :root{--p0:${pal[0]};--p1:${pal[1]};--p2:${pal[2]};--p3:${pal[3]}}
@@ -440,11 +486,25 @@ canvas{display:block;image-rendering:pixelated}
 #bB{width:64px;height:72px}
 #wB{margin-bottom:20px}
 .lbl{height:10px}
+#disc{position:relative;width:136px;height:136px;border-radius:50%;touch-action:none}
+#disc,.mb,body.modern #sw,body.modern #vol{background:color-mix(in srgb,var(--pt) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pt) 16%,transparent),inset 0 1px 0 color-mix(in srgb,var(--pt) 14%,transparent)}
+#disc .k{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--pt);background:color-mix(in srgb,var(--pt) 8%,transparent);transition:background .08s,transform .08s;pointer-events:none}
+#disc .k.on{background:color-mix(in srgb,var(--pt) 26%,transparent);transform:scale(.92)}
+#k0{left:24%;top:50%}#k1{left:76%;top:50%}#k2{left:50%;top:24%}#k3{left:50%;top:76%}
+#disc.x #k2,#disc.x #k3{display:none}
+#disc i{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;background:color-mix(in srgb,var(--pt) 14%,transparent)}
+#disc svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.mb{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--pt);font:600 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.04em;touch-action:none;-webkit-tap-highlight-color:transparent;transition:background .08s,transform .08s}
+.mb span{max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+#mB{width:56px;height:56px;margin-bottom:28px;font-size:11px}
+.mb.on{background:color-mix(in srgb,var(--pt) 26%,transparent);transform:scale(.92)}
+body.modern #sw{border-radius:50%;box-sizing:border-box;width:32px;height:32px;padding:9px;left:-10px;top:-14px}
+body.modern #vol{border-radius:50%;box-sizing:border-box;width:32px;height:32px;padding:9px 7px;top:-46px}
 ${STYLE_CSS[style]}
 </style></head><body><div id="w"><div id="screen"><canvas id="c" width="${res}" height="${res}"></canvas>${style === 'cyberpunk' ? '<div id="scan"></div>' : ''}</div>
 <div id="pad"><div id="left"><canvas id="sw" width="9" height="9"></canvas><div id="stick"><canvas id="base" width="24" height="24"></canvas><canvas id="knob" width="12" height="13"></canvas></div>
-<div id="dpad"><span class="sp"></span><canvas id="d2" data-d="2" width="14" height="15"></canvas><span class="sp"></span><canvas id="d0" data-d="0" width="14" height="15"></canvas><span class="sp"></span><canvas id="d1" data-d="1" width="14" height="15"></canvas><span class="sp"></span><canvas id="d3" data-d="3" width="14" height="15"></canvas><span class="sp"></span></div></div>
-<div class="ab"><canvas id="vol" width="11" height="9"></canvas><div class="bw" id="wB"><canvas class="btn" id="bB" data-b="5" width="16" height="18"></canvas><canvas class="lbl" id="lB"></canvas></div><div class="bw" id="wA"><canvas class="btn" id="bA" data-b="4" width="16" height="18"></canvas><canvas class="lbl" id="lA"></canvas></div></div></div></div>
+<div id="dpad"><span class="sp"></span><canvas id="d2" data-d="2" width="14" height="15"></canvas><span class="sp"></span><canvas id="d0" data-d="0" width="14" height="15"></canvas><span class="sp"></span><canvas id="d1" data-d="1" width="14" height="15"></canvas><span class="sp"></span><canvas id="d3" data-d="3" width="14" height="15"></canvas><span class="sp"></span></div><div id="disc"><span class="k" id="k2"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></span><span class="k" id="k0"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span><span class="k" id="k1"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span><span class="k" id="k3"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><i></i></div></div>
+<div class="ab"><canvas id="vol" width="11" height="9"></canvas><div class="bw" id="wB"><canvas class="btn" id="bB" data-b="5" width="16" height="18"></canvas><canvas class="lbl" id="lB"></canvas></div><div class="bw" id="wA"><canvas class="btn" id="bA" data-b="4" width="16" height="18"></canvas><canvas class="lbl" id="lA"></canvas></div><div class="mb" id="mB" data-m="5"><span></span></div><div class="mb" id="mA" data-m="4"><span></span></div></div></div></div>
 <script>${runtime}</script>
 <script>
 try {

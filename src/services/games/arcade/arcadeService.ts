@@ -4,6 +4,7 @@ import { supabase } from '../../../lib/supabase.ts';
 import { appSettings } from '../../../config/appSettings.ts';
 import { logger } from '../../../utils/logger.ts';
 import type { QuestionTier } from '../../auto/modelTier.ts';
+import { safeControls, type ControlMode } from './arcadeRuntime.ts';
 
 export interface ArcadeGame {
   id: string;
@@ -272,7 +273,8 @@ export function countArcadePlay(id: string) {
 
 const MUTED_KEY = 'curios_arcade_muted';
 const VOLUME_KEY = 'curios_arcade_volume';
-const CONTROLS_KEY = 'curios_arcade_controls';
+// v2: the modern pad became the default (2026-12-08); a new key so everyone starts on it once.
+const CONTROLS_KEY = 'curios_arcade_controls_v2';
 
 /** 0 (off) … 3 (full); players who had muted the old sound toggle start at 0. */
 export const arcadeVolume = (): number => {
@@ -280,5 +282,5 @@ export const arcadeVolume = (): number => {
   return [0, 1, 2, 3].includes(v) ? v : 3;
 };
 export const setArcadeVolume = (level: number) => writeJson(VOLUME_KEY, level);
-export const arcadeControls = (): 'stick' | 'pad' => (readJson<string>(CONTROLS_KEY, 'stick') === 'pad' ? 'pad' : 'stick');
-export const setArcadeControls = (mode: 'stick' | 'pad') => writeJson(CONTROLS_KEY, mode);
+export const arcadeControls = (): ControlMode => safeControls(readJson<string>(CONTROLS_KEY, 'modern'));
+export const setArcadeControls = (mode: ControlMode) => writeJson(CONTROLS_KEY, mode);
