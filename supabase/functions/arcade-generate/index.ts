@@ -1,10 +1,11 @@
 // Curios Arcade: writes a tiny one-screen arcade game "inspired by" a video game, for the
-// fixed fantasy console in src/services/games/arcade/arcadeRuntime.ts (160×160, 4 colors,
-// touch joystick + A/B). The model only writes init()/update() against that small API, which
+// fixed fantasy console in src/services/games/arcade/arcadeRuntime.ts (128-512 px, 8 colors,
+// touch pad + 0-4 action buttons, as many as the game needs). The model only writes init()/update() against that small API, which
 // keeps output short (cheap) and the game runnable. The code is parsed (never executed)
 // here; the client smoke-tests it in a sandboxed iframe and sends { repair } if it throws.
 //
 // Body { inspiredBy, genres, description, screenshot?, year?, platforms?, model, language, mode: '2d'|'3d', style: category id, idea? }
+//   model = the client's guess of the level (luna|haiku|sonnet|sol); see "The model ladder" below.
 //   The Decisions API picks the look: "code" (sprites drawn by code — old, low-res games) or
 //   "art" (an AI-painted background and sprite sheet — 16-bit era and newer).
 // Body { improve: { id, feedback }, model, language }  → a better version of that game (new row)
@@ -18,6 +19,8 @@ const corsHeaders = {
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { decide } from "../_shared/decisions.ts";
 import { deleteSupabaseObjects, storeMedia } from "../_shared/cloudinary.ts";
+import { modelsFrom } from "../_shared/models.ts";
+import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 
 // @ts-ignore: Deno.env is available in Supabase Edge Functions runtime
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
@@ -27,6 +30,10 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 // @ts-ignore: Deno.env is available in Supabase Edge Functions runtime
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+// @ts-ignore: Deno.env is available in Supabase Edge Functions runtime
+const CLAUDE_API_KEY = Deno.env.get("CLAUDE_API_KEY") ?? "";
+// @ts-ignore: Deno.env is available in Supabase Edge Functions runtime
+const MODEL_IDS = modelsFrom((name) => Deno.env.get(name));
 
 // The signed-in creator (the app sends the user's access token); guests → anonymous.
 async function creatorOf(req: Request): Promise<{ creator_id: string | null; creator_name: string | null }> {
@@ -45,10 +52,69 @@ async function creatorOf(req: Request): Promise<{ creator_id: string | null; cre
   }
 }
 
-// Luna / Sol / Astra (appSettings.models defaults). The client picks by perceived difficulty
-// and moves one step up on every remake.
-const MODELS = new Set(["gpt-6-luna", "gpt-6.1-sol", "gpt-6-astra"]);
-const DEFAULT_MODEL = "gpt-6.1-sol";
+// ---- The model ladder (2026-12-09) ----
+// The Decisions API rates how hard the inspiration is to squeeze into a one-screen game, and the
+// level picks the writer: luna (OpenAI, easy) → haiku (Claude, simple) → sonnet (Claude,
+// intermediate to complex) → sol (OpenAI, complex; paid accounts only — Pro or a credit pack —
+// and capped in tokens). Every remake moves one level up. If a model fails (no answer, an error,
+// broken JSON or code it can't fix) the next one in its chain takes over by itself.
+type Level = "luna" | "haiku" | "sonnet" | "sol";
+const LEVELS: Level[] = ["luna", "haiku", "sonnet", "sol"];
+// Older clients send a model id; anything unknown is a normal game.
+function levelOf(v: unknown): Level {
+  const s = String(v ?? "");
+  if ((LEVELS as string[]).includes(s)) return s as Level;
+  return /haiku/.test(s) ? "haiku" : /sonnet/.test(s) ? "sonnet" : /sol|astra|opus/.test(s) ? "sol" : /luna/.test(s) ? "luna" : "sonnet";
+}
+const modelId = (level: Level): string | null =>
+  level === "luna" ? MODEL_IDS.openai("luna")
+  : level === "sol" ? MODEL_IDS.openai("sol")
+  : CLAUDE_API_KEY ? MODEL_IDS.claude(level === "haiku" ? "luna" : "sol") : null;
+// Relay when a level fails: a stronger model steps in first (Luna → Haiku, Haiku → Sonnet,
+// Sonnet → Sol), Sol only for paid accounts; the weaker ones are the last resort, so the player
+// still gets a game.
+const CHAIN: Record<Level, Level[]> = {
+  luna: ["luna", "haiku", "sonnet", "sol"],
+  haiku: ["haiku", "sonnet", "sol", "luna"],
+  sonnet: ["sonnet", "sol", "haiku", "luna"],
+  sol: ["sol", "sonnet", "haiku", "luna"],
+};
+const chainFor = (level: Level, paid: boolean) => CHAIN[paid ? level : level === "sol" ? "sonnet" : level].filter((l) => paid || l !== "sol");
+// Sol is the most expensive: a tighter output budget (its reasoning counts against it).
+const SOL_MAX_TOKENS = 6000;
+
+// Paid = a Pro subscription or credits bought in a pack.
+async function isPaid(uid: string | null): Promise<boolean> {
+  if (!uid) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(uid)}&select=is_pro,purchased_credits`, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } });
+    const [p] = res.ok ? await res.json() : [];
+    return Boolean(p?.is_pro) || (p?.purchased_credits ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+// How hard this one is to make (Decisions API, ~1 s); the client's guess from the genres when it can't answer.
+async function levelFor(o: { inspiredBy: string; genres: string; description: string; idea: string; mode: string }, fallback: Level): Promise<Level> {
+  const answers = await decide(
+    `Video game: ${o.inspiredBy}. Genres: ${o.genres || "unknown"}. ${o.description.slice(0, 300)}${o.idea ? ` Player's twist: ${o.idea}.` : ""}${o.mode === "3d" ? " Made as a first-person 3D game." : ""}`,
+    [{
+      type: "choice",
+      name: "level",
+      instructions: "How hard is it to write a fun, faithful one-screen arcade tribute to this game in about 150 lines of JavaScript?",
+      choices: [
+        { value: "luna", description: "Easy: one simple mechanic — Pong, Breakout, Snake, Flappy Bird, a shooting gallery, Space Invaders." },
+        { value: "haiku", description: "Simple, a few rules: Galaga, Asteroids, Frogger, Night Driver, Pac-Man (a maze with chasing ghosts)." },
+        { value: "sonnet", description: "Intermediate to complex, several systems working together: Rally-X, platformers with enemies, top-down adventure, racing with rivals, tower defense, fighting games, 3D first person." },
+        { value: "sol", description: "Complex, deep systems that must be squeezed hard: RPGs, strategy, simulation, open worlds, Minecraft-like sandboxes." },
+      ],
+    }],
+    3000,
+  );
+  const pick = answers?.level?.choice;
+  return (LEVELS as string[]).includes(String(pick)) ? pick as Level : fallback;
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -161,7 +227,7 @@ const SYSTEM = ({ language, mode, style, res, gfx }: Spec) => `You write tiny on
 Screen ${res}x${res} pixels, 8 colors, 60 fps. Use the detail: sprites about ${Math.round(res / 16)}-${Math.round(res / 10)} px with a few details (eyes, stripes, outlines). Global API:
 cls(c) rect(x,y,w,h,c) rectb(x,y,w,h,c) circ(x,y,r,c) line(x0,y0,x1,y1,c)
 text(s,x,y,c,k) pixel font, uppercase, 4px per char and 5px tall at scale k=1 — use k=${textScale(res)} for normal text and k=${textScale(res) + 1} for titles
-btn(i) held / btnp(i) just pressed: 0 LEFT 1 RIGHT 2 UP 3 DOWN (an on-screen joystick) 4 A 5 B (two buttons)
+btn(i) held / btnp(i) just pressed: 0 LEFT 1 RIGHT 2 UP 3 DOWN (an on-screen pad) 4 A 5 B 6 C 7 D (up to four action buttons; the pad shows only the ones the game uses)
 rnd(n) random float 0..n; over(score) ends the run (the console shows GAME OVER and restarts).
 ${gfx === "art" ? `PAINTED ART: this game has a painted pixel-art background and 9 painted sprites. Describe them in "art": scene = the background setting in one sentence (no characters); then one short visual description per sprite slot, true to the inspiration: hero, hero2 (the same hero in an action pose: attack or jump), enemy, enemy2, boss, item (pickup), shot (projectile or effect), tile (one ground/platform block), decor (a scenery prop).
 bg(scrollX) draws the background (scroll it slowly with the camera for parallax) — call it first each frame instead of cls.
@@ -184,7 +250,9 @@ function update() — called 60 times per second: input, logic, then draw the wh
 Rules: one screen; no levels, saves or menus; difficulty rises with time; a run lasts 1-3 minutes; call over(score) when the player loses; draw the score with text(). Use only the buttons the game needs. Simple shapes, under ${mode === "3d" ? 180 : 150} lines, no comments, readable (not minified). Use ONE coordinate system consistently (if the world is a tile grid, convert to pixels only when drawing) and make sure the player is on screen from the first frame.
 Stay true to the inspiration's spirit: keep its core mechanic, perspective, setting and kind of enemies (a DOOM-like stays a demon shooter; never turn it into a different classic such as Pac-Man). Keep its iconic visual details too, mapped onto the palette — e.g. Pac-Man's four ghosts each in their own color (red, pink, cyan, orange) that turn blue when frightened.
 If the player gives an idea, build the game around it as long as it fits a one-screen arcade game.
-Return JSON: title (short and original, not the inspiration's name), howTo (one short sentence in language "${language}" naming the controls: the joystick and the button labels), buttons ({ a, b }: what each button does as ONE short uppercase word in language "${language}", max 7 letters, e.g. DISPARA / SALTA; if the game only uses the joystick, a = the word for START; b = "" when B is unused), axes ("x" if the player only moves left/right, like Space Invaders, else "xy"), palette (8 hex colors in the roles above), code.`;
+Return JSON: title (short and original, not the inspiration's name), howTo (one short sentence in language "${language}" naming the controls: the pad and the button labels), buttons ({ a, b, c, d }: what each button does as ONE short uppercase word in language "${language}", max 7 letters, e.g. DISPARA / SALTA; "" for every button the game doesn't use. Use as many as the original needs, filled in order (A is the main action): Pac-Man none (a, b, c, d all "" — the player starts by moving), Galaga or Rally-X one (FIRE / SMOKE), a fighting game up to four), axes ("x" if the player only moves left/right, like Space Invaders or Galaga, else "xy"), palette (8 hex colors in the roles above), code.`;
+// Claude has no strict schema here: the same JSON, asked for in words.
+const JSON_ONLY = "\nReply with only that JSON object (keys: title, howTo, buttons {a,b,c,d}, axes, palette, code, plus art when the game has painted art) — no code fences, no text before or after.";
 
 const SCHEMA = {
   type: "object",
@@ -196,8 +264,8 @@ const SCHEMA = {
     buttons: {
       type: "object",
       additionalProperties: false,
-      required: ["a", "b"],
-      properties: { a: { type: "string" }, b: { type: "string" } },
+      required: ["a", "b", "c", "d"],
+      properties: { a: { type: "string" }, b: { type: "string" }, c: { type: "string" }, d: { type: "string" } },
     },
     axes: { type: "string", enum: ["x", "xy"] },
     palette: { type: "array", items: { type: "string" }, minItems: 8, maxItems: 8 },
@@ -220,13 +288,13 @@ const ART_SCHEMA = {
   },
 };
 
-interface ArcadeGame { title: string; howTo: string; buttons: { a: string; b: string }; axes: string; palette: string[]; code: string; art?: ArtPlan }
+interface ArcadeGame { title: string; howTo: string; buttons: { a: string; b: string; c?: string; d?: string }; axes: string; palette: string[]; code: string; art?: ArtPlan }
 
 function requestBody(model: string, user: unknown[], spec: Spec, stream: boolean) {
   return JSON.stringify({
     model,
     input: [{ role: "system", content: SYSTEM(spec) }, { role: "user", content: user }],
-    max_output_tokens: 9000,
+    max_output_tokens: model === MODEL_IDS.openai("sol") ? SOL_MAX_TOKENS : 9000,
     // A little reasoning even on Luna: without it, it wrote 25 minified lines with the player
     // spawning off-screen (pixel vs tile coordinates).
     reasoning: { effort: "low" },
@@ -276,6 +344,51 @@ async function askStreaming(model: string, user: unknown[], spec: Spec, onChars:
   return JSON.parse(text);
 }
 
+// Claude (Haiku / Sonnet), streamed so the progress bar moves like with OpenAI. Low effort keeps
+// it fast; the answer must finish (no max_tokens cut) and parse.
+const claudeContent = (user: unknown[]) => (user as any[]).map((c) =>
+  c.type === "input_image" ? { type: "image", source: { type: "url", url: c.image_url } } : { type: "text", text: String(c.text ?? "") });
+async function askClaude(model: string, user: unknown[], spec: Spec, onChars?: (n: number) => void): Promise<ArcadeGame> {
+  const client = new Anthropic({ apiKey: CLAUDE_API_KEY, maxRetries: 0 });
+  const stream = client.messages.stream({
+    model, max_tokens: 9000, system: SYSTEM(spec) + JSON_ONLY, messages: [{ role: "user", content: claudeContent(user) }],
+    output_config: { effort: "low" }, ...(model.includes("haiku") ? { thinking: { type: "disabled" } } : {}),
+  } as never, { signal: AbortSignal.timeout(120_000) });
+  let written = 0, reported = 0;
+  stream.on("text", (delta: string) => { written += delta.length; if (onChars && written - reported >= 150) { reported = written; onChars(written); } });
+  const message = await stream.finalMessage();
+  if (message.stop_reason !== "end_turn") throw new Error(`claude stopped: ${message.stop_reason}`);
+  const text = message.content.flatMap((b: any) => (b.type === "text" ? [b.text] : [])).join("");
+  return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+}
+
+// One level's writer: Claude for haiku/sonnet, OpenAI for luna/sol. Throws if that level is off.
+function writer(level: Level) {
+  const id = modelId(level);
+  if (!id) throw new Error(`${level} is off`);
+  const claude = level === "haiku" || level === "sonnet";
+  return {
+    id,
+    ask: (user: unknown[], spec: Spec) => (claude ? askClaude(id, user, spec) : ask(id, user, spec)),
+    stream: (user: unknown[], spec: Spec, onChars: (n: number) => void) => (claude ? askClaude(id, user, spec, onChars) : askStreaming(id, user, spec, onChars)),
+  };
+}
+
+// Down the chain until one model returns a game whose code parses (each gets its one fix).
+async function withFallback(chain: Level[], run: (w: ReturnType<typeof writer>) => Promise<ArcadeGame>): Promise<{ game: ArcadeGame; model: string }> {
+  let last: unknown = null;
+  for (const level of chain) {
+    try {
+      const w = writer(level);
+      return { game: await run(w), model: w.id };
+    } catch (err) {
+      last = err;
+      console.error(`arcade-generate: ${level} failed, next model`, err instanceof Error ? err.message : err);
+    }
+  }
+  throw last ?? new Error("no model available");
+}
+
 // Parse only (new Function compiles, it doesn't run the code) + the two required functions.
 function codeProblem(code: string): string | null {
   try {
@@ -294,11 +407,11 @@ const fixRequest = (game: unknown, problem: string) => [{
 }];
 
 // One repair attempt when the code doesn't even parse.
-async function checked(game: ArcadeGame, model: string, spec: Spec, onFixing: () => void): Promise<ArcadeGame> {
+async function checked(game: ArcadeGame, w: ReturnType<typeof writer>, spec: Spec, onFixing: () => void): Promise<ArcadeGame> {
   const problem = codeProblem(game.code);
   if (!problem) return game;
   onFixing();
-  const fixed = await ask(model, fixRequest(game, problem), spec);
+  const fixed = await w.ask(fixRequest(game, problem), spec);
   const again = codeProblem(fixed.code);
   if (again) throw new Error(again);
   return fixed;
@@ -318,7 +431,7 @@ const getRow = async (id: unknown) => (await db(`arcade_games?id=eq.${encodeURIC
 const out = (row: any) => ({
   id: row.id, title: row.title, howTo: row.how_to, palette: row.palette, code: row.code, inspiredBy: row.inspired_by,
   mode: row.mode, style: row.style, idea: row.idea, buttons: row.buttons, votesUp: row.votes_up, votesDown: row.votes_down,
-  creatorName: row.creator_name, res: row.res, axes: row.axes, art: row.art ? { bg: row.art.bg, sheet: row.art.sheet } : null,
+  creatorName: row.creator_name, res: row.res, axes: row.axes, level: levelOf(row.model), art: row.art ? { bg: row.art.bg, sheet: row.art.sheet } : null,
 });
 
 const specOf = (row: any, language: string, v2: boolean): Spec => ({
@@ -331,8 +444,8 @@ const specOf = (row: any, language: string, v2: boolean): Spec => ({
 
 // SSE: model progress while it writes, then the stored game.
 function streamGame(
-  model: string, user: unknown[], spec: Spec,
-  save: (game: ArcadeGame) => Promise<any>,
+  chain: Level[], user: unknown[], spec: Spec,
+  save: (game: ArcadeGame, model: string) => Promise<any>,
   painter?: (plan: ArtPlan) => Promise<unknown>,
 ): Response {
   const encoder = new TextEncoder();
@@ -340,13 +453,13 @@ function streamGame(
     async start(controller) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       try {
-        const draft = await askStreaming(model, user, spec, (chars) => send({ type: "progress", chars }));
-        const game = await checked(draft, model, spec, () => send({ type: "fixing" }));
+        const { game, model } = await withFallback(chain, async (w) =>
+          checked(await w.stream(user, spec, (chars) => send({ type: "progress", chars })), w, spec, () => send({ type: "fixing" })));
         if (painter && game.art) {
           send({ type: "painting" });
           (game as any).painted = await painter(game.art);
         }
-        send({ type: "done", game: out(await save(game)) });
+        send({ type: "done", game: out(await save(game, model)) });
       } catch (err) {
         console.error("arcade-generate stream error", err);
         send({ type: "error" });
@@ -357,9 +470,11 @@ function streamGame(
   return new Response(stream, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
 }
 
-const buttonLabels = (b: { a?: string; b?: string } | undefined) => ({
+const buttonLabels = (b: { a?: string; b?: string; c?: string; d?: string } | undefined) => ({
   a: String(b?.a ?? "").toUpperCase().slice(0, 8),
   b: String(b?.b ?? "").toUpperCase().slice(0, 8),
+  c: String(b?.c ?? "").toUpperCase().slice(0, 8),
+  d: String(b?.d ?? "").toUpperCase().slice(0, 8),
 });
 
 // @ts-ignore: Deno.serve is the entry point for Supabase Edge Functions
@@ -369,7 +484,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const model = MODELS.has(body?.model) ? body.model : DEFAULT_MODEL;
+    const asked = levelOf(body?.model);
     const language = typeof body?.language === "string" ? body.language.slice(0, 5) : "en";
     const creator = body?.repair || body?.ideas ? null : await creatorOf(req);
     const v2 = body?.v === 2;
@@ -399,7 +514,9 @@ Each one: max 6 words, in language "${language}", playful and specific to this g
       if (!row) return json({ error: "Not found" }, 404);
       const spec = specOf(row, language, v2);
       const current = { title: row.title, howTo: row.how_to, buttons: row.buttons, axes: row.axes, palette: row.palette, code: row.code };
-      const fixed = await checked(await ask(model, fixRequest(current, String(body.repair.error ?? "").slice(0, 300)), spec), model, spec, () => {});
+      const level = levelOf(row.model);
+      const { game: fixed } = await withFallback(chainFor(level, level === "sol"), async (w) =>
+        checked(await w.ask(fixRequest(current, String(body.repair.error ?? "").slice(0, 300)), spec), w, spec, () => {}));
       const [updated] = await db(`arcade_games?id=eq.${row.id}`, {
         method: "PATCH",
         body: JSON.stringify({ code: fixed.code, palette: fixed.palette, buttons: buttonLabels(fixed.buttons), axes: fixed.axes === "x" ? "x" : "xy" }),
@@ -421,7 +538,7 @@ The player didn't like this version. What to improve: ${feedback || "make it mor
 Rewrite the game to fix that, keeping what works${row.art ? " (the painted art stays: return the same art)" : ""}. Return the full JSON.
 ${JSON.stringify(previous)}`,
       }];
-      return streamGame(model, user, spec, async (game) => (await db("arcade_games", {
+      return streamGame(chainFor(asked, await isPaid(creator?.creator_id ?? null)), user, spec, async (game, model) => (await db("arcade_games", {
         method: "POST",
         body: JSON.stringify({
           title: game.title.slice(0, 60), inspired_by: row.inspired_by, how_to: game.howTo.slice(0, 200),
@@ -437,13 +554,18 @@ ${JSON.stringify(previous)}`,
     const genres = Array.isArray(body?.genres) ? body.genres.slice(0, 4).join(", ") : "";
     const description = String(body?.description ?? "").replace(/\s+/g, " ").slice(0, 600);
     const mode = body?.mode === "3d" ? "3d" : "2d", style = styleId(body?.style);
-    const gfx: Gfx = !v2 ? "plain" : await gfxFor({
-      inspiredBy, mode, style, genres,
-      year: String(body?.year ?? "").slice(0, 4),
-      platforms: Array.isArray(body?.platforms) ? body.platforms.slice(0, 6).join(", ") : "",
-    });
+    const idea0 = String(body?.idea ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
+    const [gfx, level, paid] = await Promise.all([
+      !v2 ? Promise.resolve<Gfx>("plain") : gfxFor({
+        inspiredBy, mode, style, genres,
+        year: String(body?.year ?? "").slice(0, 4),
+        platforms: Array.isArray(body?.platforms) ? body.platforms.slice(0, 6).join(", ") : "",
+      }),
+      levelFor({ inspiredBy, genres, description, idea: idea0, mode }, asked),
+      isPaid(creator?.creator_id ?? null),
+    ]);
     const spec: Spec = { language, mode, style, gfx, res: gfx === "art" ? ART_RES : resFor(style, mode) };
-    const idea = String(body?.idea ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
+    const idea = idea0;
 
     const user: unknown[] = [{
       type: "input_text",
@@ -453,7 +575,7 @@ ${JSON.stringify(previous)}`,
     const screenshot = typeof body?.screenshot === "string" && body.screenshot.startsWith("https://") ? body.screenshot : undefined;
     if (screenshot) user.push({ type: "input_image", image_url: screenshot, detail: "low" });
 
-    return streamGame(model, user, spec, async (game) => (await db("arcade_games", {
+    return streamGame(chainFor(level, paid), user, spec, async (game, model) => (await db("arcade_games", {
       method: "POST",
       body: JSON.stringify({
         title: game.title.slice(0, 60), inspired_by: inspiredBy, how_to: game.howTo.slice(0, 200),

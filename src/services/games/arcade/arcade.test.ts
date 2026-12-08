@@ -2,32 +2,30 @@ import { describe, it, expect } from 'vitest';
 import { arcadeModel, arcadeTier, nextArcadeModel } from './arcadeService';
 import { buildArcadeHtml, DEFAULT_PALETTE, safeLabels, safePalette, scriptSafe } from './arcadeRuntime';
 
-const models = { luna: 'luna', sol: 'sol', astra: 'astra', router: true } as never;
-
 describe('arcade model by perceived difficulty', () => {
-  // Deep systems (strategy, RPG) are hard to squeeze into one screen → the strongest model;
-  // purely simple genres don't need it and must stay on the cheapest one.
-  it('uses Astra when any genre is complex', () => {
+  // The client's first guess (the server's Decisions call decides): deep systems (strategy,
+  // RPG) → the strongest writer; purely simple genres stay on the cheapest one.
+  it('guesses Sol when any genre is complex', () => {
     expect(arcadeTier(['Action', 'RPG'])).toBe('complex');
-    expect(arcadeModel(['Strategy'], models)).toBe('astra');
+    expect(arcadeModel(['Strategy'])).toBe('sol');
   });
-  it('uses Luna only when every genre is simple', () => {
-    expect(arcadeModel(['Puzzle', 'Arcade'], models)).toBe('luna');
-    expect(arcadeModel(['Puzzle', 'Shooter'], models)).toBe('sol');
+  it('guesses Luna only when every genre is simple', () => {
+    expect(arcadeModel(['Puzzle', 'Arcade'])).toBe('luna');
+    expect(arcadeModel(['Puzzle', 'Shooter'])).toBe('sonnet');
   });
-  it('defaults to Sol (unknown or missing genres)', () => {
-    expect(arcadeModel([], models)).toBe('sol');
-    expect(arcadeModel(['Action', 'Shooter'], models)).toBe('sol');
+  it('defaults to Sonnet (unknown or missing genres)', () => {
+    expect(arcadeModel([])).toBe('sonnet');
   });
 });
 
 describe('remake uses a stronger model', () => {
   // The player didn't like the game: the remake must not run on the same model again,
-  // and there is nothing above Astra.
-  it('moves Luna → Sol → Astra and stays on Astra', () => {
-    expect(nextArcadeModel('luna', models)).toBe('sol');
-    expect(nextArcadeModel('sol', models)).toBe('astra');
-    expect(nextArcadeModel('astra', models)).toBe('astra');
+  // and there is nothing above Sol.
+  it('moves Luna → Haiku → Sonnet → Sol and stays on Sol', () => {
+    expect(nextArcadeModel('luna')).toBe('haiku');
+    expect(nextArcadeModel('haiku')).toBe('sonnet');
+    expect(nextArcadeModel('sonnet')).toBe('sol');
+    expect(nextArcadeModel('sol')).toBe('sol');
   });
 });
 
@@ -63,9 +61,20 @@ describe('arcade console page', () => {
   });
     // Button labels come from the model and are shown on the controls: text only, short.
   it('keeps button labels short and plain', () => {
-    expect(safeLabels({ a: 'dispara<img src=x>', b: '' })).toEqual({ a: 'DISPARAI', b: '' });
-    expect(safeLabels({ a: 'saltar', b: 'golpe' })).toEqual({ a: 'SALTAR', b: 'GOLPE' });
-    expect(safeLabels(null)).toEqual({ a: 'A', b: 'B' });
+    expect(safeLabels({ a: 'dispara<img src=x>', b: '' })).toEqual({ a: 'DISPARAI', b: '', c: '', d: '' });
+    expect(safeLabels({ a: 'saltar', b: 'golpe' })).toEqual({ a: 'SALTAR', b: 'GOLPE', c: '', d: '' });
+    expect(safeLabels(null)).toEqual({ a: 'A', b: 'B', c: '', d: '' });
+  });
+  // The pad shows only the buttons the game uses: Pac-Man none (it starts by moving), Galaga
+  // and Rally-X one, a fighter up to four. Old games ({ a, b }) keep their A button.
+  it('shows only the buttons the game uses (0-4), in order', () => {
+    expect(safeLabels({ a: '', b: '', c: '', d: '' })).toEqual({ a: '', b: '', c: '', d: '' });
+    expect(safeLabels({ a: 'humo', b: '', c: '', d: '' })).toEqual({ a: 'HUMO', b: '', c: '', d: '' });
+    expect(safeLabels({ a: 'p', b: 'k', c: 'salta', d: 'bloq' })).toEqual({ a: 'P', b: 'K', c: 'SALTA', d: 'BLOQ' });
+    expect(safeLabels({ a: 'p', b: '', c: 'x', d: 'y' })).toEqual({ a: 'P', b: '', c: '', d: '' });
+    expect(safeLabels({ a: '', b: 'golpe' })).toEqual({ a: 'A', b: 'GOLPE', c: '', d: '' });
+    const pac = buildArcadeHtml('function init(){} function update(){}', null, { buttons: { a: '', b: '', c: '', d: '' } });
+    expect(pac).toContain("MOVE TO START");
   });
 });
 
@@ -102,6 +111,18 @@ describe('style categories follow the game genres', async () => {
     expect(shapeOf('scifi')).toBe('hex');
     expect(shapeOf('retro_arcade')).not.toBe(shapeOf('cyberpunk'));
     expect(shapeOf('retro')).toBe('round');
+  });
+  // The modern glass pad is the standard; the retro joystick / arrows stay one tap away. Anything
+  // unknown (an old saved value, a bad message from the frame) must land on the modern pad.
+  it('controls default to the modern pad, retro on request', async () => {
+    const { safeControls } = await import('./arcadeRuntime');
+    expect(safeControls(undefined)).toBe('modern');
+    expect(safeControls('joystick')).toBe('modern');
+    expect(safeControls('stick')).toBe('stick');
+    expect(safeControls('pad')).toBe('pad');
+    const opts = (html: string) => JSON.parse(html.match(/OPTS = (\{[^\n]*?\}), C =/)?.[1] ?? '{}');
+    expect(opts(buildArcadeHtml('function init(){} function update(){}', null)).controls).toBe('modern');
+    expect(opts(buildArcadeHtml('function init(){} function update(){}', null, { controls: 'stick' })).controls).toBe('stick');
   });
   it('old rows keep their look', () => {
     expect(lookOf('cyberpunk')).toBe('cyberpunk');

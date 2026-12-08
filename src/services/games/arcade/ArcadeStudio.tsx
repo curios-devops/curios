@@ -236,7 +236,9 @@ export default function ArcadeStudio({ info, query, onClose }: { info: GameInfo;
     setPct(3);
     setPhase('build');
     try {
-      setGame(await make());
+      const made = await make();
+      setGame(made);
+      if (made.level) setModel(made.level);
       setPhase('play');
     } catch {
       setPhase('error');

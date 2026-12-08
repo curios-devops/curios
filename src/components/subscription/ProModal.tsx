@@ -171,6 +171,7 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
                 <Feature text={t('uploadUnlimitedFiles')} theme={theme} />
                 <Feature text={t('moreVideoGeneration')} theme={theme} />
                 <Feature text={t('moreAvatarMinutes')} theme={theme} />
+                <Feature text={t('premiumModelsAccess')} theme={theme} />
                 <Feature text={t('earlyAccessFeatures')} theme={theme} />
               </ul>
             </div>

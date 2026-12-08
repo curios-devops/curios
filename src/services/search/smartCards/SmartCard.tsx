@@ -43,7 +43,7 @@ function Comparison({ card }: { card: Extract<Card, { type: 'comparison' }> }) {
         <div className="grid items-stretch" style={{ gridTemplateColumns: `minmax(${dense ? 56 : 64}px, ${dense ? 1 : 1.2}fr) repeat(${n}, minmax(0, 1fr))` }}>
           <div />
           {card.items.map((it, k) => (
-            <div key={it.name} className="relative flex flex-col items-center justify-end text-center px-1 pt-2 pb-1.5 min-w-0" style={col(k, -1)}>
+            <div key={it.name} className={`relative flex flex-col items-center justify-end text-center px-1 ${card.pickLabel ? 'pt-4' : 'pt-2'} pb-1.5 min-w-0`} style={col(k, -1)}>
               {k === card.pick && card.pickLabel && (
                 <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style={{ background: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' }}>{card.pickLabel}</span>
               )}

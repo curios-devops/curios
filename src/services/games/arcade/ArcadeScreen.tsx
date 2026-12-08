@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Bookmark, BookmarkCheck, Loader2, RotateCcw, Share2, ThumbsDown, ThumbsUp, Trophy, Wand2 } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
-import { buildArcadeHtml, paletteRoles, safeLabels } from './arcadeRuntime.ts';
+import { buildArcadeHtml, paletteRoles, safeControls, safeLabels } from './arcadeRuntime.ts';
 import { lookOf, shapeOf } from './arcadeStyles.ts';
 import {
   arcadeControls, arcadeVolume, countArcadePlay, fetchBoards, isArcadeSaved, setArcadeControls, setArcadeVolume, myVote, postScore, toggleSavedArcade, voteArcadeGame,
@@ -16,7 +16,7 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 // Arcade UI type: a pixel font (Minecraft-like) for RETRO, Orbitron for CYBERPUNK. Loaded
 // once, only when the arcade opens.
 // Keys the console understands (arrows/WASD move, Space/Enter/Z = A, X = B).
-const GAME_KEYS = /^(Arrow(Left|Right|Up|Down)|[wasdzxWASDZX ]|Enter)$/;
+const GAME_KEYS = /^(Arrow(Left|Right|Up|Down)|[wasdzxcvWASDZXCV ]|Enter)$/;
 
 export const PIXEL_FONT = "'Pixelify Sans', ui-monospace, monospace";
 const NEON_FONT = "'Orbitron', 'Pixelify Sans', ui-monospace, monospace";
@@ -96,7 +96,7 @@ export default function ArcadeScreen({ game, failed = false, onClose, onError, o
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow || !e.data?.arcade) return;
       if (e.data.type === 'ready') setTested(true);
-      if (e.data.type === 'controls') setArcadeControls(e.data.mode === 'pad' ? 'pad' : 'stick');
+      if (e.data.type === 'controls') setArcadeControls(safeControls(e.data.mode));
       if (e.data.type === 'volume') setArcadeVolume(Number(e.data.level) || 0);
       if (e.data.type === 'start' && game && !countedRef.current) { countedRef.current = true; countArcadePlay(game.id); }
       if (e.data.type === 'error') onError?.(String(e.data.message ?? ''));
@@ -162,7 +162,7 @@ export default function ArcadeScreen({ game, failed = false, onClose, onError, o
           <p className="text-[11px] truncate" style={ui.dim}>{game?.howTo ?? ''}</p>
           {game && finePointer && (
             <p className="text-[10px] truncate" style={ui.dim}>
-              {t('arcadeKeysHint').replace('{a}', labels.a)}{labels.b ? ` · X = ${labels.b}` : ''}
+              {labels.a ? t('arcadeKeysHint').replace('{a}', labels.a) : t('arcadeKeysHint').split(' · ')[0]}{labels.b ? ` · X = ${labels.b}` : ''}{labels.c ? ` · C = ${labels.c}` : ''}{labels.d ? ` · V = ${labels.d}` : ''}
             </p>
           )}
         </div>
