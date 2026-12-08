@@ -110,6 +110,23 @@ If you genuinely think a convention is harmful, surface it. Don't fork silently.
 "Tests pass" is wrong if any were skipped.
 Default to surfacing uncertainty, not hiding it.
 
+## Rule 13 — Caffeinated mode ("pasa a cafeinated")
+"Caffeinated" means a stretch of autonomous work with the Mac kept awake:
+1. Start `caffeinate -dims -t <seconds>` in the background for the time the user gives:
+   30 min, 1, 2 or 3 hours. **1 hour if none is given.** Never longer than asked.
+2. Ask every question needed to work alone **first**, in one round, before any work. After
+   that, no more stops for questions; pick the sensible default and note it in the report.
+3. Work, then test that everything works (tsc -p tsconfig.app.json, eslint, vitest, build,
+   a headless browser check of what changed).
+4. Anything that spends money (paid AI calls, RunPod/WaveSpeed, Stripe…) needs the user's
+   explicit OK. Ask for it in step 2 unless the request already says so.
+5. When done: commit, open/merge the PR with CI green, and confirm the deploy is live, so the
+   user can test on the phone (same as "test on my phone").
+6. Release caffeinate (stop the process) so the Mac can sleep, and end with a short report.
+   Claude cannot run /compact itself: the report ends by asking the user to run /compact.
+If time runs out before the work is done: stop, commit what is verified to the branch,
+release caffeinate, and report what is left.
+
 ## Design
 
 Follow DESIGN.md (repo root: tokens, components and themes) for all UI work.

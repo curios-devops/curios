@@ -16,7 +16,7 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 // Arcade UI type: a pixel font (Minecraft-like) for RETRO, Orbitron for CYBERPUNK. Loaded
 // once, only when the arcade opens.
 // Keys the console understands (arrows/WASD move, Space/Enter/Z = A, X = B).
-const GAME_KEYS = /^(Arrow(Left|Right|Up|Down)|[wasdzxWASDZX ]|Enter)$/;
+const GAME_KEYS = /^(Arrow(Left|Right|Up|Down)|[wasdzxcvWASDZXCV ]|Enter)$/;
 
 export const PIXEL_FONT = "'Pixelify Sans', ui-monospace, monospace";
 const NEON_FONT = "'Orbitron', 'Pixelify Sans', ui-monospace, monospace";
@@ -162,7 +162,7 @@ export default function ArcadeScreen({ game, failed = false, onClose, onError, o
           <p className="text-[11px] truncate" style={ui.dim}>{game?.howTo ?? ''}</p>
           {game && finePointer && (
             <p className="text-[10px] truncate" style={ui.dim}>
-              {t('arcadeKeysHint').replace('{a}', labels.a)}{labels.b ? ` · X = ${labels.b}` : ''}
+              {labels.a ? t('arcadeKeysHint').replace('{a}', labels.a) : t('arcadeKeysHint').split(' · ')[0]}{labels.b ? ` · X = ${labels.b}` : ''}{labels.c ? ` · C = ${labels.c}` : ''}{labels.d ? ` · V = ${labels.d}` : ''}
             </p>
           )}
         </div>

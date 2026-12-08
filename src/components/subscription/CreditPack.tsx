@@ -38,7 +38,7 @@ export default function CreditPack({ onError }: { onError: (message: string) => 
           <h3 className="flex items-center gap-2 text-lg font-semibold text-[var(--ui-text-primary)]">
             <Zap size={18} style={{ color: accent.primary }} /> {t('creditPackTitle')}
           </h3>
-          <p className="mt-1 text-sm text-[var(--ui-text-secondary)]">{t('creditPackBody')}</p>
+          <p className="mt-1 text-sm text-[var(--ui-text-secondary)]">{t('creditPackBody')} {t('creditPackPremium')}</p>
           <p className="mt-1 text-xs text-[var(--ui-text-muted)]">{t('creditsHowItWorks')}</p>
           {purchased > 0 && (
             <p className="mt-2 text-sm text-[var(--ui-text-secondary)]">{t('creditsYouHave').replace('{n}', purchased.toLocaleString())}</p>

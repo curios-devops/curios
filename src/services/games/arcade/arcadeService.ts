@@ -1,7 +1,6 @@
 // Curios Arcade client: create a mini game inspired by a video game (arcade-generate edge
 // function), load a shared one, and the leaderboard (today's podium + all-time Hall of Fame).
 import { supabase } from '../../../lib/supabase.ts';
-import { appSettings } from '../../../config/appSettings.ts';
 import { logger } from '../../../utils/logger.ts';
 import type { QuestionTier } from '../../auto/modelTier.ts';
 import { safeControls, type ControlMode } from './arcadeRuntime.ts';
@@ -17,7 +16,8 @@ export interface ArcadeGame {
   /** Style category id (arcadeStyles.ts); old rows: 'retro' / 'cyberpunk'. */
   style?: string;
   /** What A / B do ("DISPARA"); b = '' when unused. */
-  buttons?: { a: string; b: string } | null;
+  /** Action button labels in slots A-D ("" = unused); older games have only { a, b }. */
+  buttons?: { a: string; b: string; c?: string; d?: string } | null;
   idea?: string | null;
   /** Screen size (128-512, set by style). */
   res?: number;
@@ -27,6 +27,8 @@ export interface ArcadeGame {
   art?: { bg?: string | null; sheet?: string | null } | null;
   votesUp?: number;
   votesDown?: number;
+  /** The model level that wrote it (the server picks by difficulty; remakes go one up). */
+  level?: ArcadeLevel;
 }
 
 export type ArcadeMode = '2d' | '3d';
@@ -48,14 +50,20 @@ export function arcadeTier(genres: string[]): QuestionTier {
   return 'normal';
 }
 
-export function arcadeModel(genres: string[], models = appSettings.models): string {
+export type ArcadeLevel = 'luna' | 'haiku' | 'sonnet' | 'sol';
+const LADDER: ArcadeLevel[] = ['luna', 'haiku', 'sonnet', 'sol'];
+
+/** The client's first guess of the writer (the server's Decisions call has the last word):
+ *  simple genres → Luna, deep systems → Sol (paid accounts; free ones get Sonnet), else Sonnet. */
+export function arcadeModel(genres: string[]): ArcadeLevel {
   const tier = arcadeTier(genres);
-  return tier === 'easy' ? models.luna : tier === 'complex' ? models.astra : models.sol;
+  return tier === 'easy' ? 'luna' : tier === 'complex' ? 'sol' : 'sonnet';
 }
 
-/** Each remake uses the next model up: Luna → Sol → Astra (Astra stays). */
-export function nextArcadeModel(model: string, models = appSettings.models): string {
-  return model === models.luna ? models.sol : models.astra;
+/** Each remake uses the next model up: Luna → Haiku → Sonnet → Sol (Sol stays). */
+export function nextArcadeModel(level: string): ArcadeLevel {
+  const i = LADDER.indexOf(level as ArcadeLevel);
+  return LADDER[Math.min(LADDER.length - 1, i < 0 ? 2 : i + 1)];
 }
 
 // v: 2 = this console has spr() / grad() / painted art (older app versions get the old prompt).
