@@ -38,9 +38,10 @@ export function toCard(raw: unknown): SmartCard | null {
     case 'comparison': {
       const items = list(o.items, 4).map((i) => ({ name: str(i.name, 28), price: str(i.price, 16) || undefined })).filter((i) => i.name);
       const index = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < items.length ? v : undefined);
+      // A row where every item has the same value tells nothing apart: dropped.
       const rows = list(o.rows, 8)
         .map((r) => ({ label: str(r.label, 24), values: items.map((_, k) => (Array.isArray(r.values) ? str(r.values[k], 24) : '')), best: index(r.best) }))
-        .filter((r) => r.label && r.values.some(Boolean));
+        .filter((r) => r.label && r.values.some(Boolean) && new Set(r.values.map((v) => v.toLowerCase())).size > 1);
       if (items.length < 2 || rows.length < 2) return null;
       const pick = index(o.pick);
       return { type: 'comparison', title: str(o.title, 90), subtitle: str(o.subtitle, 120) || undefined, items, rows, pick, pickLabel: pick !== undefined ? str(o.pickLabel, 24) || undefined : undefined, verdict: str(o.verdict, 240) || undefined };
@@ -102,7 +103,7 @@ export const CARD_INSTRUCTIONS = `Smart card (optional): if — and only if — 
 { ...json on one or several lines... }
 \`\`\`
 Cases and their JSON (all text in the answer's language, every value grounded in the sources):
-- Comparing or choosing between 2–4 products, options or places → a matrix that must fit a phone, so keep it terse: {"type":"comparison","title":"…","subtitle":"…","items":[{"name":"iPhone 17","price":"$799"},{"name":"Pixel 10","price":"$799"}],"rows":[{"label":"Camera","values":["Very good","Best"],"best":1},{"label":"Battery","values":["~24 h","~30 h"],"best":1},{"label":"Updates","values":["6+ years","7 years"]}],"pick":1,"pickLabel":"Best value","verdict":"one sentence"} — item names ≤ 12 characters, labels ≤ 14, each value ≤ 12 (a number, a word or two: never a sentence), 3–6 rows on what really separates them; "best" is the 0-based item that wins that row (omit on ties); "pick" is the item you'd recommend for most people, with a 1–3 word pickLabel
+- Comparing or choosing between 2–4 products, options or places → a matrix that must fit a phone, so keep it terse: {"type":"comparison","title":"…","subtitle":"…","items":[{"name":"iPhone 17","price":"$799"},{"name":"Pixel 10","price":"$799"}],"rows":[{"label":"Camera","values":["Very good","Best"],"best":1},{"label":"Battery","values":["~24 h","~30 h"],"best":1},{"label":"Updates","values":["6+ years","7 years"]}],"pick":1,"pickLabel":"Best value","verdict":"one sentence"} — item names ≤ 12 characters, labels ≤ 14, each value ≤ 12 (a number, a word or two: never a sentence). 3–6 rows, each one a real difference between the items (never a row whose values are all the same, e.g. "Dos | Dos"): concrete specs, price, battery, camera, size, updates, strengths. "best" is the 0-based item that wins that row (omit only on a true tie); "pick" is the item you'd recommend for most people, with a 1–3 word pickLabel — always give a pick. If the question names product lines without models (e.g. "iPhone vs Pixel"), compare the current flagship of each
 - How-to, a recipe or a procedure → {"type":"steps","title":"…","meta":["25 min","Easy"],"ingredients":["…"],"steps":[{"title":"…","detail":"…"}]} (ingredients only for recipes; 3–8 steps)
 - History or a sequence of events → {"type":"timeline","title":"…","events":[{"date":"1969","title":"…","detail":"…"}]} (3–8 events)
 - The key numbers of a country, person, company, place or thing → {"type":"facts","title":"…","subtitle":"…","facts":[{"label":"Population","value":"125 million"}]} (4–8 facts)

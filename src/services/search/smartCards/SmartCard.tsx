@@ -76,7 +76,7 @@ function Steps({ card }: { card: Extract<Card, { type: 'steps' }> }) {
       <Title>{card.title}</Title>
       {card.meta.length > 0 && (
         <div className="flex gap-2 flex-wrap mb-3 -mt-1">
-          {card.meta.map((m) => <span key={m} className="flex items-center gap-1 text-[12px] rounded-full border px-2.5 py-0.5" style={{ borderColor: 'var(--ui-border-default)', color: 'var(--ui-text-secondary)' }}><Clock size={12} />{m}</span>)}
+          {card.meta.map((m) => <span key={m} className="flex items-center gap-1 text-[12px] rounded-full border px-2.5 py-0.5" style={{ borderColor: 'var(--ui-border-default)', color: 'var(--ui-text-secondary)' }}>{/\d\s*(min|h|hr|hora|hour|stunde|heure|ora|分|時間)/i.test(m) && <Clock size={12} />}{m}</span>)}
         </div>
       )}
       {card.ingredients.length > 0 && (
@@ -103,7 +103,7 @@ function Timeline({ card }: { card: Extract<Card, { type: 'timeline' }> }) {
   return (
     <div className={frame} style={frameStyle}>
       <Title>{card.title}</Title>
-      <ol className="relative ml-1.5 border-l pl-5 space-y-4" style={{ borderColor: 'var(--ui-border-default)' }}>
+      <ol className="relative ml-1.5 border-l space-y-4" style={{ borderColor: 'var(--ui-border-default)', paddingLeft: 20 /* the answer's list styles would shrink pl-5 and push the dots off the line */ }}>
         {card.events.map((e, i) => (
           <li key={i} className="relative">
             <span className="absolute -left-[26px] top-1 h-3 w-3 rounded-full" style={{ background: 'var(--accent-primary)', boxShadow: '0 0 0 3px var(--ui-bg-elevated)' }} />
