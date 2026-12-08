@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Compass, CheckCircle } from 'lucide-react';
 import { supabase } from "../lib/supabase.ts";
 import { useTheme } from '../components/theme/ThemeContext';
 import { useTranslation } from '../hooks/useTranslation';
+import { celebrate } from '../utils/confetti';
 
 export default function SubscriptionSuccess() {
   const navigate = useNavigate();
@@ -11,6 +12,7 @@ export default function SubscriptionSuccess() {
   const [error, setError] = useState<string | null>(null);
   const { theme } = useTheme();
   const { t } = useTranslation();
+  const startButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const updateUserProfile = async (): Promise<void> => {
@@ -31,6 +33,8 @@ export default function SubscriptionSuccess() {
         if (!(data as { active?: boolean } | null)?.active) {
           throw new Error('Your payment is still being confirmed. Please refresh in a minute.');
         }
+        // Pro is on: confetti that lands on "Start exploring" once the page has drawn it.
+        setTimeout(() => celebrate({ land: startButton.current }), 150);
       } catch (err) {
         console.error('Error confirming subscription:', err);
         setError(err instanceof Error ? err.message : 'Failed to confirm subscription');
@@ -72,6 +76,7 @@ export default function SubscriptionSuccess() {
         )}
 
         <button
+          ref={startButton}
           onClick={() => navigate('/')}
           className="w-full bg-[#007BFF] text-white py-3 rounded-lg hover:bg-[#0056b3] transition-colors"
         >

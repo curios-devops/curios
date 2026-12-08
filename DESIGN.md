@@ -279,6 +279,12 @@ looks the same in every theme. No passwords, so no "forgot password". The code s
 bubble picture, six boxes that check themselves at the sixth digit (paste works), "Resend code in
 0:30" with a ring that runs down.
 
+### Celebrations (2026-12-08)
+Signing in or up (code, Google, email link), turning Pro and buying credits end in confetti
+(`utils/confetti.ts`, after transitions.dev's "confetti burst"): paper pieces in eight bright
+colours rain from the top with gravity, drag, flutter and tumble, land on the given button or the
+floor, rest and fade; 3.6 s, one canvas, removed after; none under reduced motion.
+
 ### Smart cards in Search answers (2026-12-08)
 When a card says it better than prose, the answer carries one (`smartCards/`): comparison (a
 matrix for 2–4 options that holds in a phone's width: a label column and one narrow column each,

@@ -32,6 +32,7 @@ import {
 import SignUpModal from '../components/auth/SignUpModal.tsx';
 import ProModal from '../components/subscription/ProModal.tsx';
 import QuotaExhaustedModal from '../components/subscription/QuotaExhaustedModal.tsx';
+import { celebrate } from '../utils/confetti';
 
 type BlockedModal = 'register' | 'upgrade' | 'quota' | null;
 
@@ -116,7 +117,7 @@ export function ProCreditsProvider({ children }: { children: ReactNode }) {
     if (!checkout?.startsWith('cs_')) return;
     params.delete('credits');
     window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
-    void claimCreditPack(checkout).finally(() => void load());
+    void claimCreditPack(checkout).then((claimed) => { if (claimed) celebrate(); }).finally(() => void load());
   }, [session?.user, load]);
 
   const openBlockedModal = useCallback((t: ProTier, message?: string) => {

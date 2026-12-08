@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { verifyOtp } from '../../../lib/auth';
+import { celebrate } from '../../../utils/confetti';
 import { signInWithEmail, signUpWithEmail } from '../../../commonApp/auth/authService';
 import AuthShell from './AuthShell';
 
@@ -42,6 +43,7 @@ export default function VerificationModal({ email, mode = 'login', onClose, onCh
     setError('');
     const res = await verifyOtp(email, code);
     if (!res.error && (res.user || res.session)) {
+      celebrate();
       setTimeout(onClose, 600); // the session hook picks up the sign-in
       return;
     }

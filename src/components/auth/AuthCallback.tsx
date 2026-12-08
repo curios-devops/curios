@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { celebrate } from '../../utils/confetti';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase.ts';
 import { env } from '../../config/env.ts';
@@ -72,6 +73,7 @@ export default function AuthCallback() {
         }
 
         navigate('/');
+        if (session?.user) celebrate(); // signed in with Google or the email link
       } catch (error) {
         console.error('Auth callback error:', error);
         navigate('/');
