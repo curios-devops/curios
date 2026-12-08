@@ -3,7 +3,6 @@ import { signUpWithEmail, signInWithEmail } from '../../../commonApp/auth/authSe
 import { validateEmail } from '../../../utils/validation.ts';
 import EmailInput from './EmailInput.tsx';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
-import { ArrowRight } from 'lucide-react';
 interface EmailFormProps {
   mode?: 'signup' | 'login';
   onSubmit: (email: string) => void;
@@ -61,8 +60,7 @@ export default function EmailForm({ mode = 'signup', onSubmit }: EmailFormProps)
         disabled={!email.trim() || loading}
         className="auth-primary"
       >
-        {loading ? t('authVerifying') : t('continue_with_email_button')}
-        {!loading && <ArrowRight size={18} />}
+        {loading ? t('authVerifying') : t('authContinue')}
       </button>
     </div>
   );

@@ -5,14 +5,16 @@
 // bad card never shows raw JSON.
 //
 // The cases (picked as typical "a card says it better" questions):
-//   comparison — products / options side by side: pros, cons, price, a verdict ("iPhone vs Pixel")
+//   comparison — 2–4 products / options as a matrix: one narrow column each, a row per attribute with
+//                short values, the best value of a row marked, the recommended column framed, a
+//                verdict ("iPhone vs Pixel"). Built to stay readable in a phone's width.
 //   steps      — how-to or a recipe: optional ingredients, numbered steps, time / difficulty
 //   timeline   — history and sequences of events ("history of the Roman Empire")
 //   facts      — the key numbers of a country, person, company, planet… ("population of Japan")
 //   weather    — the forecast for a place; the card fetches it live (never the model's guess)
 
 export type SmartCard =
-  | { type: 'comparison'; title: string; items: { name: string; tag?: string; price?: string; rating?: number; pros: string[]; cons: string[] }[]; verdict?: string }
+  | { type: 'comparison'; title: string; subtitle?: string; items: { name: string; price?: string }[]; rows: { label: string; values: string[]; best?: number }[]; pick?: number; pickLabel?: string; verdict?: string }
   | { type: 'steps'; title: string; meta: string[]; ingredients: string[]; steps: { title: string; detail?: string }[] }
   | { type: 'timeline'; title: string; events: { date: string; title: string; detail?: string }[] }
   | { type: 'facts'; title: string; subtitle?: string; facts: { label: string; value: string }[] }
@@ -34,10 +36,14 @@ export function toCard(raw: unknown): SmartCard | null {
   const o = raw as Record<string, unknown>;
   switch (o.type) {
     case 'comparison': {
-      const items = list(o.items, 4)
-        .map((i) => ({ name: str(i.name, 60), tag: str(i.tag, 40) || undefined, price: str(i.price, 30) || undefined, rating: typeof i.rating === 'number' && i.rating > 0 && i.rating <= 5 ? i.rating : undefined, pros: strs(i.pros, 4), cons: strs(i.cons, 4) }))
-        .filter((i) => i.name);
-      return items.length >= 2 ? { type: 'comparison', title: str(o.title, 90), items, verdict: str(o.verdict, 240) || undefined } : null;
+      const items = list(o.items, 4).map((i) => ({ name: str(i.name, 28), price: str(i.price, 16) || undefined })).filter((i) => i.name);
+      const index = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < items.length ? v : undefined);
+      const rows = list(o.rows, 8)
+        .map((r) => ({ label: str(r.label, 24), values: items.map((_, k) => (Array.isArray(r.values) ? str(r.values[k], 24) : '')), best: index(r.best) }))
+        .filter((r) => r.label && r.values.some(Boolean));
+      if (items.length < 2 || rows.length < 2) return null;
+      const pick = index(o.pick);
+      return { type: 'comparison', title: str(o.title, 90), subtitle: str(o.subtitle, 120) || undefined, items, rows, pick, pickLabel: pick !== undefined ? str(o.pickLabel, 24) || undefined : undefined, verdict: str(o.verdict, 240) || undefined };
     }
     case 'steps': {
       const steps = list(o.steps, 10).map((s) => ({ title: str(s.title, 120), detail: str(s.detail, 260) || undefined })).filter((s) => s.title);
@@ -96,9 +102,28 @@ export const CARD_INSTRUCTIONS = `Smart card (optional): if — and only if — 
 { ...json on one or several lines... }
 \`\`\`
 Cases and their JSON (all text in the answer's language, every value grounded in the sources):
-- Comparing 2–4 products or options → {"type":"comparison","title":"…","items":[{"name":"…","tag":"Best for …","price":"…","rating":4.5,"pros":["…"],"cons":["…"]}],"verdict":"one sentence"}
+- Comparing or choosing between 2–4 products, options or places → a matrix that must fit a phone, so keep it terse: {"type":"comparison","title":"…","subtitle":"…","items":[{"name":"iPhone 17","price":"$799"},{"name":"Pixel 10","price":"$799"}],"rows":[{"label":"Camera","values":["Very good","Best"],"best":1},{"label":"Battery","values":["~24 h","~30 h"],"best":1},{"label":"Updates","values":["6+ years","7 years"]}],"pick":1,"pickLabel":"Best value","verdict":"one sentence"} — item names ≤ 12 characters, labels ≤ 14, each value ≤ 12 (a number, a word or two: never a sentence), 3–6 rows on what really separates them; "best" is the 0-based item that wins that row (omit on ties); "pick" is the item you'd recommend for most people, with a 1–3 word pickLabel
 - How-to, a recipe or a procedure → {"type":"steps","title":"…","meta":["25 min","Easy"],"ingredients":["…"],"steps":[{"title":"…","detail":"…"}]} (ingredients only for recipes; 3–8 steps)
 - History or a sequence of events → {"type":"timeline","title":"…","events":[{"date":"1969","title":"…","detail":"…"}]} (3–8 events)
 - The key numbers of a country, person, company, place or thing → {"type":"facts","title":"…","subtitle":"…","facts":[{"label":"Population","value":"125 million"}]} (4–8 facts)
 - The weather or forecast somewhere → {"type":"weather","place":"City, Country"} (no numbers: the card fetches the live forecast; keep the prose short and don't invent temperatures)
 Never more than one card. No card for opinions, news, explanations or anything prose does as well. The prose still answers on its own; don't repeat the card's contents as a list.`;
+
+// Questions that plainly ask for one of the cards. Code spots them (cheap, certain) and the prompt
+// then asks for that card outright, so the answer model doesn't skip it; the rest is left to it.
+const HINTS: [SmartCard['type'], RegExp][] = [
+  ['weather', /\b(weather|forecast|clima|tiempo (en|hoy|mañana|hace)|pronóstico|météo|meteo|wetter|previsão)\b|天気/i],
+  ['comparison', /\b(vs\.?|versus|compar\w*|difference between|diferencias? entre|unterschied|différence|differenza|diferença|which is better|cuál es mejor|qué es mejor|mejor opción)\b/i],
+  ['steps', /\b(recipe|receta|recette|rezept|ricetta|receita|how to (make|cook|bake|build|install|set up|fix)|cómo (hacer|preparar|cocinar|instalar|configurar)|paso a paso|step by step)\b|作り方|レシピ/i],
+  ['facts', /\b(population of|población de|facts about|key facts|datos (clave )?(de|sobre)|einwohner|population de|popolazione|população)\b/i],
+  ['timeline', /\b(history of|timeline|historia de|cronología|histoire de|geschichte|storia d|história d)\w*/i],
+];
+
+/** The card a question plainly asks for, if any ("iPhone vs Pixel" → comparison). */
+export function cardHint(query: string): SmartCard['type'] | null {
+  const q = query.trim();
+  for (const [type, re] of HINTS) if (re.test(q)) return type;
+  // "iPhone or Pixel?": a short either-or between two names is a comparison too.
+  if (q.split(/\s+/).length <= 6 && /\S\s+(or|o|ou|oder|oppure|または)\s+\S/i.test(q)) return 'comparison';
+  return null;
+}

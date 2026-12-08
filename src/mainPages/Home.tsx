@@ -76,7 +76,7 @@ export default function Home() {
   const showSubtitle = isWelcome && firstVisit && !session;
   // System (gluestack.io): a newcomer gets the blue silk and the sweeping border; once we know them
   // (signed in, this device signed in before, or a later visit) the calm rapidnative.com page: only
-  // the question, underlined in blue, no logo mark, nothing moving.
+  // the question, no logo mark, nothing moving.
   const [knownUser] = useState(() => { try { return localStorage.getItem('curios_known_user') === '1'; } catch { return false; } });
   const homeLook = selectedAccentColor === 'system' ? (session || knownUser || !firstVisit ? 'sober' : 'silk') : undefined;
   const sober = homeLook === 'sober';

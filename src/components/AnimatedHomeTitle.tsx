@@ -8,7 +8,7 @@ interface AnimatedHomeTitleProps {
   style?: CSSProperties;
   /** Christmas landing: "Merry Christmas from Curios" over "What are you curious about today?". */
   christmas?: boolean;
-  /** Only the question, underlined in blue (System for a returning visitor, after rapidnative.com). */
+  /** Only the question, no greeting (System for a returning visitor, after rapidnative.com). */
   sober?: boolean;
   /** Fires once both lines have landed. */
   onDone?: () => void;
@@ -88,12 +88,7 @@ export default function AnimatedHomeTitle({ name, className, style, christmas = 
       </span>}
       <span className="home-line-mask" aria-hidden>
         <span className="home-line" style={{ animationDelay: '290ms', color: 'var(--home-question-color, inherit)' }}>
-          {sober ? (
-            <span className="home-underline">
-              {QUESTION}
-              <svg viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden><path d="M4 11 C70 5 150 5 210 8 C250 10 280 7 296 5" /></svg>
-            </span>
-          ) : QUESTION}
+          {QUESTION}
         </span>
       </span>
     </h1>

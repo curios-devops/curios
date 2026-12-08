@@ -109,7 +109,7 @@ html[data-accent="modern"][data-theme="light"] { --home-question-color: var(--ac
 /* System — gluestack.io. White or #0A0A0A (follows the device), neutral greys, Geist, the
    highlight blue #1064FF on actions, semibold headlines set tight (−0.05em). Home: on a first visit
    the blue silk (SilkBackground) and a sweeping border on the question box; a returning visitor
-   gets the calm rapidnative.com page (only the question, underlined in blue). No tile wall. */
+   gets the calm rapidnative.com page (only the question). No tile wall. */
 html[data-accent="system"] {
   --gray-50: 250 250 250;
   --gray-100: 245 245 245;
@@ -190,12 +190,6 @@ html[data-accent="system"] [data-home-look="sober"] .home-composer {
     0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent),
     0 12px 30px -18px rgb(0 0 0 / 0.6);
 }
-/* rapidnative's underline: one hand-drawn blue stroke under the question (AnimatedHomeTitle). */
-.home-underline { position: relative; white-space: normal; }
-.home-underline svg {
-  position: absolute; left: -1%; bottom: -0.16em; width: 102%; height: 0.3em; overflow: visible; pointer-events: none;
-}
-.home-underline path { stroke: var(--accent-primary); stroke-width: 5; stroke-linecap: round; fill: none; }
 @media (prefers-reduced-motion: reduce) {
   html[data-accent="system"] [data-home-look="silk"] .home-composer-frame::before { animation: none; }
 }

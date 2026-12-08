@@ -61,7 +61,7 @@ Keep at least one ON. Each line says the site it is inspired by.
 - TERRA — poffle.app: warm paper, copper, Manrope + Instrument Serif
 - MODERN — motionsites.ai: dark, blue buttons, pink-lit tile wall, Roboto Flex
 - SYSTEM — gluestack.io (first visit: blue silk background, sweeping border on the question box);
-  rapidnative.com (returning visitors: only the question, underlined in blue). Follows the device.
+  rapidnative.com (returning visitors: only the question). Follows the device.
 ```
 THEME_SPACE = ON
 THEME_TERRA = ON
