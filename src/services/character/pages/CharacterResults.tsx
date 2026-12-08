@@ -32,6 +32,7 @@ import { startCharacterSession, type LiveCharacter } from '../characterSession';
 import { startAnamSession, SpeechQueue, type LiveAnam } from '../anamSession';
 import { startNuanceSession, type LiveNuance } from '../nuanceSession';
 import { DailyLimitError, LIMIT_KEYS, TICK_SECONDS, peekTalkTime, tickTalkTime, type TalkPlan } from '../talkTime';
+import { backupFor, isDown, markDown } from '../engineHealth';
 import { speakAnswer } from '../speechAnswer';
 import { decideTurn, type TurnDecision } from '../../auto/modelTier';
 import { groundTurn } from '../grounding';
@@ -63,6 +64,10 @@ type Prepared =
   | { kind: 'half'; queue: SpeechQueue; answer: Promise<{ speech: string; suggestions: string[] }> }
   | { kind: 'nuance'; question: string; answer: Promise<{ speech: string; suggestions: string[] }> };
 const isNuance = (who: Presenter) => who.body === 'half' && who.preset.engine === 'nuance';
+/** Neither half-body service could start a presenter. */
+class AllDownError extends Error {}
+// Who steps in when the other service is down: Mia (Anam), or Mira (Nuance, English).
+const BACKUP_PRESET = { anam: 'mia', nuance: 'nuance-mira' } as const;
 
 const STAGE_ID = 'character-stage';
 const VIVIX_VIEW_ID = 'character-stage-video';
@@ -476,21 +481,43 @@ export default function CharacterResults() {
           }
         });
         engine = { kind: 'full', live };
-      } else if (isNuance(who)) {
-        // Nuance caps the call itself: today's time left is its length.
-        const time = await peekTalkTime();
-        if (time.secondsLeft <= 0) throw new DailyLimitError(time.plan);
-        setTalkLeft(time.secondsLeft);
-        const video = document.getElementById(ANAM_VIDEO_ID) as HTMLVideoElement;
-        const live = await startNuanceSession(who.preset, video, time.secondsLeft, onStatus);
-        live.onSpeaking((s) => { speakingRef.current = s; if (!s) touch(); });
-        live.onSpokenText((chunk) => setCaptionText((t) => t + chunk));
-        engine = { kind: 'nuance', live };
       } else {
-        const live = await startAnamSession(who.preset, ANAM_VIDEO_ID, onStatus);
-        live.onSpeaking((s) => { speakingRef.current = s; if (!s) { touch(); maybeRecordLoop(); } });
-        live.onSpokenText((chunk) => { if (chunk) setCaptionText((t) => t + chunk); });
-        engine = { kind: 'half', live };
+        // Half body: Anam and Nuance back each other up. A service that fails steps aside for a
+        // while and the other one's presenter takes over; both failing → a friendly message.
+        const startHalf = async (preset: HalfBodyPreset): Promise<Engine> => {
+          if (preset.engine === 'nuance') {
+            // Nuance caps the call itself: today's time left is its length.
+            const time = await peekTalkTime();
+            if (time.secondsLeft <= 0) throw new DailyLimitError(time.plan);
+            setTalkLeft(time.secondsLeft);
+            const video = document.getElementById(ANAM_VIDEO_ID) as HTMLVideoElement;
+            const live = await startNuanceSession(preset, video, time.secondsLeft, onStatus);
+            live.onSpeaking((s) => { speakingRef.current = s; if (!s) touch(); });
+            live.onSpokenText((chunk) => setCaptionText((t) => t + chunk));
+            return { kind: 'nuance', live };
+          }
+          const live = await startAnamSession(preset, ANAM_VIDEO_ID, onStatus);
+          live.onSpeaking((s) => { speakingRef.current = s; if (!s) { touch(); maybeRecordLoop(); } });
+          live.onSpokenText((chunk) => { if (chunk) setCaptionText((t) => t + chunk); });
+          return { kind: 'half', live };
+        };
+        let preset = who.preset as HalfBodyPreset;
+        if (isDown(preset.engine) && backupFor(preset.engine)) preset = findHalfBody(BACKUP_PRESET[backupFor(preset.engine)!]);
+        let started: Engine | null = null;
+        for (let attempt = 0; !started; attempt++) {
+          if (preset !== who.preset) { setHandedOver(null); who = { body: 'half', preset }; setPresenter(who); }
+          try {
+            started = await startHalf(preset);
+          } catch (e) {
+            if (e instanceof DailyLimitError) throw e;
+            console.error(`Character: ${preset.engine} could not start`, e);
+            markDown(preset.engine);
+            const backup = backupFor(preset.engine);
+            if (!backup || attempt > 0) throw new AllDownError();
+            preset = findHalfBody(BACKUP_PRESET[backup]);
+          }
+        }
+        engine = started;
       }
       // The first minute is charged once the presenter is live (connecting is free).
       if (!(await requestProAccess(minutesMessage(who.preset.name)))) {
@@ -501,7 +528,13 @@ export default function CharacterResults() {
       }
       engineRef.current = engine;
       touch();
-      const prepared = await firstPrepared;
+      let prepared = await firstPrepared;
+      // The first answer was prepared for a presenter whose service then failed: prepare it again
+      // for the one that took over.
+      if (prepared && prepared.kind !== engine.kind) {
+        const q = await firstText;
+        prepared = prepare(q, who, turnsRef.current.filter((_, i, all) => i < all.length - 1));
+      }
       if (prepared) {
         if (prepared.kind === 'full') await prepared.turn.catch(() => null);
         setListening(false); // the answer is ready: the presenter takes the screen
@@ -522,8 +555,9 @@ export default function CharacterResults() {
       }
       console.error('Character start failed', e);
       setThinking(false);
+      setListening(false);
       setStatus('error');
-      setStatusDetail(`${who.preset.name} couldn't get on stage right now. Please try again in a moment.`);
+      setStatusDetail(e instanceof AllDownError ? t('charAllDown' as never) : `${who.preset.name} couldn't get on stage right now. Please try again in a moment.`);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deliver, maybeRecordLoop, openMic, prepare, requestProAccess, startRecording, currentLanguage?.code]);
@@ -534,6 +568,8 @@ export default function CharacterResults() {
     mark('credits loaded → start');
     startedRef.current = true;
     momentRef.current ??= trackMoment(session?.user); // city and weather, ready for the first answer
+    // A presenter service that isn't set up steps aside (its avatars leave the picker).
+    void peekTalkTime().then((r) => { if (r.engines && !r.engines.nuance) markDown('nuance', 60 * 60_000); if (r.engines && !r.engines.anam) markDown('anam', 60 * 60_000); }).catch(() => undefined);
     // Signed-in users: their saved setup (any device) — unless the URL says otherwise.
     void fetchPrefs(session?.user).then((prefs) => {
       prefsRef.current = prefs;
@@ -913,7 +949,7 @@ export default function CharacterResults() {
       {showPicker && (
         <CharacterPicker
           selectedId={presenter.preset.id}
-          items={presenter.body === 'full' ? CHARACTERS : HALF_BODY}
+          items={presenter.body === 'full' ? CHARACTERS : HALF_BODY.filter((p) => !isDown(p.engine))}
           featured={presenter.body === 'full' ? FEATURED_CHARACTERS : FEATURED_HALF_BODY}
           allowCustom={presenter.body === 'full'}
           onSelect={(item) => void restartWith(

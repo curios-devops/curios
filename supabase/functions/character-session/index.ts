@@ -134,7 +134,8 @@ Deno.serve(async (req: Request) => {
     if (body.action === "avatar-time") {
       const who = await talker(req);
       const dailySeconds = DAILY_SECONDS[who.plan];
-      if (!body.tick) return json({ plan: who.plan, dailySeconds, secondsLeft: await secondsLeftToday(who.actor, who.plan) });
+      // engines: which presenter services are set up (the page hides the others' avatars).
+      if (!body.tick) return json({ plan: who.plan, dailySeconds, secondsLeft: await secondsLeftToday(who.actor, who.plan), engines: { anam: !!env("ANAM_API_KEY"), nuance: !!env("NUANCE_API_KEY") } });
       const r = await checkDurableRateLimit(env, DAY_BUCKET, who.actor, dailySeconds / AVATAR_TICK_SECONDS, 86_400_000);
       return json({ plan: who.plan, dailySeconds, allowed: r.allowed, secondsLeft: r.allowed ? (r.remaining + 1) * AVATAR_TICK_SECONDS : 0 });
     }

@@ -14,5 +14,6 @@
   "charEnglishOnly": "{name} solo habla inglés, así que te responde {other}.",
   "settingsAvatar": "Avatar",
   "settingsAvatarDesc": "Quién conversa contigo cuando le hablas a Curios.",
-  "narratorSameAsAvatar": "Igual que el avatar"
+  "narratorSameAsAvatar": "Igual que el avatar",
+  "charAllDown": "Nuestros avatares están tomando un breve descanso en este momento. Vuelve un poco más tarde o, mientras tanto, prueba otra cosa en Curios."
 }
