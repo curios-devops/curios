@@ -22,7 +22,7 @@ export async function invokeCharacter<T = Record<string, unknown>>(body: Record<
   throw new Error(detail?.error || error.message || 'The presenter could not start');
 }
 
-export interface TalkTime { plan: TalkPlan; secondsLeft: number; allowed?: boolean }
+export interface TalkTime { plan: TalkPlan; secondsLeft: number; allowed?: boolean; engines?: { anam: boolean; nuance: boolean } }
 
 /** Seconds left today (spends nothing). */
 export const peekTalkTime = () => invokeCharacter<TalkTime>({ action: 'avatar-time' });

@@ -14,5 +14,6 @@
   "charEnglishOnly": "{name}は英語しか話せないため、{other}が答えます。",
   "settingsAvatar": "アバター",
   "settingsAvatarDesc": "Curiosに話しかけたときに会話する相手。",
-  "narratorSameAsAvatar": "アバターと同じ"
+  "narratorSameAsAvatar": "アバターと同じ",
+  "charAllDown": "ただいまアバターは少しお休み中です。しばらくしてからもう一度お試しいただくか、その間にCuriosのほかの機能をお楽しみください。"
 }
