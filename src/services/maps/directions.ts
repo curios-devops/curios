@@ -1,4 +1,5 @@
-// Routes on the map: Mapbox Directions (free up to 100k requests a month). Only the profiles
+// Routes on the map: Mapbox Directions (free up to 100k requests a month), OSRM (FOSSGIS) when
+// Mapbox fails. Only the profiles
 // Mapbox has: car, on foot, by bike. Mapbox has no public transit: that comes only from a city's
 // own operator (cities/), where we have one. A mode with no route simply isn't offered — never
 // a straight line pretending to be one.
@@ -34,16 +35,31 @@ export function routeFrom(mode: MapboxMode, json: DirectionsResponse): Route | n
   return { mode, durationS: r.duration, distanceM: r.distance, path };
 }
 
+// Fallback when Mapbox fails or is blocked (network, 401/403, 429, 5xx — not "no route"): the
+// FOSSGIS OSRM servers on OpenStreetMap data, keyless and in the same response shape. Volunteer-run:
+// at most 1 request a second, no guarantee, so only ever a fallback.
+const OSRM_PROFILE: Record<MapboxMode, string> = { driving: 'routed-car', walking: 'routed-foot', cycling: 'routed-bike' };
+
+async function fetchOsrm(mode: MapboxMode, coords: string, signal?: AbortSignal): Promise<Route | null> {
+  try {
+    const res = await fetch(`https://routing.openstreetmap.de/${OSRM_PROFILE[mode]}/route/v1/driving/${coords}?overview=full&geometries=geojson`, { signal });
+    return res.ok ? routeFrom(mode, await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchRoute(mode: MapboxMode, from: LngLat, to: LngLat, signal?: AbortSignal): Promise<Route | null> {
   const coords = `${from[0]},${from[1]};${to[0]},${to[1]}`;
   const url = `https://api.mapbox.com/directions/v5/mapbox/${mode}/${coords}?geometries=geojson&overview=full&access_token=${MAPBOX_TOKEN}`;
   try {
     const res = await fetch(url, { signal });
     // 422 = no route (e.g. walking across an ocean): the mode isn't offered.
-    if (!res.ok) return null;
+    if (res.status === 422) return null;
+    if (!res.ok) return signal?.aborted ? null : fetchOsrm(mode, coords, signal);
     return routeFrom(mode, await res.json());
   } catch {
-    return null;
+    return signal?.aborted ? null : fetchOsrm(mode, coords, signal);
   }
 }
 
@@ -51,4 +67,12 @@ export async function fetchRoute(mode: MapboxMode, from: LngLat, to: LngLat, sig
 export function formatDuration(s: number): string {
   const m = Math.max(1, Math.round(s / 60));
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+
+/** The route a "how do I get there" shows first: on foot when it's a short walk (20 min or less),
+ *  else by car, else whatever was found. The card still offers every mode. */
+export function likelyRoute(routes: Route[]): Route | null {
+  const walk = routes.find((r) => r.mode === 'walking');
+  if (walk && walk.durationS <= 20 * 60) return walk;
+  return routes.find((r) => r.mode === 'driving') ?? routes[0] ?? null;
 }

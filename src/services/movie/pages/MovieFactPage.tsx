@@ -28,7 +28,7 @@ export default function MovieFactPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { currentLanguage } = useLanguage();
+  const { currentLanguage, answerLanguage } = useLanguage();
   const query = useMemo(() => new URLSearchParams(location.search).get('q') || '', [location.search]);
   const { getModel } = useAnswerModel(query);
 
@@ -94,13 +94,13 @@ ${movie ? `Film: ${movie.title} (${movie.year}). Directed by ${movie.directors.j
 Search Results:
 ${buildSourcesText(found)}
 
-Write in language "${currentLanguage.code}", 140–180 words in 2–3 short paragraphs: (1) the premise in plain words, (2) its main themes and what makes it worth watching, (3) optionally how it was received or its legacy. Engaging and clear, no filler. Ground every claim in the synopsis and sources. Do not reveal the ending unless the user asked about it. No title heading, no URLs.`;
+Write in language "${answerLanguage}", 140–180 words in 2–3 short paragraphs: (1) the premise in plain words, (2) its main themes and what makes it worth watching, (3) optionally how it was received or its legacy. Engaging and clear, no filler. Ground every claim in the synopsis and sources. Do not reveal the ending unless the user asked about it. No title heading, no URLs.`;
       await streamLLMText(prompt, 900, (chunk) => { if (!cancelled) setExplanation((prev) => prev + chunk); }, 60000, model.model);
       if (!cancelled) setExplanationDone(true);
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, currentLanguage.code]);
+  }, [query, currentLanguage.code, answerLanguage]);
 
   const youtubeId = info?.trailerYoutubeId;
   const embedUrl = youtubeId

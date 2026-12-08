@@ -2,7 +2,7 @@
 // drawing (battery · gauge · ring) and style (digital: a calculator 8 · analog: a dial).
 import type { ReactNode } from 'react';
 import { Gauge } from 'lucide-react';
-import ToggleSwitch from './ToggleSwitch';
+import { LabeledSwitch } from './ToggleSwitch';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useCreditsDisplay } from '../../hooks/useCreditsDisplay';
 import { appSettings } from '../../config/appSettings.ts';
@@ -82,10 +82,7 @@ export default function CreditsSetting({ compact = false }: { compact?: boolean 
     <div className={compact ? 'py-5' : 'py-6'}>
       <div className="flex items-center justify-between gap-3">
         <h3 className={compact ? 'text-sm font-semibold' : 'font-semibold'} style={{ color: 'var(--ui-text-primary)' }}>{t('creditsTitle')}</h3>
-        <label className={`flex items-center ${compact ? 'gap-1.5 text-xs' : 'gap-2 text-sm'} font-medium cursor-pointer`} style={{ color: 'var(--ui-text-secondary)' }}>
-          <ToggleSwitch checked={display.on} onChange={(on) => setDisplay({ on })} />
-          <span className="w-6">{display.on ? 'On' : 'Off'}</span>
-        </label>
+        <LabeledSwitch compact={compact} checked={display.on} onChange={(on) => setDisplay({ on })} />
       </div>
       <p className={`${compact ? 'text-xs mt-1.5 leading-relaxed' : 'text-sm mt-1'} text-gray-500 dark:text-gray-400`}>{t('creditsDesc')}</p>
       {display.on && (

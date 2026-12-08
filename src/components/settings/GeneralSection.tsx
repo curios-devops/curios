@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { type LucideIcon } from 'lucide-react';
 import CreditsSetting from './CreditsSetting';
-import ToggleSwitch from './ToggleSwitch';
+import ToggleSwitch, { LabeledSwitch } from './ToggleSwitch';
 import ThemePicker from '../theme/ThemePicker.tsx';
 import LanguageSelector from './LanguageSelector';
 import NarratorVoiceSelect from './NarratorVoiceSelect';
@@ -84,11 +84,7 @@ export default function GeneralSection() {
               <h3 className="font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('theme')}</h3>
               {/* Auto (light at sunrise, dark at sunset) belongs to Space. */}
               {accentColor === 'space' && (
-                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer" style={{ color: 'var(--ui-text-secondary)' }}>
-                  Auto
-                  <ToggleSwitch checked={dayNightAuto} onChange={setDayNightAuto} />
-                  <span className="w-6">{dayNightAuto ? 'On' : 'Off'}</span>
-                </label>
+                <LabeledSwitch label="Auto" checked={dayNightAuto} onChange={setDayNightAuto} />
               )}
             </div>
             <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{t('themeDesc')}</p>
@@ -102,15 +98,7 @@ export default function GeneralSection() {
           <div className="py-6">
             <div className="flex items-center justify-between gap-4">
               <h3 className="font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('language')}</h3>
-              <label
-                className="flex items-center gap-2 text-sm font-medium cursor-pointer"
-                style={{ color: 'var(--ui-text-secondary)' }}
-                title={t('languageAutoTip')}
-              >
-                Auto Detect
-                <ToggleSwitch checked={autoDetect} onChange={setAutoDetect} />
-                <span className="w-6 text-xs">{autoDetect ? 'On' : 'Off'}</span>
-              </label>
+              <LabeledSwitch label="Auto Detect" checked={autoDetect} onChange={setAutoDetect} title={t('languageAutoTip')} />
             </div>
             {!autoDetect && (
               <div className="mt-3 flex items-center justify-between gap-4">

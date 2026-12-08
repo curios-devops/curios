@@ -59,7 +59,7 @@ export default function MusicFactPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { currentLanguage } = useLanguage();
+  const { currentLanguage, answerLanguage } = useLanguage();
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const query = params.get('q') || '';
   // Links inside the page say exactly what they open (kind + artist + title).
@@ -158,13 +158,13 @@ ${facts}
 Search Results:
 ${buildSourcesText(found)}
 
-Write in language "${currentLanguage.code}", 140–180 words in 2–3 short paragraphs: ${focus}. Engaging and clear, no filler. Ground every claim in the facts and sources. Never quote more than a few words of lyrics. No title heading, no URLs.`;
+Write in language "${answerLanguage}", 140–180 words in 2–3 short paragraphs: ${focus}. Engaging and clear, no filler. Ground every claim in the facts and sources. Never quote more than a few words of lyrics. No title heading, no URLs.`;
       await streamLLMText(prompt, 900, (chunk) => { if (!cancelled) setExplanation((prev) => prev + chunk); }, 60000, model.model);
       if (!cancelled) setExplanationDone(true);
     })();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, target, currentLanguage.code]);
+  }, [query, target, currentLanguage.code, answerLanguage]);
 
   const openLyrics = () => {
     setTab('lyrics');
@@ -180,7 +180,7 @@ ${words.text}
 Search Results:
 ${buildSourcesText(sources)}
 
-Write in language "${currentLanguage.code}", 90–120 words in 1–2 short paragraphs: the story or feeling the lyrics express and the main images they use. Ground it in the lines and sources; where the meaning is debated, say so. Never quote more than a few words of lyrics. No title heading, no URLs.`;
+Write in language "${answerLanguage}", 90–120 words in 1–2 short paragraphs: the story or feeling the lyrics express and the main images they use. Ground it in the lines and sources; where the meaning is debated, say so. Never quote more than a few words of lyrics. No title heading, no URLs.`;
       await streamLLMText(prompt, 600, (chunk) => setMeaning((prev) => prev + chunk), 60000, model.model);
       setMeaningDone(true);
     })();

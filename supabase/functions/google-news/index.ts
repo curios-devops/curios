@@ -9,7 +9,18 @@ const corsHeaders = {
 
 interface GoogleNewsRequest {
   query?: string // Optional search query, defaults to general news
+  language?: string // ISO 639-1 (the reader's language), e.g. "es"
+  country?: string // ISO 3166-1 alpha-2 (the reader's country), e.g. "es"
 }
+
+// Explore shows local news first: the reader's language and country; with fewer than MIN_LOCAL
+// articles, the language anywhere; still fewer, no filters. One SerpAPI call at a time, only as
+// many as needed, stopping at the first error (quota / rate limit), and each answer cached for
+// CACHE_MS while this instance lives, so reloads don't spend the monthly quota.
+const MIN_LOCAL = 10
+const CACHE_MS = 30 * 60 * 1000
+const cache = new Map<string, { at: number; articles: NewsArticle[] }>()
+const code = (v: unknown, len: number) => (typeof v === 'string' && new RegExp(`^[a-z]{${len}}$`).test(v.toLowerCase()) ? v.toLowerCase() : '')
 
 interface NewsArticle {
   title: string
@@ -67,6 +78,8 @@ Deno.serve(async (req: Request) => {
     }
 
     // Parse request - support both GET (no body) and POST (with body)
+    let language = ''
+    let country = ''
     let query = 'technology' // Default query
     if (req.method === 'POST') {
       try {
@@ -74,38 +87,69 @@ Deno.serve(async (req: Request) => {
         if (body.query) {
           query = body.query
         }
+        language = code(body.language, 2)
+        country = code(body.country, 2)
       } catch (_e) {
         // If JSON parsing fails, use default
         console.log('⚠️ [GOOGLE NEWS] Could not parse request body, using default query')
       }
     }
 
-    console.log(`📰 [GOOGLE NEWS] Fetching news for query: ${query}`)
+    console.log(`📰 [GOOGLE NEWS] Fetching news for query: ${query} (${language || '-'}/${country || '-'})`)
 
-    // Build SERP API URL
-    const serpApiUrl = new URL('https://serpapi.com/search')
-    serpApiUrl.searchParams.append('engine', 'google_news')
-    serpApiUrl.searchParams.append('q', query)
-    serpApiUrl.searchParams.append('api_key', serpApiKey)
+    // null = SerpAPI failed (quota, rate limit, down): stop widening.
+    const fetchNews = async (hl: string, gl: string): Promise<NewsArticle[] | null> => {
+      const key = `${query}|${hl}|${gl}`
+      const hit = cache.get(key)
+      if (hit && Date.now() - hit.at < CACHE_MS) return hit.articles
+      const serpApiUrl = new URL('https://serpapi.com/search')
+      serpApiUrl.searchParams.append('engine', 'google_news')
+      serpApiUrl.searchParams.append('q', query)
+      if (hl) serpApiUrl.searchParams.append('hl', hl)
+      if (gl) serpApiUrl.searchParams.append('gl', gl)
+      serpApiUrl.searchParams.append('api_key', serpApiKey)
+      try {
+        const response = await fetch(serpApiUrl.toString(), { signal: AbortSignal.timeout(30000) })
+        if (!response.ok) {
+          console.error(`❌ [GOOGLE NEWS] SERP API error: ${response.status} ${response.statusText}`)
+          return null
+        }
+        const data = await response.json() as SerpApiResponse
+        const articles: NewsArticle[] = (data.news_results || []).map(item => ({
+          title: item.title || '',
+          link: item.link || '',
+          snippet: item.snippet || '',
+          date: item.date || '',
+          source: item.source?.name || 'Unknown',
+          thumbnail: item.thumbnail || item.image_url,
+        }))
+        cache.set(key, { at: Date.now(), articles })
+        return articles
+      } catch (e) {
+        console.error('❌ [GOOGLE NEWS] SERP API call failed:', e)
+        return null
+      }
+    }
 
-    console.log('📰 [GOOGLE NEWS] SERP API URL:', serpApiUrl.toString().replace(serpApiKey, 'REDACTED'))
+    const steps: [string, string][] = [
+      ...(language && country ? [[language, country] as [string, string]] : []),
+      ...(language ? [[language, ''] as [string, string]] : []),
+      ['', ''],
+    ]
+    const seen = new Set<string>()
+    const articles: NewsArticle[] = []
+    let failed = false
+    for (const [hl, gl] of steps) {
+      const found = await fetchNews(hl, gl)
+      if (!found) { failed = true; break }
+      for (const a of found) {
+        if (a.link && !seen.has(a.link)) { seen.add(a.link); articles.push(a) }
+      }
+      if (articles.length >= MIN_LOCAL) break
+    }
+    console.log(`✅ [GOOGLE NEWS] Returning ${articles.length} articles`)
 
-    // Call SERP API
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 30000) // 30s timeout
-
-    const response = await fetch(serpApiUrl.toString(), {
-      signal: controller.signal,
-    })
-
-    clearTimeout(timeoutId)
-
-    if (!response.ok) {
-      console.error(`❌ [GOOGLE NEWS] SERP API error: ${response.status} ${response.statusText}`)
-      const errorText = await response.text()
-      console.error(`❌ [GOOGLE NEWS] Error body:`, errorText)
-
-      // Users never see provider/quota details — those live in the function logs.
+    if (failed && articles.length === 0) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -117,22 +161,6 @@ Deno.serve(async (req: Request) => {
         }
       )
     }
-
-    const data = await response.json() as SerpApiResponse
-    console.log(`✅ [GOOGLE NEWS] Response received`)
-    console.log(`✅ [GOOGLE NEWS] News results: ${data.news_results?.length || 0}`)
-
-    // Transform results
-    const articles: NewsArticle[] = (data.news_results || []).map(item => ({
-      title: item.title || '',
-      link: item.link || '',
-      snippet: item.snippet || '',
-      date: item.date || '',
-      source: item.source?.name || 'Unknown',
-      thumbnail: item.thumbnail || item.image_url,
-    }))
-
-    console.log(`✅ [GOOGLE NEWS] Returning ${articles.length} articles`)
 
     const result = {
       success: true,

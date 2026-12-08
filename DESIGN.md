@@ -99,7 +99,8 @@ themes. Read it before writing any UI. Every line here should change what you bu
 
 ## Components
 - Reuse before creating: `FollowUps`, `SourcesLoader`, `toCitations` + `CustomMarkdown`
-  (citation chips), `ToggleSwitch`, Settings' `Segmented`, `DayNightToggle`, `CuriosLogo`.
+  (citation chips), `ToggleSwitch` (beside a heading always as `LabeledSwitch`: name, switch, On/Off,
+  all text-sm and secondary ink — text-xs in the compact guest window), Settings' `Segmented`, `DayNightToggle`, `CuriosLogo`.
 - Interactive elements have hover, focus, disabled and loading states.
 - Every list has an empty state and an error state.
 - Dropdowns: elevated surface, 1px border, `shadow-lg`; the active item in the accent with a dot.
@@ -125,9 +126,11 @@ themes. Read it before writing any UI. Every line here should change what you bu
   - **Seasonal landing (Christmas, `SEASON` in app-settings.md, 1 Dec–6 Jan):** only on the welcome
     screen. The mark's C turns the map palette's green ink (#4E8C3F) with the logo red (#E5484D)
     centre and a small Santa hat that settles once; ~20 small muted flakes fall slowly behind it
-    (35 % opacity, none with reduced motion). Space (black and white, a sky) gets ~26 tiny stars in
-    ink instead, twinkling between 12 % and 75 % (they dim, never go out), and one four-point
-    Christmas star (22px, upper right of the headline) that glows slowly; still with reduced motion.
+    (35 % opacity, none with reduced motion). Space (black and white, a sky) gets 56 tiny stars (1–2.6px) in
+    ink instead, over the whole hero but never below the top of the question box: each fades in,
+    shines and fades out, then comes back somewhere else. One four-point Christmas star (24px, right
+    of the headline), much bigger than the rest, glows slowly with a halo that swells to ~150px;
+    still with reduced motion.
     The greeting "Merry Christmas from Curios" is a quiet note over "What are you curious about
     today?": the UI face, max(14px, .36em), regular, plain case, muted ink, never the display style.
     Sober: no other colour, glow or decoration.
@@ -164,20 +167,23 @@ behavior) is identical in every theme.
 
 **Picking one.** Theme cards (`ThemePicker`, after poffle.app): a tiny page per theme (its ground, two
 lines of text, its accent dot), in Settings → Theme and behind the palette button in the header.
-Picking a card sets the theme and its light / dark. The list lives in `src/config/themePresets.ts`;
+They sit on one line as a **roulette**: the cards slide sideways (swipe, trackpad or the ‹ › arrows),
+snap to the middle, the picked one centred and the others shrinking and fading toward the edges, so
+more themes never take more lines. Tapping a card or an arrow picks it: the theme and its light / dark. The list lives in `src/config/themePresets.ts`;
 fonts a theme needs beyond index.html are fetched only when it is picked (`THEME_FONTS`).
 
 **Which theme a person sees**
 1. The one they picked (signed in: saved in their profile as `theme:<name>`; also on the device).
 2. Otherwise the default from `app-settings.md` (`THEME_COLOR`, today Space, dark).
-3. A saved theme that was retired maps to its replacement (`RETIRED_THEMES`): Nebula, Sky, Borealis →
-   Modern; Fire (retired 2026-12-07) → Modern; Aqua (`ocean`), Classic Blue, Classic → System.
+3. A saved theme that was retired maps to its replacement (`RETIRED_THEMES`): Nebula, Borealis →
+   Modern (the old purple Sky did too until 2026-12-08, when Sky came back as a new theme); Fire (retired 2026-12-07) → Modern; Aqua (`ocean`), Classic Blue, Classic → System.
 
-**The four themes** (2026-12-05: Classic was dropped, it overlapped System; 2026-12-07: Fire too)
+**The five themes**, in picker order (2026-12-05: Classic was dropped, it overlapped System; 2026-12-07: Fire too; 2026-12-08: Sky added)
 
 | Theme | Inspiration | Mode | Ground / ink / muted | Accent | Type | Corners lg / xl / 2xl |
 |---|---|---|---|---|---|---|
 | **Space** | spacex.com, grok.com | dark (Auto: follows the sun) | `#000000` / `#FFFFFF` / `#858585`; light `#FFFFFF` / `#050505` / `#636363` | white / black (no color) | **D-DIN** 700 −0.035em, labels 11px +0.08em | 12 / 16 / 24 |
+| **Sky** | cofounder.co | light | warm off-white `#F5F5F2`, card `#FBFBF9`, line `#E3E3DE` / `#171717` / `#66665F`; dark navy `#0A1424`, card `#111F36` / `#EEF2F7` / `#8EA0B8` | sky blue `#3478D4`, night `#7DB2F2` | **Instrument Sans** (a free cousin of their Neoris) 400 −0.02em, calm and regular-weight; the question in the accent | 8 / 12 / 16 |
 | **Terra** | poffle.app | light | paper `#F7F1E8`, card `#FCF8F2`, line `#E6DCCF` / `#1F1C19` / `#6E655B`; dark `#14110E` / `#F3ECE2` / `#9C9184` | copper `#B4643C` (`TERRA`), night `#DE8E62` | **Manrope** 600 −0.055em; the question in **Instrument Serif** italic in the accent | 12 / 16 / 22 |
 | **Modern** | motionsites.ai | dark | `#121212`, card `#292929`, line `#303030` / `#F5F5F5` / `#ABABAB`; light `#F5F5F5` / `#121212` / `#5C5C5C` | blue `#1A40FF`; Home light pink `#FF2A77` → `#9C0B47` | title **Roboto Flex** wdth 151, 800, −0.04em, uppercase, white with a pink glow, question `#FFDBE8`; text the system sans | 12 / 16 / 20 |
 | **System** | marked.dev | the device's | white / `#0A0A0A` / `#737373`; dark black / `#FFFFFF` / `#A3A3A3` | black / white | **Inter** 600 −0.022em | 12 / 16 / 22 |
@@ -186,9 +192,13 @@ fonts a theme needs beyond index.html are fetched only when it is picked (`THEME
   sunrise to sunset at the reader's place via `/api/geo`, 07:00–20:00 when unknown, checked every 5
   min; picking Day or Night turns it off), the Roadster mode menu, the logo mark hidden
   (`[data-logo-mark]`), and the Nebula sky (a few tiny stars drifting, `.nebula-sky`) on dark Home.
-- Home glow (composer ring): Space in the CuriosAI blue → cyan; Terra in its accent; Modern in motionsites' pink; System in ink.
+- Sky only: on Home the sky comes down as pixels (after cofounder.co's band where the sky meets the
+  page): the tile wall's tiles are flat squares, sky blue at the top, and going down more and more of
+  them, each at its own random height (`--y`, `--r` from `HomeTiles`), turn into the page's cream.
+  At night the blues are navy.
+- Home glow (composer ring): Space in the CuriosAI blue → cyan; Sky in its blues; Terra in its accent; Modern in motionsites' pink; System in ink.
 - Overrides live in `src/styles/themes.css` (`html[data-accent="<name>"]`, tokens only) and
-  `themeColors.ts` (`spaceTheme`, `terraTheme`, `modernTheme`, `systemTheme`).
+  `themeColors.ts` (`spaceTheme`, `skyTheme`, `terraTheme`, `modernTheme`, `systemTheme`).
 
 **Adding a theme:** a preset in `themePresets.ts` (id, name, mode, card swatch) → its colors in
 `curiosThemes` (`themeColors.ts`) → an `html[data-accent="<name>"]` block in `themes.css` overriding

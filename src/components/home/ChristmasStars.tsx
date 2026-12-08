@@ -1,42 +1,68 @@
-// Christmas landing, Space theme: in place of the snow, a few tiny stars that twinkle (they dim
-// and come back, never go out) and one Christmas star, a little bigger, that glows slowly. Ink
-// only (white at night, black by day), as Space is black and white. Fixed per load, no JS per
-// frame. Reduced motion: still stars.
-import { useMemo } from 'react';
+// Christmas landing, Space theme: in place of the snow, a sky of tiny stars over the headline, never
+// below the top of the question box. Each star fades in, shines and fades out, then comes back
+// somewhere else, so the sky keeps changing. One Christmas star, much bigger than the rest, glows
+// slowly with a halo that swells. Ink only (white at night, black by day), as Space is black and
+// white. No JS per frame: CSS runs the fades, and a star only moves while it's invisible (at the end
+// of each fade). Reduced motion: still stars.
+import { useEffect, useRef } from 'react';
 
-const STARS = 26;
+const STARS = 56;
+
+const place = (el: HTMLElement) => {
+  el.style.left = `${Math.random() * 98 + 1}%`;
+  el.style.top = `${Math.random() * 94 + 2}%`;
+};
 
 export default function ChristmasStars() {
-  const stars = useMemo(
-    () =>
-      Array.from({ length: STARS }, (_, i) => ({
-        left: ((i * 37) % 100) + Math.random() * 3, // spread across the width, never in clumps
-        top: Math.random() * 62, // the sky above and around the headline
-        size: 1.5 + Math.random() * 1.5,
-        delay: -Math.random() * 6,
-        duration: 2.8 + Math.random() * 3.2,
-      })),
-    [],
-  );
+  const skyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const sky = skyRef.current;
+    if (!sky) return;
+    // The sky ends at the top of the question box.
+    const fit = () => {
+      const box = document.querySelector('.home-composer-enter');
+      const parent = sky.offsetParent ?? document.body;
+      if (!box) return;
+      const h = box.getBoundingClientRect().top - parent.getBoundingClientRect().top - 12;
+      sky.style.height = `${Math.max(120, Math.round(h))}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(document.body);
+    // The fade's end: the star is invisible, so it moves to a new spot for its next shine.
+    const onCycle = (e: AnimationEvent) => {
+      if (e.animationName === 'star-blink' && e.target instanceof HTMLElement) place(e.target);
+    };
+    sky.addEventListener('animationiteration', onCycle);
+    return () => { ro.disconnect(); sky.removeEventListener('animationiteration', onCycle); };
+  }, []);
+
   return (
-    <div aria-hidden className="christmas-stars">
-      {stars.map((s, i) => (
-        <span
-          key={i}
-          style={{
-            left: `${s.left}%`,
-            top: `${s.top}%`,
-            width: s.size,
-            height: s.size,
-            animationDelay: `${s.delay}s`,
-            animationDuration: `${s.duration}s`,
-          }}
-        />
-      ))}
-      {/* The Christmas star: four long points and a soft halo. */}
-      <svg className="christmas-stars__star" viewBox="0 0 24 24" width="22" height="22">
-        <path d="M12 0 L13.4 10.6 L24 12 L13.4 13.4 L12 24 L10.6 13.4 L0 12 L10.6 10.6 Z" fill="currentColor" />
-      </svg>
+    <div ref={skyRef} aria-hidden className="christmas-stars">
+      {Array.from({ length: STARS }, (_, i) => {
+        const size = 1 + Math.random() * 1.6;
+        return (
+          <span
+            key={i}
+            ref={(el) => { if (el && !el.style.left) place(el); }}
+            style={{
+              width: size,
+              height: size,
+              ['--peak' as string]: (0.45 + Math.random() * 0.5).toFixed(2),
+              animationDelay: `${-Math.random() * 7}s`,
+              animationDuration: `${3 + Math.random() * 4}s`,
+            }}
+          />
+        );
+      })}
+      {/* The Christmas star: four long points, a soft glow and a halo that swells. */}
+      <div className="christmas-stars__star">
+        <span className="christmas-stars__halo" />
+        <svg viewBox="0 0 24 24" width="24" height="24">
+          <path d="M12 0 L13.4 10.6 L24 12 L13.4 13.4 L12 24 L10.6 13.4 L0 12 L10.6 10.6 Z" fill="currentColor" />
+        </svg>
+      </div>
     </div>
   );
 }

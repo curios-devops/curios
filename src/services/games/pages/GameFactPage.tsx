@@ -37,7 +37,7 @@ export default function GameFactPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { currentLanguage } = useLanguage();
+  const { currentLanguage, answerLanguage } = useLanguage();
   const query = useMemo(() => new URLSearchParams(location.search).get('q') || '', [location.search]);
   const { getModel } = useAnswerModel(query);
   const { requestProAccess, tier, canUseProFeature } = useProCredits();
@@ -130,13 +130,13 @@ Description: ${game.description.slice(0, 2500)}
 Search Results:
 ${buildSourcesText(found)}
 
-Write in language "${currentLanguage.code}", 140–180 words in 2–3 short paragraphs: (1) what the game is and how it plays, in plain words, (2) what makes it worth playing (world, mechanics, style), (3) optionally how it was received or its legacy. Engaging and clear, no filler. Ground every claim in the description and sources. No story spoilers. No title heading, no URLs.`;
+Write in language "${answerLanguage}", 140–180 words in 2–3 short paragraphs: (1) what the game is and how it plays, in plain words, (2) what makes it worth playing (world, mechanics, style), (3) optionally how it was received or its legacy. Engaging and clear, no filler. Ground every claim in the description and sources. No story spoilers. No title heading, no URLs.`;
       await streamLLMText(prompt, 900, (chunk) => { if (!cancelled) setExplanation((prev) => prev + chunk); }, 60000, model.model);
       if (!cancelled) setExplanationDone(true);
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, currentLanguage.code]);
+  }, [query, currentLanguage.code, answerLanguage]);
 
   // RAWG's trailers first, then searched videos; one entry per URL / YouTube video.
   const allVideos = useMemo<VideoItem[]>(() => {

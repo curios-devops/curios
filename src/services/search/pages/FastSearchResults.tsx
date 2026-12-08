@@ -28,6 +28,7 @@ import { searchAmazonProducts, type AmazonProduct } from '../../amazon-api';
 import ProductCard from '../../../components/shopping/ProductCard';
 import ExploreFurther, { useExplorePrep } from '../components/ExploreFurther';
 import { getCached, setCached } from '../searchCache.ts';
+import { useLanguage } from '../../../contexts/LanguageContext.tsx';
 
 // Sponsor/product carousel is capped here — legacy search capped at 4, this replaces
 // it with up to 10 so the carousel has enough tiles to actually scroll.
@@ -132,6 +133,10 @@ export default function FastSearchResults() {
   const searchParams = new URLSearchParams(location.search);
   const query = searchParams.get('q') || '';
   const wantsDeep = searchParams.get('deep') === '1';
+  // Answers in the question's language; a ref so a later switch doesn't restart the search.
+  const { answerLanguage } = useLanguage();
+  const answerLanguageRef = useRef(answerLanguage);
+  answerLanguageRef.current = answerLanguage;
   // Auto mode already confirmed buy intent before routing here — trust it and skip
   // re-detecting. Absent for an explicitly-selected Search (or a direct/shared URL),
   // which self-detects below, in parallel with the main search workflow.
@@ -264,7 +269,8 @@ export default function FastSearchResults() {
           });
         }
 
-        const locale = navigator.language.split('-')[0] || 'en';
+        // The question's language (LanguageContext.answerLanguage), never the device's.
+        const locale = answerLanguageRef.current;
 
         // No gating here: Pro access is gated (and the credit consumed) by the
         // Ask Deeper toggle. Entering search just runs the requested tier.
@@ -390,7 +396,7 @@ export default function FastSearchResults() {
     try {
       let added = '';
       const { nextLabel } = await generateExpansionStreaming(
-        { query, previous, topic, sources: foundSources, locale: navigator.language.split('-')[0] || 'en', model: answerModel?.model },
+        { query, previous, topic, sources: foundSources, locale: answerLanguageRef.current, model: answerModel?.model },
         (chunk) => {
           added += chunk;
           setExpansions((prev) => prev.map((t, i) => (i === index ? t + chunk : t)));

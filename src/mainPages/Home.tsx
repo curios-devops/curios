@@ -178,6 +178,8 @@ export default function Home() {
     >
       {/* Tiles lit from behind (src/styles/home.css); decorative, under everything. */}
       <HomeTiles />
+      {/* Space at Christmas: stars over the whole hero, down to the question box. */}
+      {christmas && selectedAccentColor === 'space' && <ChristmasStars />}
       {/* Top right: Login and Get Started buttons. Theme is now chosen from the
           sidebar (icons next to the logo); accent color moved to Settings
           (signed-in only) — see Sidebar.tsx / GeneralSection.tsx. */}
@@ -306,7 +308,7 @@ export default function Home() {
           {/* Big logo mark above the title, only on the welcome screen (first time on Home this
               visit) — absolute so the title/input keep their position. */}
           {/* Space gets a starry sky with a Christmas star; every other theme, the snow. */}
-          {christmas && (selectedAccentColor === 'space' ? <ChristmasStars /> : <ChristmasSnow />)}
+          {christmas && selectedAccentColor !== 'space' && <ChristmasSnow />}
           {isWelcome && (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-6" data-logo-mark data-christmas={christmas ? "" : undefined}>
               <div className="home-enter">

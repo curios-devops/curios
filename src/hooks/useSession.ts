@@ -58,8 +58,9 @@ export function useSession() {
       setIsLoading(false);
 
       // Only swap the session object when the user actually changes, so refocus
-      // events that re-emit the same user don't cascade re-renders.
-      setSession(prev => (prev?.user?.id === newSession?.user?.id ? prev : newSession));
+      // events that re-emit the same user don't cascade re-renders. USER_UPDATED (a new name in
+      // Settings → Account) does swap it, so the new name shows everywhere.
+      setSession(prev => (prev?.user?.id === newSession?.user?.id && event !== 'USER_UPDATED' ? prev : newSession));
 
       // Non-blocking profile check on auth change
       if (newSession?.user) {

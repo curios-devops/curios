@@ -13,7 +13,7 @@ export type LegacyAccentColor = 'blue' | 'teal' | 'purple' | 'orange' | 'gray';
 
 // 2026 redesign themes (app-settings.md → THEMES). terra/classic_blue are new;
 // ocean is re-tuned (Pamba blue). The old purple 'sky' is gone — Nebula is the purple theme.
-export type CuriosThemeColor = 'terra' | 'nebula' | 'space' | 'ocean' | 'borealis' | 'classic_blue' | 'modern' | 'system';
+export type CuriosThemeColor = 'terra' | 'nebula' | 'space' | 'sky' | 'ocean' | 'borealis' | 'classic_blue' | 'modern' | 'system';
 
 export type AccentColor = NatureAccentColor | LegacyAccentColor | CuriosThemeColor;
 export type ColorTemperature = 'cold' | 'warm' | 'neutral';
@@ -381,6 +381,12 @@ const modernTheme = solidTheme(
   { bg: '#F5F5F5', surface: '#FFFFFF', border: '#E0E0E0', text: '#121212', muted: '#5C5C5C', onAccent: '#FFFFFF', brandLight: '#4D6BFF', brand: '#1A40FF', brandDark: '#1533CC', brandSubtle: '#E6EBFF' },
   { bg: '#121212', surface: '#292929', border: '#303030', text: '#F5F5F5', muted: '#ABABAB', onAccent: '#FFFFFF', brandLight: '#4D6BFF', brand: '#1A40FF', brandDark: '#1533CC', brandSubtle: '#171D33' },
 );
+// Sky (cofounder.co): their warm off-white page (#F5F5F2), near-black ink (#171717) and the blue
+// of their sky as the accent. Night is the same sky after dark: deep navy, pale ink, a lighter blue.
+const skyTheme = solidTheme(
+  { bg: '#F5F5F2', surface: '#FBFBF9', border: '#E3E3DE', text: '#171717', muted: '#66665F', onAccent: '#FFFFFF', brandLight: '#6AA6EC', brand: '#3478D4', brandDark: '#2A62AF', brandSubtle: '#E4EEFA' },
+  { bg: '#0A1424', surface: '#111F36', border: '#1D3050', text: '#EEF2F7', muted: '#8EA0B8', onAccent: '#0A1424', brandLight: '#A9CCF7', brand: '#7DB2F2', brandDark: '#5E9BE6', brandSubtle: '#14284A' },
+);
 const systemTheme = solidTheme(
   { bg: '#FFFFFF', surface: '#FFFFFF', border: '#E5E5E5', text: '#0A0A0A', muted: '#737373', onAccent: '#FFFFFF', brandLight: '#404040', brand: '#0A0A0A', brandDark: '#262626', brandSubtle: '#F5F5F5' },
   { bg: '#000000', surface: '#111111', border: '#262626', text: '#FFFFFF', muted: '#A3A3A3', onAccent: '#000000', brandLight: '#D4D4D4', brand: '#FFFFFF', brandDark: '#E5E5E5', brandSubtle: '#1A1A1A' },
@@ -438,6 +444,7 @@ const curiosThemes: Record<CuriosThemeColor, { light: DesignColorSet; dark: Desi
   ocean: curiosTheme(t.ocean, natureDesignSystemThemes.ocean.dark),
   borealis: curiosTheme(t.borealis, natureDesignSystemThemes.borealis.dark),
   classic_blue: curiosTheme(t.classic_blue, natureDesignSystemThemes.sky.dark), // our original blue
+  sky: skyTheme,
   modern: modernTheme,
   system: systemTheme,
 };

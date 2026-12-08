@@ -4,6 +4,10 @@ import { useAccentColor } from '../hooks/useAccentColor.ts';
 import { useLanguage } from '../contexts/LanguageContext.tsx';
 import { formatNewsDate } from '../utils/formatNewsDate.ts';
 import { edgeBearerToken } from '../lib/edgeAuth';
+import { readerGeo } from '../utils/readerGeo';
+
+// One news fetch per language and country every 15 minutes in a tab: SerpAPI's quota is small.
+const NEWS_CACHE_MS = 15 * 60 * 1000;
 
 interface NewsArticle {
   title: string;
@@ -28,7 +32,7 @@ export default function Explore() {
 
   useEffect(() => {
     fetchNews();
-  }, []);
+  }, [currentLanguage.code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchNews = async () => {
     try {
@@ -39,6 +43,19 @@ export default function Explore() {
       if (!GOOGLE_NEWS_API_URL) {
         throw new Error('Google News API URL not configured. Please check environment variables.');
       }
+
+      // Local news first, in your language: the function widens (country, then language) when
+      // there are fewer than 10.
+      const language = currentLanguage.code;
+      const country = (await readerGeo()).countryCode.toLowerCase();
+      const cacheKey = `exploreNews|${language}|${country}`;
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null') as { at: number; articles: NewsArticle[] } | null;
+        if (cached && Date.now() - cached.at < NEWS_CACHE_MS && cached.articles.length) {
+          setArticles(cached.articles);
+          return;
+        }
+      } catch { /* storage blocked or bad entry: fetch */ }
 
       console.log('[EXPLORE] Fetching news from:', GOOGLE_NEWS_API_URL);
 
@@ -58,6 +75,8 @@ export default function Explore() {
           },
           body: JSON.stringify({
             query: 'technology', // Default query - can be made dynamic later
+            language,
+            country,
           }),
           signal: controller.signal,
         });
@@ -94,6 +113,7 @@ export default function Explore() {
         }));
 
         setArticles(newsArticles);
+        try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), articles: newsArticles })); } catch { /* storage full or blocked */ }
       } catch (fetchError) {
         clearTimeout(timeoutId);
 
