@@ -3,12 +3,13 @@
 // gluestack.io's weather pattern: a sky in the weather's own colours, the big temperature, the next
 // hours and the coming days with their range bars.
 import { useEffect, useState } from 'react';
-import { Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Minus, Moon, Star, Sun, type LucideIcon } from 'lucide-react';
+import { Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import type { SmartCard as Card } from './cards';
 
-const frame = 'smart-card my-5 rounded-[var(--radius-2xl)] border p-4 sm:p-5';
+// The answer body breaks long words anywhere; a card's narrow columns must only break between words.
+const frame = 'smart-card my-5 rounded-[var(--radius-2xl)] border p-4 sm:p-5 [word-break:normal] [overflow-wrap:normal]';
 const frameStyle = { borderColor: 'var(--ui-border-default)', background: 'var(--ui-bg-elevated)' };
 
 function Title({ children, sub }: { children: string; sub?: string }) {
@@ -21,31 +22,50 @@ function Title({ children, sub }: { children: string; sub?: string }) {
   );
 }
 
+// A matrix that holds in a phone's width: a label column and one narrow column per item; short
+// values, the row's winner in an accent chip; the recommended item's column framed, its label in a
+// pill on top (after the "works for everyone" column of agent-UI cards).
 function Comparison({ card }: { card: Extract<Card, { type: 'comparison' }> }) {
+  const n = card.items.length;
+  const dense = n >= 4; // four columns in a phone's width: a size smaller, tighter chips
+  const last = card.rows.length - 1;
+  const ring = 'color-mix(in srgb, var(--accent-primary) 70%, transparent)';
+  const col = (k: number, row: number): React.CSSProperties => (k !== card.pick ? {} : {
+    borderLeft: `2px solid ${ring}`, borderRight: `2px solid ${ring}`,
+    ...(row === -1 ? { borderTop: `2px solid ${ring}`, borderRadius: '14px 14px 0 0' } : {}),
+    ...(row === last ? { borderBottom: `2px solid ${ring}`, borderRadius: '0 0 14px 14px' } : {}),
+    background: 'color-mix(in srgb, var(--accent-primary) 5%, transparent)',
+  });
   return (
     <div className={frame} style={frameStyle}>
-      <Title>{card.title}</Title>
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${card.items.length > 2 ? 180 : 220}px, 1fr))` }}>
-        {card.items.map((it) => (
-          <div key={it.name} className="rounded-[var(--radius-xl)] border p-3.5 flex flex-col gap-2" style={{ borderColor: 'var(--ui-border-default)', background: 'var(--ui-bg-primary)' }}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="font-semibold text-[15px] leading-tight" style={{ color: 'var(--ui-text-primary)' }}>{it.name}</div>
-              {it.price && <div className="text-[13px] font-semibold whitespace-nowrap" style={{ color: 'var(--accent-primary)' }}>{it.price}</div>}
+      <Title sub={card.subtitle}>{card.title}</Title>
+      <div className="rounded-[var(--radius-xl)] px-2 pb-2 sm:px-3 sm:pb-3" style={{ background: 'color-mix(in srgb, var(--ui-text-primary) 4%, transparent)', paddingTop: card.pickLabel ? 22 : 10 }}>
+        <div className="grid items-stretch" style={{ gridTemplateColumns: `minmax(${dense ? 56 : 64}px, ${dense ? 1 : 1.2}fr) repeat(${n}, minmax(0, 1fr))` }}>
+          <div />
+          {card.items.map((it, k) => (
+            <div key={it.name} className="relative flex flex-col items-center justify-end text-center px-1 pt-2 pb-1.5 min-w-0" style={col(k, -1)}>
+              {k === card.pick && card.pickLabel && (
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style={{ background: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' }}>{card.pickLabel}</span>
+              )}
+              <span className={`${dense ? 'text-[12px]' : 'text-[13px]'} font-semibold leading-tight`} style={{ color: 'var(--ui-text-primary)' }}>{it.name}</span>
+              {it.price && <span className="text-[11.5px] mt-0.5" style={{ color: 'var(--ui-text-muted)' }}>{it.price}</span>}
             </div>
-            {(it.tag || it.rating) && (
-              <div className="flex items-center gap-2 flex-wrap text-[12px]">
-                {it.tag && <span className="rounded-full px-2 py-0.5" style={{ background: 'color-mix(in srgb, var(--accent-primary) 12%, transparent)', color: 'var(--accent-primary)' }}>{it.tag}</span>}
-                {it.rating && <span className="flex items-center gap-0.5" style={{ color: 'var(--ui-text-secondary)' }}><Star size={12} fill="currentColor" />{it.rating.toFixed(1)}</span>}
-              </div>
-            )}
-            <ul className="space-y-1 text-[13px]">
-              {it.pros.map((p) => <li key={p} className="flex gap-1.5" style={{ color: 'var(--ui-text-secondary)' }}><Check size={14} className="shrink-0 mt-0.5 text-green-500" />{p}</li>)}
-              {it.cons.map((c) => <li key={c} className="flex gap-1.5" style={{ color: 'var(--ui-text-muted)' }}><Minus size={14} className="shrink-0 mt-0.5 text-red-400" />{c}</li>)}
-            </ul>
-          </div>
-        ))}
+          ))}
+          {card.rows.map((r, i) => (
+            <div key={r.label} className="contents">
+              <div className={`flex items-center py-1.5 pr-1 ${dense ? 'text-[12px]' : 'text-[12.5px]'} leading-tight min-w-0`} style={{ color: 'var(--ui-text-secondary)' }}>{r.label}</div>
+              {r.values.map((v, k) => (
+                <div key={k} className={`flex items-center justify-center ${dense ? 'px-0.5' : 'px-1'} py-1.5 text-center min-w-0`} style={col(k, i)}>
+                  {!v ? <span style={{ color: 'var(--ui-text-muted)' }}>–</span>
+                    : k === r.best ? <span className={`rounded-full py-0.5 font-medium leading-tight whitespace-nowrap ${dense ? 'px-1.5 text-[11.5px]' : 'px-2 text-[12px]'}`} style={{ background: 'color-mix(in srgb, var(--accent-primary) 14%, transparent)', color: 'var(--accent-primary)' }}>{v}</span>
+                    : <span className={`${dense ? 'text-[11.5px]' : 'text-[12.5px]'} leading-tight`} style={{ color: 'var(--ui-text-primary)' }}>{v}</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
-      {card.verdict && <p className="mt-3 text-[14px]" style={{ color: 'var(--ui-text-secondary)' }}><b style={{ color: 'var(--ui-text-primary)' }}>→ </b>{card.verdict}</p>}
+      {card.verdict && <p className="mt-3 text-[14px] flex gap-1.5" style={{ color: 'var(--ui-text-secondary)' }}><Check size={16} className="shrink-0 mt-0.5" style={{ color: 'var(--accent-primary)' }} />{card.verdict}</p>}
     </div>
   );
 }

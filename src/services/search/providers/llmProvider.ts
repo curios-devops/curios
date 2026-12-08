@@ -6,7 +6,7 @@ import { logger } from '../../../utils/logger';
 import { appSettings } from '../../../config/appSettings';
 import { edgeBearerToken } from '../../../lib/edgeAuth';
 import type { AskFileRef } from '../../../utils/askFiles';
-import { CARD_INSTRUCTIONS } from '../smartCards/cards';
+import { CARD_INSTRUCTIONS, cardHint } from '../smartCards/cards';
 
 export interface SearchContext {
   query: string;
@@ -150,6 +150,12 @@ Language: ${context.locale}`;
  * @param onChunk - Callback for each chunk
  * @returns Follow-up questions after streaming completes
  */
+// When the question plainly asks for a card (cardHint), say so: the model then never skips it.
+function hintLine(query: string): string {
+  const type = cardHint(query);
+  return type ? `\nThis question calls for the "${type}" card: include it.` : '';
+}
+
 export async function generateAnswerStreaming(
   context: SearchContext,
   onChunk: (chunk: string) => void
@@ -188,7 +194,7 @@ Style:
 - Never expose internal reasoning. Don't invite the reader to "explore more" or "read on" — the answer should stand on its own.
 - Ground every claim in the sources and prefer the most recent information. Add inline citations with the site name like [reuters], [bbc] — 1–2 most relevant per claim (use [site +N] when several come from the same site).
 
-${CARD_INSTRUCTIONS}
+${CARD_INSTRUCTIONS}${hintLine(context.query)}
 
 After the answer, add a section "## Follow-up Questions:" with 3–5 relevant questions as a numbered list (1., 2., …).
 

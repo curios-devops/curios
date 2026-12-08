@@ -208,8 +208,8 @@ fonts a theme needs beyond index.html are fetched only when it is picked (`THEME
   blue silk in WebGL (`SilkBackground`, half resolution, 30 fps, paused off screen) and the question
   box framed like their announcement pill (a blue-and-white comet sweeping round a 1px frame every
   4.5 s, blue shadow). A returning visitor (signed in, a device that signed in before, or a later
-  visit) gets rapidnative.com's calm page: no logo mark, no greeting, only the question with one
-  hand-drawn blue underline, and the box with a still blue hairline and a 3px blue ring.
+  visit) gets rapidnative.com's calm page: no logo mark, no greeting, only the question, and the
+  box with a still blue hairline and a 3px blue ring.
 - Themes on / off and the default live in app-settings.md → THEMES (`THEME_<NAME> = ON / OFF`,
   `THEME_COLOR`); a theme switched off leaves the picker and its users move to the default.
 - Home glow (composer ring): Space in the CuriosAI blue → cyan; Terra in its accent; Modern in motionsites' pink; System in ink.
@@ -266,17 +266,27 @@ blue `#9CC3EE`/`#3C78B8`, coral `#F19C8F`/`#B8493B`, teal `#8CCFC2`/`#2F8C7C`.
 - Don't put "premium" crowns on free features.
 
 ### Sign in / Sign up / code (2026-12-08)
-After gluestack.io's sign-in, sign-up and OTP patterns (`AuthShell`): a card (a bottom sheet on
-phones) with two blooms of light at the top (accent + cyan), the Curios mark on an accent tile, a
-34px −0.04em headline and a muted line. Email field and buttons 56px tall, 16px corners; the email
-gets a 6-digit code (no passwords, so no "forgot password"); "or continue with" Google (its own
-colours, secondary). The code step: a phone-and-bubble picture over soft rings, six boxes that
-check themselves at the sixth digit (paste works), "Resend code in 0:30" with a ring that runs down.
+After chat.usepunk.ai's login (`AuthShell`, `EarthGlobe`). One screen for both: "Welcome to
+Curios — Log in or create your account." (the email code creates the account when it's new; Sign up
+opens the same screen). Always dark space, whatever the theme: #171717, a pixel-art Earth turning
+once every 40 s (our own WebGL shader over Natural Earth's public-domain land mask, half resolution,
+30 fps; greens, dry belts, ice, coast shelf, blocky clouds with shadows), the Curios mark top left,
+close top right, Terms · Privacy at the foot. A frosted-glass card (36px corners, 22px blur, bright
+upper-left bevel) holds the mark, a 24px bold headline, a muted line, "Continue with Google" (glass
+pill), "or", the email pill with a mail icon, "Continue" (brighter glass pill) and the Terms line.
+Pills are 46px. Deliberate exception to the token rule: this screen keeps its own fixed palette so it
+looks the same in every theme. No passwords, so no "forgot password". The code step: a phone-and-
+bubble picture, six boxes that check themselves at the sixth digit (paste works), "Resend code in
+0:30" with a ring that runs down.
 
 ### Smart cards in Search answers (2026-12-08)
-When a card says it better than prose, the answer carries one (`smartCards/`): comparison (2–4
-options, pros / cons / price / verdict), steps (how-to or recipe, ingredients), timeline, key facts
+When a card says it better than prose, the answer carries one (`smartCards/`): comparison (a
+matrix for 2–4 options that holds in a phone's width: a label column and one narrow column each,
+values of a word or a number, the row's winner in an accent chip, the recommended column framed
+with its label in a pill on top, a verdict under it; words never break mid-word), steps (how-to or recipe, ingredients), timeline, key facts
 (a grid of numbers) and weather (fetched live from Open-Meteo, drawn after gluestack's weather
 pattern: the sky's own colours, hours, days with range bars). Cards use the theme tokens; at most
-one per answer; the saved / shared article keeps only the prose.
+one per answer; the saved / shared article keeps only the prose. When the question plainly asks
+for one ("X vs Y", "weather in…", "recipe…", "history of…", "population of…"), code spots it and the
+prompt asks for that card by name.
 

@@ -1,3 +1,4 @@
+import { Mail } from "lucide-react";
 import { useTranslation } from "../../../hooks/useTranslation.ts";
 
 interface EmailInputProps {
@@ -8,22 +9,25 @@ interface EmailInputProps {
   disabled?: boolean;
 }
 
-// A tall soft field (gluestack's sign-in): filled, hairline border, accent ring on focus.
+// A glass pill with a mail icon (usepunk.ai's login): hairline border, brighter on focus.
 export default function EmailInput({ value, onChange, onEnter, error, disabled }: EmailInputProps) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
-      <input
-        type="email"
-        autoComplete="email"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') onEnter?.(); }}
-        placeholder={t("enter_email")}
-        disabled={disabled}
-        aria-invalid={!!error}
-        className="auth-field"
-      />
+      <label className="relative block">
+        <Mail size={17} aria-hidden className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--ui-text-muted)' }} />
+        <input
+          type="email"
+          autoComplete="email"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') onEnter?.(); }}
+          placeholder={t("authEmailAddress")}
+          disabled={disabled}
+          aria-invalid={!!error}
+          className="auth-field"
+        />
+      </label>
       {error && <p className="text-sm text-red-500 pl-1">{error}</p>}
     </div>
   );

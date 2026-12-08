@@ -93,7 +93,6 @@ export default function VerificationModal({ email, mode = 'login', onClose, onCh
 
   return (
     <AuthShell
-      center
       icon={picture}
       title={t('authEnterCode')}
       subtitle={<>{t('authSentTo')} <b style={{ color: 'var(--ui-text-primary)' }}>{email}</b>{onChangeEmail && <> <button type="button" className="font-semibold hover:underline" style={{ color: 'var(--accent-primary)' }} onClick={onChangeEmail}>{t('authChange')}</button></>}</>}
