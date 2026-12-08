@@ -5,7 +5,7 @@
 // here; the client smoke-tests it in a sandboxed iframe and sends { repair } if it throws.
 //
 // Body { inspiredBy, genres, description, screenshot?, year?, platforms?, model, language, mode: '2d'|'3d', style: category id, idea? }
-//   model = the client's guess of the level (luna|haiku|sonnet|sol); see "The model ladder" below.
+//   model = the client's guess of the level (luna|haiku|terra|sonnet|sol); see "The model ladder" below.
 //   The Decisions API picks the look: "code" (sprites drawn by code — old, low-res games) or
 //   "art" (an AI-painted background and sprite sheet — 16-bit era and newer).
 // Body { improve: { id, feedback }, model, language }  → a better version of that game (new row)
@@ -54,30 +54,32 @@ async function creatorOf(req: Request): Promise<{ creator_id: string | null; cre
 
 // ---- The model ladder (2026-12-09) ----
 // The Decisions API rates how hard the inspiration is to squeeze into a one-screen game, and the
-// level picks the writer: luna (OpenAI, easy) → haiku (Claude, simple) → sonnet (Claude,
-// intermediate to complex) → sol (OpenAI, complex; paid accounts only — Pro or a credit pack —
+// level picks the writer: luna (OpenAI, easy) → haiku (Claude, simple) → terra (OpenAI,
+// intermediate) → sonnet (Claude, intermediate to complex) → sol (OpenAI, complex; paid accounts only — Pro or a credit pack —
 // and capped in tokens). Every remake moves one level up. If a model fails (no answer, an error,
 // broken JSON or code it can't fix) the next one in its chain takes over by itself.
-type Level = "luna" | "haiku" | "sonnet" | "sol";
-const LEVELS: Level[] = ["luna", "haiku", "sonnet", "sol"];
+type Level = "luna" | "haiku" | "terra" | "sonnet" | "sol";
+const LEVELS: Level[] = ["luna", "haiku", "terra", "sonnet", "sol"];
 // Older clients send a model id; anything unknown is a normal game.
 function levelOf(v: unknown): Level {
   const s = String(v ?? "");
   if ((LEVELS as string[]).includes(s)) return s as Level;
-  return /haiku/.test(s) ? "haiku" : /sonnet/.test(s) ? "sonnet" : /sol|astra|opus/.test(s) ? "sol" : /luna/.test(s) ? "luna" : "sonnet";
+  return /haiku/.test(s) ? "haiku" : /terra/.test(s) ? "terra" : /sonnet/.test(s) ? "sonnet" : /sol|astra|opus/.test(s) ? "sol" : /luna/.test(s) ? "luna" : "sonnet";
 }
 const modelId = (level: Level): string | null =>
   level === "luna" ? MODEL_IDS.openai("luna")
+  : level === "terra" ? MODEL_IDS.terra()
   : level === "sol" ? MODEL_IDS.openai("sol")
   : CLAUDE_API_KEY ? MODEL_IDS.claude(level === "haiku" ? "luna" : "sol") : null;
-// Relay when a level fails: a stronger model steps in first (Luna → Haiku, Haiku → Sonnet,
-// Sonnet → Sol), Sol only for paid accounts; the weaker ones are the last resort, so the player
-// still gets a game.
+// Relay when a level fails: a stronger model steps in first (Luna → Haiku or Sol, Haiku → Terra
+// or Sonnet, Terra/Sonnet → Sol), Sol only for paid accounts; the weaker ones are the last
+// resort, so the player still gets a game.
 const CHAIN: Record<Level, Level[]> = {
-  luna: ["luna", "haiku", "sonnet", "sol"],
-  haiku: ["haiku", "sonnet", "sol", "luna"],
-  sonnet: ["sonnet", "sol", "haiku", "luna"],
-  sol: ["sol", "sonnet", "haiku", "luna"],
+  luna: ["luna", "haiku", "sol", "terra", "sonnet"],
+  haiku: ["haiku", "terra", "sonnet", "sol", "luna"],
+  terra: ["terra", "sol", "sonnet", "haiku", "luna"],
+  sonnet: ["sonnet", "sol", "terra", "haiku", "luna"],
+  sol: ["sol", "sonnet", "terra", "haiku", "luna"],
 };
 const chainFor = (level: Level, paid: boolean) => CHAIN[paid ? level : level === "sol" ? "sonnet" : level].filter((l) => paid || l !== "sol");
 // Sol is the most expensive: a tighter output budget (its reasoning counts against it).
@@ -106,6 +108,7 @@ async function levelFor(o: { inspiredBy: string; genres: string; description: st
       choices: [
         { value: "luna", description: "Easy: one simple mechanic — Pong, Breakout, Snake, Flappy Bird, a shooting gallery, Space Invaders." },
         { value: "haiku", description: "Simple, a few rules: Galaga, Asteroids, Frogger, Night Driver, Pac-Man (a maze with chasing ghosts)." },
+        { value: "terra", description: "Intermediate, a couple of systems: simple platformers, Bomberman, Dig Dug, Tetris-like puzzles, top-down shooters with power-ups." },
         { value: "sonnet", description: "Intermediate to complex, several systems working together: Rally-X, platformers with enemies, top-down adventure, racing with rivals, tower defense, fighting games, 3D first person." },
         { value: "sol", description: "Complex, deep systems that must be squeezed hard: RPGs, strategy, simulation, open worlds, Minecraft-like sandboxes." },
       ],
@@ -363,7 +366,7 @@ async function askClaude(model: string, user: unknown[], spec: Spec, onChars?: (
   return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
 }
 
-// One level's writer: Claude for haiku/sonnet, OpenAI for luna/sol. Throws if that level is off.
+// One level's writer: Claude for haiku/sonnet, OpenAI for luna/terra/sol. Throws if that level is off.
 function writer(level: Level) {
   const id = modelId(level);
   if (!id) throw new Error(`${level} is off`);

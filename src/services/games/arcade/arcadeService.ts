@@ -50,8 +50,8 @@ export function arcadeTier(genres: string[]): QuestionTier {
   return 'normal';
 }
 
-export type ArcadeLevel = 'luna' | 'haiku' | 'sonnet' | 'sol';
-const LADDER: ArcadeLevel[] = ['luna', 'haiku', 'sonnet', 'sol'];
+export type ArcadeLevel = 'luna' | 'haiku' | 'terra' | 'sonnet' | 'sol';
+const LADDER: ArcadeLevel[] = ['luna', 'haiku', 'terra', 'sonnet', 'sol'];
 
 /** The client's first guess of the writer (the server's Decisions call has the last word):
  *  simple genres → Luna, deep systems → Sol (paid accounts; free ones get Sonnet), else Sonnet. */
@@ -60,10 +60,10 @@ export function arcadeModel(genres: string[]): ArcadeLevel {
   return tier === 'easy' ? 'luna' : tier === 'complex' ? 'sol' : 'sonnet';
 }
 
-/** Each remake uses the next model up: Luna → Haiku → Sonnet → Sol (Sol stays). */
+/** Each remake uses the next model up: Luna → Haiku → Terra → Sonnet → Sol (Sol stays). */
 export function nextArcadeModel(level: string): ArcadeLevel {
   const i = LADDER.indexOf(level as ArcadeLevel);
-  return LADDER[Math.min(LADDER.length - 1, i < 0 ? 2 : i + 1)];
+  return LADDER[Math.min(LADDER.length - 1, i < 0 ? 3 : i + 1)];
 }
 
 // v: 2 = this console has spr() / grad() / painted art (older app versions get the old prompt).

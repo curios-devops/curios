@@ -21,9 +21,10 @@ describe('arcade model by perceived difficulty', () => {
 describe('remake uses a stronger model', () => {
   // The player didn't like the game: the remake must not run on the same model again,
   // and there is nothing above Sol.
-  it('moves Luna → Haiku → Sonnet → Sol and stays on Sol', () => {
+  it('moves Luna → Haiku → Terra → Sonnet → Sol and stays on Sol', () => {
     expect(nextArcadeModel('luna')).toBe('haiku');
-    expect(nextArcadeModel('haiku')).toBe('sonnet');
+    expect(nextArcadeModel('haiku')).toBe('terra');
+    expect(nextArcadeModel('terra')).toBe('sonnet');
     expect(nextArcadeModel('sonnet')).toBe('sol');
     expect(nextArcadeModel('sol')).toBe('sol');
   });
