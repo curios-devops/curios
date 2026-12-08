@@ -19,7 +19,7 @@ import { parseMapStream, type LineRec } from './mapStream';
 
 export const MAP_ICONS = ['food', 'coffee', 'bar', 'wine', 'museum', 'landmark', 'park', 'beach', 'shopping', 'nightlife', 'hotel', 'music', 'art', 'view', 'hiking', 'family', 'market', 'church', 'castle', 'island', 'surf', 'train', 'ferry', 'home', 'school', 'star'] as const;
 
-export type MapView = 'areas' | 'nearby' | 'places';
+export type MapView = 'areas' | 'nearby' | 'places' | 'route';
 
 export interface Frame {
   view: MapView;
@@ -31,6 +31,8 @@ export interface Frame {
   cuisine: string;
   hoursAhead: number;
   radiusM: number;
+  /** Route questions: the named start; '' = where the reader is. */
+  from: string;
 }
 
 export interface MapArea { name: string; center: LngLat; radiusM: number; icon: string; note: string; corners: LngLat[]; complete: boolean; color: number }
@@ -73,6 +75,8 @@ export interface MapTurn {
   error: string;
   /** The area this details turn zooms into (tap). */
   parentArea?: string;
+  /** Route questions: where the route starts (the reader, or the place they named). */
+  origin?: LngLat | null;
 }
 
 export interface MapContext { language: string; previous?: { title: string; place: string } }
@@ -96,7 +100,7 @@ function parseFrame(text: string, query: string): Frame {
   } catch {
     logger.warn('[Maps] frame JSON unreadable', { text: text.slice(0, 200) });
   }
-  const view = j.view === 'nearby' || j.view === 'places' ? j.view : 'areas';
+  const view = j.view === 'nearby' || j.view === 'places' || j.view === 'route' ? j.view : 'areas';
   const osm = typeof j.osm === 'string' && /^[a-z_]+=[a-z_]+$/.test(j.osm) ? j.osm : '';
   return {
     view: view === 'nearby' && !osm ? 'places' : view,
@@ -108,14 +112,16 @@ function parseFrame(text: string, query: string): Frame {
     cuisine: String(j.cuisine ?? '').slice(0, 30),
     hoursAhead: Math.min(Math.max(Number(j.hours_ahead) || 0, 0), 72),
     radiusM: Math.min(Math.max(Number(j.radius_m) || 1200, 300), 5000),
+    from: String(j.from ?? '').slice(0, 120),
   };
 }
 
 async function frameQuestion(query: string, ctx: MapContext, me: ReaderPosition): Promise<Frame> {
   const t = now();
   const prompt = `You frame a map that answers a question. Reply with one JSON object only, no prose:
-{"view":"areas|nearby|places","title":"…","place":"…","bbox":[west,south,east,north],"near_me":false,"osm":"","cuisine":"","hours_ahead":0,"radius_m":1200}
+{"view":"areas|nearby|places|route","title":"…","place":"…","bbox":[west,south,east,north],"near_me":false,"osm":"","cuisine":"","hours_ahead":0,"radius_m":1200,"from":""}
 
+- view "route": the question asks how to get, go or walk to ONE specific destination, the way or directions there ("¿cómo llego a la Sagrada Familia?", "how do I get to JFK from Times Square", "ruta al Camp Nou"). place: the destination, geocodable with its city and country (the reader's city when the question doesn't name one). from: the start only when the question names one, else "" (= where the reader is). title: the destination in 1–4 words.
 - view "nearby": the reader wants businesses or amenities around them or around a named spot (restaurants, cafes, bars, pharmacies, supermarkets, ATMs…), often "open now / later". Set osm to the closest OpenStreetMap tag from: ${OSM_KINDS}. cuisine: one word if asked (sushi, pizza, vegan…), else "".
 - view "areas" (the default for discovering a city, region or country): what to see or do, where to stay, live or eat, which neighbourhoods, islands, regions, a trip or road trip. The answer is a set of zones.
 - view "places": only when the question asks for one specific kind of named spot within a small place (the best museums in the Louvre area, beaches in Kauai, viewpoints in Lisbon's Alfama).
@@ -260,7 +266,7 @@ export async function runMapTurn(query: string, opts: RunOptions): Promise<MapTu
     if (opts.zoom) {
       const parent = opts.zoom.parent;
       me = parent.me ?? { at: null, precise: false, city: '', country: '' };
-      frame = { view: 'places', title: opts.zoom.area.toUpperCase(), place: parent.place, bbox: opts.zoom.box, nearMe: false, osm: '', cuisine: '', hoursAhead: 0, radiusM: 1200 };
+      frame = { view: 'places', title: opts.zoom.area.toUpperCase(), place: parent.place, bbox: opts.zoom.box, nearMe: false, osm: '', cuisine: '', hoursAhead: 0, radiusM: 1200, from: '' };
       box = opts.zoom.box;
       emit({ view: 'places', title: frame.title, place: parent.place, bbox: box, me, weather: parent.weather, phase: 'searching' });
     } else {
@@ -274,11 +280,26 @@ export async function runMapTurn(query: string, opts: RunOptions): Promise<MapTu
       if (frame.view === 'nearby' && me.precise && (!frame.place || ownCity)) frame = { ...frame, nearMe: true, place: '' };
       if (frame.view === 'nearby' && !frame.place && !me.at) throw new Error('location');
       emit({ view: frame.view, title: frame.title, place: frame.place, me, phase: 'searching', bbox: frame.bbox });
-      box = await groundBox(frame, me);
+      // A route is framed by its two ends below, not by an area.
+      box = frame.view === 'route' ? frame.bbox ?? bboxAround(me.at ?? [0, 0], 4000) : await groundBox(frame, me);
       if (!box) throw new Error('place');
       emit({ bbox: box });
     }
     if (opts.signal?.aborted) return turn;
+
+    // How do I get there: the destination on the map and where the route starts; the page opens
+    // the destination's card, which finds the routes (Mapbox, and the city's transit) and draws one.
+    if (frame.view === 'route') {
+      const start = frame.from ? (await geocode(frame.from, { near: me.at ?? undefined, limit: 1 }))[0]?.at ?? null : (await readerPosition(true)).at;
+      if (!start) throw new Error('location');
+      const [hit] = await geocode(frame.place, { near: start, limit: 1 });
+      if (!hit) throw new Error('place');
+      const dest: MapPlace = { id: `route:${hit.at.join(',')}`, name: hit.name || frame.title, at: hit.at, icon: 'star', kind: hit.kind, note: '', color: 0 };
+      const pts = [start, hit.at];
+      const fit: BBox = [Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1]), Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])];
+      emit({ places: [dest], origin: start, bbox: fit, phase: 'done' });
+      return turn;
+    }
 
     const center = centroid([[box[0], box[1]], [box[2], box[3]]]);
     const weather = opts.zoom ? opts.zoom.parent.weather : await weatherAt(frame.view === 'nearby' && me.at ? me.at : center, frame.hoursAhead);

@@ -292,12 +292,12 @@ export default function CharacterResults() {
       const late = moment.late();
       return late ? { first: false, text: late } : undefined;
     };
-    const context = { model, sources, language: decision.then((d) => answerLanguage(d.language, autoDetect, currentLanguage?.code)), opening };
+    const context = { model, sources, language: decision.then((d) => answerLanguage(d.language, currentLanguage?.code)), opening };
     if (who.body === 'full') return { kind: 'full', turn: prepareFullTurn(q, who.preset, history, productRef.current, context) };
     const answer = speakAnswer({ question: q, name: who.preset.name, history, locale: locale(), onSpeech: (t) => queue.push(t), ...context })
       .then((r) => { queue.end(); return r; });
     return { kind: 'half', queue, answer };
-  }, [t, session?.user, autoDetect, currentLanguage?.code]);
+  }, [t, session?.user, currentLanguage?.code]);
 
   /** Hand a prepared answer to the live engine, then record the turn. */
   const deliver = useCallback(async (p: Prepared) => {

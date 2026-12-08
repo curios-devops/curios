@@ -21,7 +21,7 @@ import { useTheme } from '../../../components/theme/ThemeContext';
 import { appSettings } from '../../../config/appSettings';
 import { streamLLMText } from '../../search/providers/llmProvider.ts';
 import { ARCGIS_KEY, MAPBOX_TOKEN, MAP_STYLE_URL, areaColor, basemapConfig, setSatellite, setStreetLabels } from '../mapStyle';
-import { MODE_ORDER, TRAVEL_MODES, fetchRoute, formatDuration, type Route, type TravelMode } from '../directions';
+import { MODE_ORDER, TRAVEL_MODES, fetchRoute, formatDuration, likelyRoute, type Route, type TravelMode } from '../directions';
 import { transitRoute } from '../cities';
 import { runMapTurn, type MapPlace, type MapTurn } from '../mapsAgent';
 import { answerParts } from '../mapStream';
@@ -93,10 +93,11 @@ export default function MapsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { currentLanguage } = useLanguage();
+  const { answerLanguage } = useLanguage();
   const themeKey = useThemeKey();
   const query = useMemo(() => new URLSearchParams(location.search).get('q')?.trim() ?? '', [location.search]);
-  const language = `${currentLanguage.name ?? currentLanguage.code} (${currentLanguage.code})`;
+  // The question's language (answers follow it whatever the interface language is).
+  const language = `${new Intl.DisplayNames(['en'], { type: 'language' }).of(answerLanguage) ?? answerLanguage} (${answerLanguage})`;
 
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -412,6 +413,14 @@ export default function MapsPage() {
   }, [map, view, detail, shapes, vw, vh, map?.getZoom(), map?.getCenter().lng, map?.getCenter().lat]);
 
   const meAt = myAt ?? (view?.me?.precise && view.me.at ? view.me.at : null);
+  // "How do I get there": the destination's card opens by itself, routed from the turn's start.
+  const routeTurn = turn?.view === 'route' && turn.phase === 'done' && turn.places[0] ? turn : null;
+  const openedRoute = useRef<MapTurn | null>(null);
+  useEffect(() => {
+    if (!routeTurn || openedRoute.current === routeTurn) return;
+    openedRoute.current = routeTurn;
+    setSheet({ place: routeTurn.places[0], area: '' });
+  }, [routeTurn]);
   const me = meAt && map ? map.project(meAt as [number, number]) : null;
   const bearing = map?.getBearing() ?? 0;
   const pitched = (map?.getPitch() ?? 0) > 5;
@@ -545,14 +554,16 @@ export default function MapsPage() {
       </div>
 
       {sheet && <PlaceSheet place={sheet.place} area={sheet.area} query={view?.query ?? ''} placeName={view?.place ?? ''} language={language} targetTime={view?.targetTime ?? ''}
-        from={meAt} findMe={findMe} route={route} onRoute={showRoute} onClose={() => setSheet(null)} />}
+        from={routeTurn?.origin ?? meAt} findMe={findMe} route={route} onRoute={showRoute} autoRoute={!!routeTurn} onClose={() => setSheet(null)} />}
     </div>
   );
 }
 
-function PlaceSheet({ place, area, query, placeName, language, targetTime, from, findMe, route, onRoute, onClose }: {
+function PlaceSheet({ place, area, query, placeName, language, targetTime, from, findMe, route, onRoute, autoRoute = false, onClose }: {
   place: MapPlace; area: string; query: string; placeName: string; language: string; targetTime: string;
-  from: LngLat | null; findMe: () => Promise<LngLat | null>; route: Route | null; onRoute: (r: Route | null) => void; onClose: () => void;
+  from: LngLat | null; findMe: () => Promise<LngLat | null>; route: Route | null; onRoute: (r: Route | null) => void;
+  /** A "how do I get there" question: draw the likeliest route at once. */
+  autoRoute?: boolean; onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [more, setMore] = useState('');
@@ -580,11 +591,13 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
     const transit = transitRoute(origin, place.at, signal);
     const found = await Promise.all(TRAVEL_MODES.map((m) => fetchRoute(m, origin, place.at, signal)));
     if (signal?.aborted) return;
-    setRoutes(found.filter((r): r is Route => r !== null));
+    const ok = found.filter((r): r is Route => r !== null);
+    setRoutes(ok);
     setRouting(false);
+    if (autoRoute) onRoute(likelyRoute(ok));
     const tr = await transit;
     if (tr && !signal?.aborted) setRoutes((rs) => [...(rs ?? []), tr].sort(byMode));
-  }, [place.at]);
+  }, [place.at, autoRoute, onRoute]);
   const fromKey = from ? from.join(',') : '';
   useEffect(() => {
     setRoutes(null);
@@ -671,3 +684,4 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
     </div>
   );
 }
+

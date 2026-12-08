@@ -1,6 +1,6 @@
 import type { PricePromo } from '../pricePromo';
-import SantaSleigh from './SantaSleigh';
+import SantaSleigh, { FLIGHT_S } from './SantaSleigh';
 
-// Santa crosses the 2.6 s flight's middle — right over the price — at 1.3 s.
-const promo: PricePromo = { Animation: SantaSleigh, dropAtMs: 1300 };
+// Santa is right over the price at the middle of his flight.
+const promo: PricePromo = { Animation: SantaSleigh, dropAtMs: (FLIGHT_S * 1000) / 2 };
 export default promo;

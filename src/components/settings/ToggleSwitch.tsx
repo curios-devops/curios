@@ -37,3 +37,26 @@ export default function ToggleSwitch({ checked, onChange, disabled = false }: To
     </div>
   );
 }
+/**
+ * The one format for an on/off setting beside a heading: optional name, the switch, then On/Off,
+ * all in the same size and colour (Settings and the guest settings window, which is compact).
+ */
+export function LabeledSwitch({ label, checked, onChange, title, compact = false }: {
+  label?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  title?: string;
+  compact?: boolean;
+}) {
+  return (
+    <label
+      className={`flex items-center ${compact ? 'gap-1.5 text-xs' : 'gap-2 text-sm'} font-medium cursor-pointer`}
+      style={{ color: 'var(--ui-text-secondary)' }}
+      title={title}
+    >
+      {label}
+      <ToggleSwitch checked={checked} onChange={onChange} />
+      <span className="w-6">{checked ? 'On' : 'Off'}</span>
+    </label>
+  );
+}

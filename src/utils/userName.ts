@@ -9,7 +9,9 @@ import type { User } from '@supabase/supabase-js';
 export function getUserDisplayName(user?: User | null): string | null {
   if (!user) return null;
   const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
-  const nameFields = ['full_name', 'name', 'display_name', 'user_name', 'preferred_username'];
+  // display_name first: it is the name set in Settings → Account, which Google never sends, so it
+  // survives the next Google sign-in (that one rewrites full_name / name).
+  const nameFields = ['display_name', 'full_name', 'name', 'user_name', 'preferred_username'];
 
   for (const field of nameFields) {
     const value = metadata[field];
@@ -29,3 +31,6 @@ export function getUserFirstName(user?: User | null): string | null {
   if (!full) return null;
   return full.split(/\s+/)[0];
 }
+
+/** Fired on window when Settings → Account saves a new photo (detail: { avatarUrl }). */
+export const PROFILE_UPDATED_EVENT = 'curios:profile-updated';

@@ -286,43 +286,67 @@ html[data-theme='light'] .home-composer:focus-within::after { opacity: 0.75; }
 }
 /* Space: twinkling stars and one Christmas star instead of the snow (ChristmasStars.tsx). */
 .christmas-stars {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 40vh; /* ChristmasStars sets it: down to the top of the question box */
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
   color: var(--ui-text-primary);
 }
-.christmas-stars span {
+/* Small stars: fade in, shine, fade out; ChristmasStars moves each one while it's dark. */
+.christmas-stars > span {
   position: absolute;
   border-radius: 9999px;
   background: currentColor;
-  opacity: 0.5;
-  animation: star-twinkle ease-in-out infinite;
+  opacity: 0;
+  animation: star-blink ease-in-out infinite;
 }
-@keyframes star-twinkle {
-  0%, 100% { opacity: 0.12; }
-  50% { opacity: 0.75; }
+@keyframes star-blink {
+  0%, 100% { opacity: 0; }
+  50% { opacity: var(--peak, 0.7); }
 }
 .christmas-stars__star {
   position: absolute;
-  top: 13%;
-  left: 74%;
-  filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px color-mix(in srgb, currentColor 45%, transparent));
+  top: 36%;
+  left: 82%;
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 16px color-mix(in srgb, currentColor 50%, transparent));
   animation: star-glow 4.5s ease-in-out infinite;
 }
+.christmas-stars__star svg { position: relative; display: block; }
+/* Its halo swells and fades with the glow, so the big star reads from afar. */
+.christmas-stars__halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150px;
+  height: 150px;
+  margin: -75px 0 0 -75px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, color-mix(in srgb, currentColor 55%, transparent) 0%, color-mix(in srgb, currentColor 14%, transparent) 30%, transparent 68%);
+  animation: star-halo 4.5s ease-in-out infinite;
+}
 @keyframes star-glow {
-  0%, 100% { opacity: 0.55; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.06); }
+  0%, 100% { opacity: 0.6; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+@keyframes star-halo {
+  0%, 100% { opacity: 0.3; transform: scale(0.5); }
+  50% { opacity: 0.9; transform: scale(1.4); }
 }
 @media (max-width: 639px) {
-  .christmas-stars__star { top: 9%; left: 78%; }
+  .christmas-stars__star { top: 30%; left: 84%; }
 }
 /* The hat settles once, as if it had just been put on. */
 .logo-hat { animation: hat-on 900ms cubic-bezier(.2,.9,.3,1.3) 500ms both; }
 @keyframes hat-on { from { opacity: 0; translate: 0 -60px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
   .christmas-snow { display: none; }
-  .christmas-stars span, .christmas-stars__star { animation: none; }
+  .christmas-stars > span { animation: none; opacity: 0.5; }
+  .christmas-stars__star, .christmas-stars__halo { animation: none; }
   .logo-hat { animation: none; }
 }

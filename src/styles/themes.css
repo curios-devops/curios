@@ -106,6 +106,73 @@ html[data-accent="modern"][data-theme="dark"] .home-title {
 html[data-accent="modern"][data-theme="dark"] .home-title__greeting { color: #FFFFFF; }
 html[data-accent="modern"][data-theme="light"] { --home-question-color: var(--accent-primary); }
 
+/* Sky — cofounder.co. Their warm off-white page (#F5F5F2), near-black ink (#171717), hairline
+   borders and calm, regular-weight headlines (their Neoris; Instrument Sans here, a free cousin).
+   On Home the sky comes down as pixels: blue and cream tiles dissolving into the page, after the
+   pixel band where their sky meets the page. Night: the same sky after dark. */
+html[data-accent="sky"] {
+  --gray-50: 245 245 242;   /* #F5F5F2 page (day) */
+  --gray-100: 236 236 231;
+  --gray-200: 227 227 222;  /* #E3E3DE line (day) */
+  --gray-300: 204 204 197;
+  --gray-400: 142 160 184;  /* #8EA0B8 muted (night) */
+  --gray-500: 102 102 95;   /* #66665F muted (day) */
+  --gray-600: 74 74 69;
+  --gray-700: 29 48 80;     /* #1D3050 line (night) */
+  --gray-800: 23 37 62;
+  --gray-900: 23 23 23;     /* #171717 ink (day) */
+  --gray-950: 10 20 36;     /* #0A1424 night */
+  --night-950: 10 20 36;
+  --night-900: 10 20 36;    /* page = #0A1424 */
+  --night-850: 17 31 54;    /* #111F36 card */
+  --night-800: 23 39 66;
+  --night-750: 26 44 74;
+  --night-700: 29 48 80;    /* #1D3050 */
+  --radius-lg: 8px;         /* their buttons */
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --font-display: 'Instrument Sans', 'Inter', system-ui, sans-serif;
+  --font-label: 'Instrument Sans', 'Inter', system-ui, sans-serif;
+  --label-size: 12px;
+  --label-weight: 500;
+  --label-tracking: 0.02em;
+  --font-ui: 'Instrument Sans', 'Inter', system-ui, sans-serif;
+  --home-title-size: clamp(32px, 5.6vw, 54px);
+  --home-title-weight: 400;
+  --home-title-tracking: -0.02em;
+  --home-title-leading: 1.08;
+  --home-question-color: var(--accent-primary);
+  --home-glow-a: #4A8FE0;
+  --home-glow-b: #9CC6F2;
+}
+html[data-accent="sky"] :is(h1, h2, h3).font-bricolage { font-weight: 400; letter-spacing: -0.02em; }
+/* The sky of pixels: flat square tiles, sky blue at the top; going down, more and more of them
+   (each at its own random height, --r) turn into the page's cream, so the sky dissolves into the
+   page in pixels. --y and --r come from HomeTiles. The centre stays faint for the headline. */
+html[data-accent="sky"] .home-tiles {
+  --sky-hi: #4A8FE0;
+  --sky-lo: #9CC6F2;
+  background: var(--ui-bg-primary);
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0, #000 30%, rgb(0 0 0 / 0.5) 55%, transparent 80%),
+    linear-gradient(to right, #000 0, rgb(0 0 0 / 0.7) 20%, rgb(0 0 0 / 0.12) 50%, rgb(0 0 0 / 0.7) 80%, #000 100%);
+  mask-image:
+    linear-gradient(to bottom, #000 0, #000 30%, rgb(0 0 0 / 0.5) 55%, transparent 80%),
+    linear-gradient(to right, #000 0, rgb(0 0 0 / 0.7) 20%, rgb(0 0 0 / 0.12) 50%, rgb(0 0 0 / 0.7) 80%, #000 100%);
+}
+html[data-accent="sky"] .home-tile {
+  width: calc(var(--tile, 56px) + 1px);
+  height: calc(var(--tile, 56px) + 1px);
+  border-radius: 0;
+  background: color-mix(in srgb,
+    var(--ui-bg-primary) clamp(0%, (var(--y, 0) * 1.7 - var(--r, 0.5)) * 1000%, 100%),
+    color-mix(in srgb, var(--sky-hi), var(--sky-lo) calc(var(--y, 0) * 120% + var(--r, 0.5) * 25%)));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) calc(var(--l, 0) * 70%), transparent),
+    0 calc(var(--l, 0) * 14px) calc(var(--l, 0) * 24px) calc(var(--l, 0) * -6px) rgb(10 40 90 / 0.35);
+}
+html[data-accent="sky"][data-theme="dark"] .home-tiles { --sky-hi: #0F2C5C; --sky-lo: #1F4E8C; }
+
 /* System — marked.dev. Plain black or white (follows the device), Inter medium, white pills. */
 html[data-accent="system"] {
   --gray-50: 250 250 250;
@@ -145,9 +212,32 @@ html[data-accent="system"] :is(h1, h2, h3).font-bricolage { font-weight: 600; le
 html[data-accent="system"] { --home-glow-a: var(--ui-text-primary); --home-glow-b: var(--ui-text-muted); }
 
 /* ── Theme picker (poffle.app): one card per theme ───────────────────────────────────────────── */
-.theme-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.theme-picker--compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-@media (min-width: 520px) { .theme-picker:not(.theme-picker--compact) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* The picker is a roulette on one line (ThemePicker.tsx): cards slide sideways and snap to the
+   middle; --d (0 in the middle, 1 at the edges) shrinks and fades the ones away from it. */
+.theme-roulette { display: flex; align-items: center; gap: 4px; }
+.theme-roulette__arrow {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px;
+  color: var(--ui-text-muted); transition: color 0.15s ease, background-color 0.15s ease;
+}
+.theme-roulette__arrow:hover { color: var(--ui-text-primary); background: color-mix(in srgb, var(--ui-text-primary) 6%, transparent); }
+.theme-picker {
+  position: relative; flex: 1; min-width: 0; display: flex; gap: 10px;
+  overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Room so the first and last cards can sit in the middle too. */
+  padding: 8px calc(50% - 46px) 4px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+}
+.theme-picker::-webkit-scrollbar { display: none; }
+.theme-picker .theme-card {
+  flex: none; width: 92px; scroll-snap-align: center;
+  transform: scale(calc(1 - var(--d, 0) * 0.2));
+  opacity: calc(1 - var(--d, 0) * 0.55);
+  transition: transform 0.12s linear, opacity 0.12s linear;
+}
+.theme-roulette--compact .theme-picker { gap: 8px; padding-inline: calc(50% - 38px); }
+.theme-roulette--compact .theme-picker .theme-card { width: 76px; }
 .theme-card {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 0; background: none; border: 0; cursor: pointer;
@@ -181,7 +271,7 @@ html[data-accent="modern"] .theme-menu { animation: theme-menu-spring 0.42s cubi
 }
 @media (prefers-reduced-motion: reduce) {
   .theme-menu, html[data-accent="modern"] .theme-menu { animation: none; }
-  .theme-card__thumb { transition: none; }
+  .theme-card__thumb, .theme-picker .theme-card { transition: none; }
 }
 
 /* Nebula — singularityhub.com + upcomers.com. Light: true white, black ink, Singularity violet.

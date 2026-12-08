@@ -10,8 +10,11 @@ type LanguageContextType = {
   /** Auto Detect (default on): the interface follows the language of each question. */
   autoDetect: boolean;
   setAutoDetect: (on: boolean) => void;
-  /** A question's detected language: switches the interface to it when Auto Detect is on. */
+  /** A question's detected language (null when unknown): answers use it; the interface switches
+   *  to it only when Auto Detect is on. */
   followQuestion: (code: string | null) => void;
+  /** The language to answer in: the last question's language, else the interface language. */
+  answerLanguage: string;
 };
 
 const AUTO_DETECT_KEY = 'languageAutoDetect';
@@ -35,6 +38,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [autoDetect, setAutoDetectState] = useState(() => {
     try { return localStorage.getItem(AUTO_DETECT_KEY) !== 'off'; } catch { return true; }
   });
+  const [questionLanguage, setQuestionLanguage] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchLanguage = async () => {
@@ -51,12 +55,17 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         try {
           const { data, error } = await supabase
             .from('profiles')
-            .select('language')
+            .select('language, language_auto_detect')
             .eq('id', session.user.id)
             .single();
 
           if (!error && data?.language) {
             profileLanguage = data.language;
+          }
+          // Auto Detect is remembered per account (free and Pro), on every device.
+          if (!error && typeof data?.language_auto_detect === 'boolean') {
+            setAutoDetectState(data.language_auto_detect);
+            try { localStorage.setItem(AUTO_DETECT_KEY, data.language_auto_detect ? 'on' : 'off'); } catch { /* storage blocked */ }
           }
         } catch (error) {
           // Silently ignore if language column doesn't exist
@@ -133,22 +142,30 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const setAutoDetect = (on: boolean) => {
     setAutoDetectState(on);
     try { localStorage.setItem(AUTO_DETECT_KEY, on ? 'on' : 'off'); } catch { /* storage blocked */ }
-  };
-
-  const followQuestion = (code: string | null) => {
-    if (!autoDetect || !code || code === currentLanguage.code) return;
-    const lang = languages.find((l) => l.code === code);
-    if (lang) {
-      setCurrentLanguage(lang);
-      noteSearchLanguage(lang.code); // searches started next use it right away
+    if (session?.user) {
+      supabase.from('profiles').update({ language_auto_detect: on }).eq('id', session.user.id)
+        .then(({ error }) => { if (error) console.debug('Failed to save Auto Detect:', error); });
     }
   };
+
+  // Every question: answers follow its language whatever the setting (an English question gets
+  // an English answer in a Spanish interface); the interface follows it only with Auto Detect on.
+  const followQuestion = (code: string | null) => {
+    const short = code ? code.toLowerCase().split('-')[0] : null;
+    setQuestionLanguage(short);
+    if (!short) return;
+    noteSearchLanguage(short); // searches started next use it right away
+    if (!autoDetect || short === currentLanguage.code) return;
+    const lang = languages.find((l) => l.code === short);
+    if (lang) setCurrentLanguage(lang);
+  };
+  const answerLanguage = questionLanguage ?? currentLanguage.code;
 
   // Optionally, show a loading spinner or fallback while language is loading
   if (languageLoading) return null;
 
   return (
-    <LanguageContext.Provider value={{ currentLanguage, setLanguage, autoDetect, setAutoDetect, followQuestion }}>
+    <LanguageContext.Provider value={{ currentLanguage, setLanguage, autoDetect, setAutoDetect, followQuestion, answerLanguage }}>
       {children}
     </LanguageContext.Provider>
   );

@@ -1,23 +1,31 @@
-// Christmas 2026 promo: a tiny Santa in his sleigh, pulled by two reindeer, flies
-// once across the pricing window just under the Premium price, left to right, with a gentle bob,
-// then is gone. The price drops as he passes over it (index.tsx, dropAtMs). Flat shapes only.
-// Not shown with reduced motion.
+// Christmas 2026 promo: Santa in his sleigh, pulled by two reindeer, rises once across the
+// pricing window, from low on the left, over the Premium price, to high on the right, with a gentle
+// bob and sleigh bells (sleighBells.ts), then is gone. The prices halve as he passes over them
+// (index.tsx, dropAtMs). Flat shapes only. Not shown, and silent, with reduced motion.
+import { useEffect } from 'react';
+import { playSleighBells } from './sleighBells';
+
+/** The flight, in seconds; index.tsx drops the price at its middle. */
+export const FLIGHT_S = 4.4;
 
 export default function SantaSleigh() {
+  useEffect(() => playSleighBells(FLIGHT_S), []);
   return (
     <div aria-hidden className="santa-flight pointer-events-none absolute left-1/2 top-full mt-1 z-10">
       <style>{`
-        .santa-flight { animation: santa-cross 2.6s linear both; }
-        .santa-flight svg { animation: santa-bob 0.65s ease-in-out infinite alternate; }
+        .santa-flight { animation: santa-cross ${FLIGHT_S}s cubic-bezier(0.45, 0.1, 0.55, 0.9) both; }
+        .santa-flight svg { animation: santa-bob 0.8s ease-in-out infinite alternate; }
+        /* Rising: from under the price on the left, over it at the middle, up and out on the right. */
         @keyframes santa-cross {
-          from { transform: translateX(calc(-50vw - 112px)); }
-          96% { opacity: 1; }
-          to { transform: translateX(50vw); opacity: 0; }
+          from { transform: translate(calc(-50vw - 196px), 90px) rotate(-8deg); }
+          50% { transform: translate(-98px, -44px) rotate(-8deg); }
+          94% { opacity: 1; }
+          to { transform: translate(50vw, -190px) rotate(-10deg); opacity: 0; }
         }
-        @keyframes santa-bob { from { translate: 0 -3px; } to { translate: 0 3px; } }
+        @keyframes santa-bob { from { translate: 0 -4px; } to { translate: 0 4px; } }
         @media (prefers-reduced-motion: reduce) { .santa-flight { display: none; } }
       `}</style>
-      <svg width="112" height="30" viewBox="0 0 112 30">
+      <svg width="196" height="53" viewBox="0 0 112 30">
         {/* Reins from the sleigh to the reindeer. */}
         <path d="M30 15 L62 13 L90 11" fill="none" stroke="#8A5A2B" strokeWidth="1" />
         {/* Sleigh: red body on a gold runner. */}

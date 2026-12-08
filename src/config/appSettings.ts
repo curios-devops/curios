@@ -63,7 +63,7 @@ export interface AppSettings {
   // tag above them, the struck-through regular monthly price and the yearly note. Empty hides.
   /** The credit pack shown under the plans (Stripe price: the pack's one-time price). */
   creditPack: { price: string; regular: string; credits: number };
-  pricingPromo: { label: string; style: 'band' | 'garland'; regularMonthly: string; monthly: string; yearly: string; yearlyNote: string };
+  pricingPromo: { label: string; style: 'band' | 'garland'; regularMonthly: string; regularYearly: string; monthly: string; yearly: string; yearlyNote: string };
   // AI models. Questions are rated easy/normal/complex → luna/sol/astra (see MODELS
   // in app-settings.md); router OFF = always sol.
   models: {
@@ -249,6 +249,7 @@ export const appSettings: AppSettings = {
     label: cfg.PROMO_LABEL === 'OFF' ? '' : cfg.PROMO_LABEL || '',
     style: (cfg.PROMO_STYLE || '').trim().toUpperCase() === 'GARLAND' ? 'garland' : 'band',
     regularMonthly: cfg.PROMO_REGULAR_MONTHLY === 'OFF' ? '' : cfg.PROMO_REGULAR_MONTHLY || '',
+    regularYearly: cfg.PROMO_REGULAR_YEARLY === 'OFF' ? '' : cfg.PROMO_REGULAR_YEARLY || '',
     monthly: cfg.PRICE_MONTHLY || '$1',
     yearly: cfg.PRICE_YEARLY || '$10',
     yearlyNote: cfg.PROMO_YEARLY_NOTE === 'OFF' ? '' : cfg.PROMO_YEARLY_NOTE || '',

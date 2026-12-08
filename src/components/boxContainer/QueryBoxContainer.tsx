@@ -133,10 +133,10 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
 
     // Regular search is free and open for all users — no quota gating.
 
-    // Auto Detect: the question's language. Auto mode's routing call answers it; any other
-    // route asks Decisions now, in parallel with the work below.
+    // The question's language (answers use it; with Auto Detect on, the interface too). Auto
+    // mode's routing call answers it; any other route asks Decisions now, in parallel.
     const routedByDecisions = selectedMode === 'auto' && !hasImages && !isMovieQuery(trimmedQuery);
-    const languageCheck = autoDetect && trimmedQuery && !routedByDecisions ? detectLanguage(trimmedQuery) : null;
+    const languageCheck = trimmedQuery && !routedByDecisions ? detectLanguage(trimmedQuery) : null;
     let questionLanguage: string | null = null;
 
     // Ask your file: photos and documents go to the private ask-files bucket; Search reads

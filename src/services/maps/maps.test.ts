@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { blob, distanceM, formatDistance, growToMin, pointInPolygon, separate, centroid, smooth, validBbox, walkMinutes, type LngLat } from './geometry';
 import { isOpenAt, parseOpeningHours, periodsToSpec, placeTime, type HoursPeriod } from './openingHours';
 import { layoutLabels, totalOverlap, type LabelIn } from './labels';
 import { answerParts, parseMapStream } from './mapStream';
-import { formatDuration, routeFrom } from './directions';
+import { fetchRoute, formatDuration, likelyRoute, routeFrom, type Route } from './directions';
 
 // A Wednesday, 2026-12-02, at a wall-clock time.
 const wed = (h: number, m = 0) => new Date(2026, 11, 2, h, m);
@@ -143,5 +143,39 @@ describe('routes (only what Mapbox Directions actually has)', () => {
   it('reads durations the way a person says them', () => {
     expect(formatDuration(485)).toBe('8 min');
     expect(formatDuration(3900)).toBe('1 h 05 min');
+  });
+});
+
+describe('"how do I get there" shows the route people would take first', () => {
+  const r = (mode: Route['mode'], min: number): Route => ({ mode, durationS: min * 60, distanceM: 0, path: [] });
+  it('walks when the walk is short — nobody drives 10 minutes away', () => {
+    expect(likelyRoute([r('driving', 4), r('walking', 12), r('cycling', 5)])?.mode).toBe('walking');
+  });
+  it('drives when the walk is long', () => {
+    expect(likelyRoute([r('driving', 15), r('walking', 70)])?.mode).toBe('driving');
+  });
+  it('shows whatever exists when neither walking nor driving was found, and nothing when no route', () => {
+    expect(likelyRoute([r('cycling', 30)])?.mode).toBe('cycling');
+    expect(likelyRoute([])).toBeNull();
+  });
+});
+
+describe('routes survive a Mapbox outage (OSRM fallback)', () => {
+  const ok = { code: 'Ok', routes: [{ duration: 600, distance: 800, geometry: { coordinates: [[2.17, 41.38], [2.18, 41.40]] } }] };
+  const reply = (status: number, body: unknown = {}) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+  it('asks OSRM when Mapbox is down or blocked, so the route still shows', async () => {
+    const f = vi.fn().mockReturnValueOnce(reply(503)).mockReturnValueOnce(reply(200, ok));
+    vi.stubGlobal('fetch', f);
+    const r = await fetchRoute('walking', [2.17, 41.38], [2.18, 41.4]);
+    expect(f.mock.calls[1][0]).toContain('routing.openstreetmap.de/routed-foot/');
+    expect(r?.durationS).toBe(600);
+    vi.unstubAllGlobals();
+  });
+  it('does not ask OSRM when Mapbox says there is no route (422) — that mode just isn\'t offered', async () => {
+    const f = vi.fn().mockReturnValueOnce(reply(422));
+    vi.stubGlobal('fetch', f);
+    expect(await fetchRoute('walking', [2.17, 41.38], [-74, 40.7])).toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

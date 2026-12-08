@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase.ts';
 import { useTranslation } from '../../hooks/useTranslation.ts';
 import { useAccentColor } from '../../hooks/useAccentColor.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
-import { getUserDisplayName } from '../../utils/userName.ts';
+import { getUserDisplayName, PROFILE_UPDATED_EVENT } from '../../utils/userName.ts';
 import SidebarHelpMenu from './SidebarHelpMenu.tsx';
 import { sidebarRowClass, sidebarRowStyle, sidebarRowEnter, sidebarRowLeave } from './sidebarMenuRow.ts';
 import type { Session } from '@supabase/supabase-js';
@@ -70,6 +70,16 @@ export default function SidebarUserSection({ session, isPro, subLoading, isColla
     supabase.from('profiles').select('avatar_url').eq('id', session.user.id).maybeSingle()
       .then(({ data, error }) => { if (!error && data?.avatar_url) { setAvatarUrl(data.avatar_url); setAvatarBroken(false); } });
   }, [session.user.id]);
+
+  // A new photo from Settings → Account shows at once.
+  useEffect(() => {
+    const onUpdate = (e: Event) => {
+      const url = (e as CustomEvent<{ avatarUrl?: string }>).detail?.avatarUrl;
+      if (url) { setAvatarUrl(url); setAvatarBroken(false); }
+    };
+    window.addEventListener(PROFILE_UPDATED_EVENT, onUpdate);
+    return () => window.removeEventListener(PROFILE_UPDATED_EVENT, onUpdate);
+  }, []);
 
   const goSettings = () => navigate('/settings');
 

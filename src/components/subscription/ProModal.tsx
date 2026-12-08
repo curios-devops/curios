@@ -30,12 +30,13 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
   // The label may be a locale key too (promoChristmas).
   const promoLabel = promo.label ? t(promo.label as TranslationKey) : '';
   // Promo animation (src/promos/<name>/, optional): each time the window opens it plays over the
-  // price; the regular monthly price shows until it drops to the promo one. Yearly has no real
-  // regular price, so it never shows one.
+  // price; the regular price (monthly, and yearly when PROMO_REGULAR_YEARLY is set) shows until it
+  // drops to the promo one.
   const PromoAnimation = pricePromo?.Animation;
   const promoAnim = !!pricePromo && !!promoLabel && !!promo.regularMonthly
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [dropped, setDropped] = useState(!promoAnim);
+  const regular = selectedInterval === 'month' ? promo.regularMonthly : promo.regularYearly;
   useEffect(() => {
     if (!isOpen || !promoAnim) return;
     setDropped(false);
@@ -137,15 +138,15 @@ export default function ProModal({ isOpen, onClose, message }: ProModalProps) {
                 )}
                 <div className="relative flex items-center justify-center gap-2">
                   {promoAnim && PromoAnimation && <PromoAnimation />}
-                  {selectedInterval === 'month' && !dropped ? (
+                  {regular && !dropped ? (
                     <span className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                      {promo.regularMonthly}
+                      {regular}
                     </span>
                   ) : (
                   <>
-                  {selectedInterval === 'month' && promo.regularMonthly && (
+                  {regular && (
                     <span className={`text-xl line-through ${theme === 'dark' ? 'text-gray-500' : 'text-gray-400'}`}>
-                      {promo.regularMonthly}
+                      {regular}
                     </span>
                   )}
                   <span key={dropped ? 'promo' : 'plain'} className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'} ${promoAnim ? 'anim-callout' : ''}`}>

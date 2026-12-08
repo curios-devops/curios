@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import CreditsSetting from '../settings/CreditsSetting.tsx';
-import ToggleSwitch from '../settings/ToggleSwitch.tsx';
+import { LabeledSwitch } from '../settings/ToggleSwitch.tsx';
 import ThemePicker from '../theme/ThemePicker.tsx';
 import LanguageSelector from '../settings/LanguageSelector.tsx';
 import NarratorVoiceSelect from '../settings/NarratorVoiceSelect.tsx';
@@ -52,11 +52,7 @@ export default function GuestSettingsModal({ isOpen, onClose }: GuestSettingsMod
               <h3 className="text-sm font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('theme')}</h3>
               {/* Auto (light at sunrise, dark at sunset) belongs to Space. */}
               {accentColor === 'space' && (
-                <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer" style={{ color: 'var(--ui-text-secondary)' }}>
-                  Auto
-                  <ToggleSwitch checked={dayNightAuto} onChange={setDayNightAuto} />
-                  <span className="w-6">{dayNightAuto ? 'On' : 'Off'}</span>
-                </label>
+                <LabeledSwitch compact label="Auto" checked={dayNightAuto} onChange={setDayNightAuto} />
               )}
             </div>
             <p className="text-xs mt-1.5 leading-relaxed text-gray-500 dark:text-gray-400">{t('themeDesc')}</p>
@@ -69,15 +65,7 @@ export default function GuestSettingsModal({ isOpen, onClose }: GuestSettingsMod
           <div className="py-5">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('language')}</h3>
-              <label
-                className="flex items-center gap-1.5 text-xs font-medium cursor-pointer"
-                style={{ color: 'var(--ui-text-secondary)' }}
-                title={t('languageAutoTip')}
-              >
-                Auto Detect
-                <ToggleSwitch checked={autoDetect} onChange={setAutoDetect} />
-                <span className="w-6">{autoDetect ? 'On' : 'Off'}</span>
-              </label>
+              <LabeledSwitch compact label="Auto Detect" checked={autoDetect} onChange={setAutoDetect} title={t('languageAutoTip')} />
             </div>
             {!autoDetect && (
               <div className="mt-2 flex items-center justify-between gap-3">

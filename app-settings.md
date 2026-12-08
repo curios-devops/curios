@@ -24,8 +24,9 @@ THEME = DARK
 ```
 
 ### SEASON — seasonal look on the landing (welcome screen only)
-CHRISTMAS = green logo mark with a red centre and a Santa hat, light snowfall (in Space: twinkling
-stars and one Christmas star) and a quiet "Merry Christmas from Curios" greeting. It only shows from 1 December to 6 January,
+CHRISTMAS = green logo mark with a red centre and a Santa hat, light snowfall (in Space: tiny
+stars that shine and fade in ever-new spots above the question box, and one bigger Christmas star
+with a swelling halo) and a quiet "Merry Christmas from Curios" greeting. It only shows from 1 December to 6 January,
 so it can stay on; the rest of the app never changes. OFF = never. Default = OFF
 ```
 SEASON = CHRISTMAS
@@ -49,7 +50,8 @@ BANNER_TEXT = 🎄 Christmas Special — Pro 50% OFF · $5/month · $50/year
 ================= THEMES ======================================
 ===============================================================
 A theme is the accent color used everywhere (active buttons, links, labels,
-focus). Visitors can switch between the four themes in Settings; this picks the
+focus). Visitors can switch between the five themes in Settings (Space, Sky, Terra, Modern,
+System); this picks the
 one they start with.
 
 ### THEME_COLOR — default theme
@@ -226,26 +228,30 @@ PROMO_STYLE = GARLAND
 ```
 
 ### Promo animation over the price (no setting: a folder)
-While PROMO_LABEL and PROMO_REGULAR_MONTHLY are on, the pricing window opens on the regular monthly
+While PROMO_LABEL and PROMO_REGULAR_MONTHLY are on, the pricing window opens on the regular
 price and a small animation plays over the Premium price, then the price drops to the promo one.
-Each animation is a folder in `src/promos/` (today `christmas-santa`: Santa's sleigh crossing once).
-Delete the folder and the window just shows the promo price; drop in another folder to replace it.
+Each animation is a folder in `src/promos/` (today `christmas-santa`: Santa's sleigh rising across
+the window with sleigh bells, the prices halving as he passes). Delete the folder and the window just
+shows the promo price; drop in another folder to replace it.
 
 ### PROMO_REGULAR_MONTHLY — regular monthly price, shown struck through next to the price
-Monthly view only. Default = OFF · any price text (e.g. $10), or OFF
+Default = OFF · any price text (e.g. $10), or OFF
 Only claim a regular price that really exists in Stripe ($10/month "Monthly
 Subscription" does), otherwise the "50% off" isn't true.
 
-Why there's no struck-through price on the YEARLY view: there is no real regular
-yearly price (e.g. $100) to compare against, so yearly keeps its
-PROMO_YEARLY_NOTE and only shows PROMO_LABEL. To add one, first create
-that regular yearly price in Stripe, then ask for a PROMO_REGULAR_YEARLY setting.
-
-When the promo ends: set PROMO_LABEL = OFF, PROMO_REGULAR_MONTHLY = OFF and
-BANNER = OFF, point the Supabase secrets back to the regular prices and set
-PRICE_MONTHLY / PRICE_YEARLY to match — the checkout doesn't change from here.
+When the promo ends: set PROMO_LABEL = OFF, PROMO_REGULAR_MONTHLY = OFF,
+PROMO_REGULAR_YEARLY = OFF and BANNER = OFF, point the Supabase secrets back to the regular
+prices and set PRICE_MONTHLY / PRICE_YEARLY to match — the checkout doesn't change from here.
 ```
 PROMO_REGULAR_MONTHLY = $10
+```
+
+### PROMO_REGULAR_YEARLY — regular yearly price, shown struck through on the yearly view
+Default = OFF · any price text (e.g. $100), or OFF
+Same rule as the monthly one: Stripe has no $100 yearly price yet (only the $50 promo one), so
+create that regular yearly price in Stripe for the "50% off" to be literally true.
+```
+PROMO_REGULAR_YEARLY = $100
 ```
 
 ### PACK_PRICE / PACK_REGULAR / PACK_CREDITS — the credit pack under the plans

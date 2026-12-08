@@ -52,7 +52,7 @@ export default function StoriesResults() {
   const location = useLocation();
   const accent = useAccentColor();
   const { t } = useTranslation();
-  const { currentLanguage } = useLanguage();
+  const { answerLanguage } = useLanguage();
   const searchParams = new URLSearchParams(location.search);
   const query = searchParams.get('q') || '';
   const askedSection = searchParams.get('section') as MagazineSection | null;
@@ -65,7 +65,7 @@ export default function StoriesResults() {
   const section: MagazineSection | null = askedSection && (MAGAZINE_SECTIONS as readonly string[]).includes(askedSection)
     ? askedSection
     : plan?.sections[0] ?? null;
-  const storyKey = `magazine|${query}|${section}|${currentLanguage.code}${longRead ? '|long' : ''}`;
+  const storyKey = `magazine|${query}|${section}|${answerLanguage}${longRead ? '|long' : ''}`;
 
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<StoryResult | null>(null);
@@ -153,7 +153,7 @@ export default function StoriesResults() {
     storiesService.performStoryAnalysis(query, handleProgress, {
       section,
       location: city,
-      language: currentLanguage.code,
+      language: answerLanguage,
       model: longRead ? stepUp(baseModel) : baseModel,
       long: longRead,
     })
@@ -184,7 +184,7 @@ export default function StoriesResults() {
   // "Go deeper": Astra continues the story; the longer story replaces the cached one.
   const deepen = async () => {
     if (!result || !section) return;
-    const more = await storiesService.deepen(result, { section, location: city, language: currentLanguage.code });
+    const more = await storiesService.deepen(result, { section, location: city, language: answerLanguage });
     const next = { ...result, markdown_report: `${result.markdown_report}\n\n${more}`, deeper: undefined };
     setCached(storyKey, next);
     setResult(next);
