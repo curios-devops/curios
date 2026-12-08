@@ -4,5 +4,15 @@
   "charMoreMinutesGuest": "Registriere dich für mehr Gratisminuten jeden Tag und sprich weiter mit {name}.",
   "charMoreMinutesFree": "Deine Gratisminuten für heute sind aufgebraucht. Mit Pro hast du mehr Minuten mit {name}.",
   "charPickMore": "Mehr",
-  "charPickLess": "Weniger"
+  "charPickLess": "Weniger",
+  "charLimitGuest": "Das war deine Minute mit {name} für heute. Komm morgen wieder oder registriere dich kostenlos, um weiterzureden.",
+  "charLimitFree": "Du hast deine 3 Minuten mit {name} für heute genutzt. Upgrade für mehr Minuten jeden Tag.",
+  "charLimitPlus": "Du hast das Tageslimit deines Plans mit {name} erreicht. Komm morgen wieder – den Rest von Curios kannst du weiter nutzen.",
+  "charLimitSignUp": "Kostenlos registrieren",
+  "charLimitUpgrade": "Upgrade",
+  "charLimitKeepExploring": "Curios weiter entdecken",
+  "charEnglishOnly": "{name} spricht nur Englisch, deshalb antwortet {other}.",
+  "settingsAvatar": "Avatar",
+  "settingsAvatarDesc": "Wer mit dir spricht, wenn du mit Curios redest.",
+  "narratorSameAsAvatar": "Wie der Avatar"
 }

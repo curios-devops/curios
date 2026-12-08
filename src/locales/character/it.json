@@ -4,5 +4,15 @@
   "charMoreMinutesGuest": "Registrati per avere più minuti gratis ogni giorno e continuare a parlare con {name}.",
   "charMoreMinutesFree": "Hai usato i minuti gratis di oggi. Passa a Pro per più minuti con {name}.",
   "charPickMore": "Altri",
-  "charPickLess": "Meno"
+  "charPickLess": "Meno",
+  "charLimitGuest": "Questo era il tuo minuto di oggi con {name}. Torna domani o registrati gratis per continuare a parlare.",
+  "charLimitFree": "Hai usato i tuoi 3 minuti di oggi con {name}. Passa a un piano superiore per più minuti ogni giorno.",
+  "charLimitPlus": "Hai raggiunto il limite del tuo piano con {name} per oggi. Torna domani per continuare; il resto di Curios è tutto tuo.",
+  "charLimitSignUp": "Registrati gratis",
+  "charLimitUpgrade": "Passa a un piano superiore",
+  "charLimitKeepExploring": "Continua a esplorare Curios",
+  "charEnglishOnly": "{name} parla solo inglese, quindi risponde {other}.",
+  "settingsAvatar": "Avatar",
+  "settingsAvatarDesc": "Chi parla con te quando parli a Curios.",
+  "narratorSameAsAvatar": "Come l'avatar"
 }

@@ -14,12 +14,13 @@ export interface CharacterPrefs {
 }
 
 const KEY = 'curios_character_prefs';
-export const DEFAULT_PREFS: CharacterPrefs = { body: 'full', fullId: null, halfId: null, captions: true };
+// Default presenter: Mia (half body, our own Anam avatar).
+export const DEFAULT_PREFS: CharacterPrefs = { body: 'half', fullId: null, halfId: null, captions: true };
 
 export function normalizePrefs(raw: unknown): CharacterPrefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<CharacterPrefs>;
   return {
-    body: r.body === 'half' ? 'half' : 'full',
+    body: r.body === 'full' ? 'full' : 'half',
     fullId: typeof r.fullId === 'string' ? r.fullId : null,
     halfId: typeof r.halfId === 'string' ? r.halfId : null,
     captions: typeof r.captions === 'boolean' ? r.captions : true,

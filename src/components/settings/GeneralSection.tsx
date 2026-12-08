@@ -5,6 +5,7 @@ import ToggleSwitch, { LabeledSwitch } from './ToggleSwitch';
 import ThemePicker from '../theme/ThemePicker.tsx';
 import LanguageSelector from './LanguageSelector';
 import NarratorVoiceSelect from './NarratorVoiceSelect';
+import AvatarSelect from './AvatarSelect';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -111,7 +112,18 @@ export default function GeneralSection() {
           {/* Credits: on/off, then the drawing and digital/analog. */}
           <CreditsSetting />
 
-          {/* Narrator voice */}
+          {/* Avatar: who talks with you (Mia by default). */}
+          <div className="py-6">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div>
+                <h3 className="font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('settingsAvatar' as never)}</h3>
+                <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{t('settingsAvatarDesc' as never)}</p>
+              </div>
+              <AvatarSelect />
+            </div>
+          </div>
+
+          {/* Narrator voice (follows the avatar unless one is picked) */}
           <div className="py-6">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div>

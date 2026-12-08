@@ -4,12 +4,18 @@
 //
 // POST { action: "create", imageUrl, description, voiceId?, instructions? }
 // POST { action: "close", sessionId }
-// POST { action: "anam-token", avatarId, voiceId } → { sessionToken }  (half-body mode:
-//   Anam renders + speaks only the text we send — its own LLM is disabled)
+// POST { action: "anam-token", avatarId, voiceId, avatarModel? } → { sessionToken, secondsLeft }
+//   (half-body mode: Anam renders + speaks only the text we send — its own LLM is disabled)
+// POST { action: "nuance-token", personaId, systemPrompt } → { token, secondsLeft }  (Nuance Live:
+//   English only; the persona runs its own LLM and hears the user's mic)
+// POST { action: "avatar-time", tick? } → { plan, secondsLeft, dailySeconds }  (daily talk time;
+//   tick spends the next AVATAR_TICK_SECONDS while a presenter is live)
+// A presenter starts only while today's talk time lasts (429 { error: "daily_limit" } otherwise).
 // POST { action: "describe", imageUrl } → { description, gender, age, vibe }
 //   (vision pass for uploaded / generated characters: Vivix needs a scene
 //    description, and gender/age/vibe pick a matching voice client-side)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { checkDurableRateLimit, resolveCaller } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -76,6 +82,42 @@ async function describeImage(imageUrl: string) {
   };
 }
 
+// Daily talk time with a presenter (UTC day): guests 1 min, free accounts 3, Pro or a credit pack 10.
+// Counted in ticks in edge_rate_limits (one row per actor and day), so it holds across isolates.
+const AVATAR_TICK_SECONDS = 10;
+const DAILY_SECONDS = { guest: 60, free: 180, plus: 600 } as const;
+type Plan = keyof typeof DAILY_SECONDS;
+const DAY_BUCKET = "avatar-day";
+// @ts-ignore Deno global
+const env = (name: string) => Deno.env.get(name);
+
+async function rest(path: string) {
+  const url = (env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
+  const key = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const res = await fetch(`${url}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+  return res.ok ? await res.json() : null;
+}
+
+/** Who is talking (account or guest IP) and their plan: Pro or any bought credits → plus. */
+async function talker(req: Request): Promise<{ actor: string; userId: string | null; plan: Plan }> {
+  const caller = await resolveCaller(req, env);
+  if (!caller.ok || caller.kind === "guest") return { actor: caller.ok ? caller.actorKey : "guest:unknown", userId: null, plan: "guest" };
+  const rows = await rest(`profiles?id=eq.${caller.userId}&select=is_pro,subscription_status,purchased_credits`).catch(() => null);
+  const p = Array.isArray(rows) ? rows[0] : null;
+  const plus = !!p && (p.is_pro === true || ["active", "trialing"].includes(p.subscription_status) || Number(p.purchased_credits) > 0);
+  return { actor: caller.actorKey, userId: caller.userId, plan: plus ? "plus" : "free" };
+}
+
+/** Seconds of talk left today, without spending any. */
+async function secondsLeftToday(actor: string, plan: Plan) {
+  const day = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000).toISOString();
+  const rows = await rest(`edge_rate_limits?bucket=eq.${DAY_BUCKET}&actor=eq.${encodeURIComponent(actor)}&window_start=eq.${encodeURIComponent(day)}&select=hits`).catch(() => null);
+  const used = Array.isArray(rows) && rows[0] ? Number(rows[0].hits) || 0 : 0;
+  return Math.max(0, DAILY_SECONDS[plan] - used * AVATAR_TICK_SECONDS);
+}
+
+const dailyLimit = (plan: Plan) => json({ error: "daily_limit", plan, dailySeconds: DAILY_SECONDS[plan] }, 429);
+
 // @ts-ignore Deno global
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -89,27 +131,68 @@ Deno.serve(async (req: Request) => {
       return json({ status: result.status });
     }
 
+    if (body.action === "avatar-time") {
+      const who = await talker(req);
+      const dailySeconds = DAILY_SECONDS[who.plan];
+      if (!body.tick) return json({ plan: who.plan, dailySeconds, secondsLeft: await secondsLeftToday(who.actor, who.plan) });
+      const r = await checkDurableRateLimit(env, DAY_BUCKET, who.actor, dailySeconds / AVATAR_TICK_SECONDS, 86_400_000);
+      return json({ plan: who.plan, dailySeconds, allowed: r.allowed, secondsLeft: r.allowed ? (r.remaining + 1) * AVATAR_TICK_SECONDS : 0 });
+    }
+
+    // Starting a presenter: only while today's talk time lasts.
+    let secondsLeft = 0;
+    if (body.action === "anam-token" || body.action === "nuance-token" || body.action === "create") {
+      const who = await talker(req);
+      secondsLeft = await secondsLeftToday(who.actor, who.plan);
+      if (secondsLeft <= 0) return dailyLimit(who.plan);
+      if (body.action === "nuance-token") {
+        const nuanceKey = (env("NUANCE_API_KEY") || "").replace(/\s+/g, "");
+        if (!nuanceKey) return json({ error: "not_configured" }, 503);
+        if (!["sam", "sonia", "mira"].includes(body.personaId)) return json({ error: "personaId must be sam, sonia or mira" }, 400);
+        const res = await fetch("https://api.nuancelabs.ai/session-tokens", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${nuanceKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            personality: { persona_id: body.personaId, system_prompt: String(body.systemPrompt || "You are a friendly guide for Curios.").slice(0, 16000) },
+            end_user_id: who.actor.slice(0, 128),
+            interface_setup: { video: { input: { camera: false } }, runtime_tools: { stay_quiet: true, end_call: false, call_time: false } },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.token) throw new Error(data?.detail || data?.message || `Nuance HTTP ${res.status}`);
+        return json({ token: data.token, secondsLeft });
+      }
+    }
+
     if (body.action === "anam-token") {
       // @ts-ignore Deno global
       const anamKey = (Deno.env.get("ANAM_API_KEY") || "").replace(/\s+/g, "");
       if (!anamKey) throw new Error("ANAM_API_KEY not configured");
       if (typeof body.avatarId !== "string" || typeof body.voiceId !== "string") return json({ error: "avatarId and voiceId required" }, 400);
       const t0 = Date.now();
-      const res = await fetch("https://api.anam.ai/v1/auth/session-token", {
+      const base = {
+        name: "Curios Character",
+        avatarId: body.avatarId,
+        voiceId: body.voiceId,
+        llmId: "CUSTOMER_CLIENT_V1", // we drive the words; Anam only renders + speaks
+      };
+      const extras = {
+        // Our own avatars run on a set model (Mia: cara-3).
+        ...(typeof body.avatarModel === "string" && /^cara-[\w.-]+$/.test(body.avatarModel) ? { avatarModel: body.avatarModel } : {}),
+        // Hard stop when today's talk time runs out (the page also closes it).
+        maxSessionLengthSeconds: secondsLeft + 15,
+      };
+      const token = (personaConfig: Record<string, unknown>) => fetch("https://api.anam.ai/v1/auth/session-token", {
         method: "POST",
         headers: { Authorization: `Bearer ${anamKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          personaConfig: {
-            name: "Curios Character",
-            avatarId: body.avatarId,
-            voiceId: body.voiceId,
-            llmId: "CUSTOMER_CLIENT_V1", // we drive the words; Anam only renders + speaks
-          },
-        }),
+        body: JSON.stringify({ personaConfig }),
       });
+      let res = await token({ ...base, ...extras });
+      // Should Anam refuse the extras, the presenter still starts (the page keeps the time limit).
+      if (res.status === 400 || res.status === 422) res = await token(base);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.sessionToken) throw new Error(data?.message || data?.error || `Anam HTTP ${res.status}`);
-      return json({ sessionToken: data.sessionToken, timing: { anamTokenMs: Date.now() - t0 } });
+      return json({ sessionToken: data.sessionToken, secondsLeft, timing: { anamTokenMs: Date.now() - t0 } });
     }
 
     if (body.action === "describe") {
@@ -150,7 +233,7 @@ Deno.serve(async (req: Request) => {
             ...(Deno.env.get("ELEVENLAB_API_KEY") ? { tts_api_key: Deno.env.get("ELEVENLAB_API_KEY") } : {}),
           },
         },
-        max_duration_seconds: MAX_DURATION_SECONDS,
+        max_duration_seconds: Math.min(MAX_DURATION_SECONDS, secondsLeft + 15),
         auto_close: {
           disconnected_timeout_seconds: DISCONNECTED_TIMEOUT_SECONDS,
           interaction_idle_timeout_seconds: IDLE_TIMEOUT_SECONDS,
@@ -161,6 +244,7 @@ Deno.serve(async (req: Request) => {
       const vivixCreateMs = Date.now() - t0;
       return json({
         timing: { vivixCreateMs },
+        secondsLeft,
         sessionId: session.session_id,
         expiresAt: session.expires_at ?? null,
         control: session.control,

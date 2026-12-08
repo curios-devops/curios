@@ -129,5 +129,6 @@
   "musicExpanding": "Ampliant la cerca",
   "musicExpandingHint": "Aguanta una mica",
   "musicTough": "Aquesta és difícil",
-  "musicToughHint": "Últim intent"
+  "musicToughHint": "Últim intent",
+  "listenTalkHint": "Continua parlant: el teu avatar s'està preparant"
 }

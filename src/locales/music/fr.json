@@ -129,5 +129,6 @@
   "musicExpanding": "Recherche élargie",
   "musicExpandingHint": "Encore un instant",
   "musicTough": "Celle-ci est difficile",
-  "musicToughHint": "Dernier essai"
+  "musicToughHint": "Dernier essai",
+  "listenTalkHint": "Continue de parler : ton avatar se prépare"
 }

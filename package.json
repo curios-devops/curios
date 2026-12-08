@@ -23,6 +23,7 @@
     "@anam-ai/js-sdk": "^4.10.0",
     "@google/genai": "^1.48.0",
     "@google/generative-ai": "^0.24.1",
+    "@nuancelabs/js-sdk": "0.42.2",
     "@sparkjsdev/spark": "^2.4.0",
     "@sparticuz/chromium": "^126.0.0",
     "@stripe/stripe-js": "^8.0.0",

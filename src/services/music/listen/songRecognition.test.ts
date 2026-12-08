@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heardPage, songPage, TRY_AT_MS, type HeardSong } from './songRecognition.ts';
+import { heardPage, songPage, speechLikely, TRY_AT_MS, type HeardSong } from './songRecognition.ts';
 
 describe('Song recognition', () => {
   it('opens the Music page of exactly the song heard, not a free-text search that could land on a cover or the artist', () => {
@@ -40,5 +40,23 @@ describe('Song recognition', () => {
       expect(heardPage(null, '')).toBeNull();
       expect(heardPage(null, 'Subtítulos realizados por la comunidad de Amara.org')).toBeNull(); // Whisper on noise
     });
+  });
+});
+
+describe('Telling talk from a song (the listener picks the Avatar on its own)', () => {
+  // 100 ms readings: talk dips between syllables and words, a song holds its level.
+  const talk = [0.12, 0.15, 0.01, 0.1, 0.14, 0.02, 0.005, 0.13, 0.11, 0.01, 0.09, 0.16, 0.12, 0.01, 0.008, 0.1, 0.13, 0.02, 0.11, 0.12];
+  const song = [0.12, 0.13, 0.11, 0.14, 0.12, 0.1, 0.13, 0.12, 0.11, 0.15, 0.13, 0.12, 0.1, 0.11, 0.14, 0.13, 0.12, 0.11, 0.13, 0.12];
+  const room = talk.map((l) => l / 10);
+
+  it('hears someone talking, so the Avatar is selected while they still speak', () => {
+    expect(speechLikely(talk)).toBe(true);
+  });
+  it('does not take a song for talk, so music still goes to song recognition', () => {
+    expect(speechLikely(song)).toBe(false);
+  });
+  it('ignores a quiet room and waits for enough sound before deciding', () => {
+    expect(speechLikely(room)).toBe(false);
+    expect(speechLikely(talk.slice(0, 6))).toBe(false);
   });
 });

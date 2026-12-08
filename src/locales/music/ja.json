@@ -129,5 +129,6 @@
   "musicExpanding": "検索範囲を広げています",
   "musicExpandingHint": "もう少しお待ちください",
   "musicTough": "これは難しい",
-  "musicToughHint": "最後の試み"
+  "musicToughHint": "最後の試み",
+  "listenTalkHint": "そのまま話してください。アバターを準備しています"
 }

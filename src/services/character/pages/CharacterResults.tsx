@@ -3,13 +3,17 @@
 //     full-body action (walk, gesture, dance, pick up a product).
 //   • Half body (Anam): a talking upper body; no director — the spoken answer is
 //     streamed straight into the avatar as it is written.
-// The first answer is prepared in parallel with the connection. Billed by the minute:
-// 1 Pro Credit on connecting and 1 more each minute; out of credits → close and the
-// sign-up (guests) / Pro modal. 30 s idle → freeze the last frame and close.
+//   • Nuance Live (half body, English only): a persona with its own brain that hears the user;
+//     we hand it our researched answers to tell in its own words. A question in another
+//     language goes to Mia instead.
+// The first answer is prepared in parallel with the connection. Two meters: Pro Credits (1 per
+// 5 s, out → sign-up / Pro modal) and the daily talk time (guest 1 min, free 3, Pro or a pack 10;
+// server-enforced, see talkTime.ts) — when it runs out the presenter says so and closes.
+// 30 s idle → freeze the last frame and close.
 
 import { CREDIT_COSTS } from '../../../config/proCredits.ts';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Mic, Send, Loader2, Users, ThumbsUp, Volume2, RotateCcw, PersonStanding, UserRound, Captions } from 'lucide-react';
 import TopBar from '../../../components/results/TopBar';
 import DynamicShareRow from '../../../components/share/DynamicShareRow';
@@ -22,10 +26,12 @@ import { resolveBuyIntent } from '../../search/buyIntent';
 import { searchAmazonProducts } from '../../amazon-api';
 import { saveNode, ensureShared, updateNodeAnswer, toggleNodeLike, type SavedNodeRef } from '../../space/nodePersistenceService';
 import { findCharacter, DEFAULT_CHARACTER_ID, CHARACTERS, FEATURED_CHARACTERS, type CharacterPreset } from '../characterCatalog';
-import { findHalfBody, DEFAULT_HALF_BODY_ID, HALF_BODY, FEATURED_HALF_BODY, type HalfBodyPreset } from '../halfBodyCatalog';
+import { findHalfBody, DEFAULT_HALF_BODY_ID, HALF_BODY, FEATURED_HALF_BODY, presenterForLanguage, type HalfBodyPreset } from '../halfBodyCatalog';
 import { directTurn, buildScriptEvent, type StageProduct, type DirectedTurn } from '../characterDirector';
 import { startCharacterSession, type LiveCharacter } from '../characterSession';
 import { startAnamSession, SpeechQueue, type LiveAnam } from '../anamSession';
+import { startNuanceSession, type LiveNuance } from '../nuanceSession';
+import { DailyLimitError, LIMIT_KEYS, TICK_SECONDS, peekTalkTime, tickTalkTime, type TalkPlan } from '../talkTime';
 import { speakAnswer } from '../speechAnswer';
 import { decideTurn, type TurnDecision } from '../../auto/modelTier';
 import { groundTurn } from '../grounding';
@@ -50,10 +56,13 @@ type Presenter =
   | { body: 'half'; preset: HalfBodyPreset };
 type Engine =
   | { kind: 'full'; live: LiveCharacter }
-  | { kind: 'half'; live: LiveAnam };
+  | { kind: 'half'; live: LiveAnam }
+  | { kind: 'nuance'; live: LiveNuance };
 type Prepared =
   | { kind: 'full'; turn: Promise<{ turn: DirectedTurn; product: StageProduct | null }> }
-  | { kind: 'half'; queue: SpeechQueue; answer: Promise<{ speech: string; suggestions: string[] }> };
+  | { kind: 'half'; queue: SpeechQueue; answer: Promise<{ speech: string; suggestions: string[] }> }
+  | { kind: 'nuance'; question: string; answer: Promise<{ speech: string; suggestions: string[] }> };
+const isNuance = (who: Presenter) => who.body === 'half' && who.preset.engine === 'nuance';
 
 const STAGE_ID = 'character-stage';
 const VIVIX_VIEW_ID = 'character-stage-video';
@@ -118,7 +127,7 @@ export default function CharacterResults() {
   const heardRef = useRef<(q: string) => void>(() => {});
   const [firstHeard] = useState(() => (listenFirst ? new Promise<string>((resolve) => { heardRef.current = resolve; }) : null));
 
-  const { requestProAccess, tier, loading: creditsLoading } = useProCredits();
+  const { requestProAccess, promptUpgrade, tier, loading: creditsLoading } = useProCredits();
   const { t } = useTranslation();
   // Out of minutes: guests are invited to sign up, signed-in users to go Pro.
   const minutesMessage = (who: string) =>
@@ -147,6 +156,11 @@ export default function CharacterResults() {
   const [transcribing, setTranscribing] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(MINUTE_SECONDS);
+  // Today's talk time (from the server) and, once it's over, the plan whose message shows.
+  const [talkLeft, setTalkLeft] = useState<number | null>(null);
+  const [limitPlan, setLimitPlan] = useState<TalkPlan | null>(null);
+  // An English-only presenter handed a question in another language over to Mia.
+  const [handedOver, setHandedOver] = useState<string | null>(null);
   const [savedNode, setSavedNode] = useState<SavedNodeRef | null>(null);
   const [liked, setLiked] = useState(false);
   const [frozenFrame, setFrozenFrame] = useState<string | null>(null);
@@ -241,6 +255,48 @@ export default function CharacterResults() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLive, secondsLeft]);
 
+  // Daily talk time: spend it in ticks while live (the server keeps the count). When it's gone the
+  // presenter says so — come back tomorrow / sign up / upgrade — and the call closes.
+  const limitMessage = (plan: TalkPlan) => t(LIMIT_KEYS[plan] as never).replace('{name}', name);
+  const endForToday = useCallback(async (plan: TalkPlan) => {
+    const engine = engineRef.current;
+    const goodbye = limitMessage(plan);
+    if (engine?.kind === 'half') {
+      const q = new SpeechQueue();
+      engine.live.attachSpeech(q);
+      q.push(goodbye);
+      q.end();
+    } else if (engine?.kind === 'nuance') {
+      void engine.live.instruct(`Today's talk time is over. Say goodbye warmly with this message: ${goodbye}`).catch(() => undefined);
+    }
+    setCaptionText(goodbye);
+    // Long enough to say it (the server's hard stop leaves 15 s).
+    if (engine && engine.kind !== 'full') await new Promise((r) => setTimeout(r, 9000));
+    await closeEngine();
+    setLimitPlan(plan);
+    setStatus('closed');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closeEngine, name]);
+  useEffect(() => {
+    if (!isLive) return;
+    let over = false;
+    const tick = async () => {
+      try {
+        const r = await tickTalkTime();
+        if (over) return;
+        if (r.allowed === false || r.secondsLeft <= 0) { over = true; void endForToday(r.plan); }
+        else setTalkLeft(r.secondsLeft);
+      } catch (e) {
+        if (e instanceof DailyLimitError && !over) { over = true; void endForToday(e.plan); }
+        // A network hiccup doesn't end the talk; the next tick counts again.
+      }
+    };
+    void tick();
+    const id = setInterval(tick, TICK_SECONDS * 1000);
+    const clock = setInterval(() => setTalkLeft((s) => (s === null ? s : Math.max(0, s - 1))), 1000);
+    return () => { over = true; clearInterval(id); clearInterval(clock); };
+  }, [isLive, endForToday]);
+
   // Idle watcher: freeze + close after 30 s without input or speech.
   useEffect(() => {
     if (!isLive) return;
@@ -294,6 +350,11 @@ export default function CharacterResults() {
     };
     const context = { model, sources, language: decision.then((d) => answerLanguage(d.language, currentLanguage?.code)), opening };
     if (who.body === 'full') return { kind: 'full', turn: prepareFullTurn(q, who.preset, history, productRef.current, context) };
+    if (isNuance(who)) {
+      // Researched here, told by the persona in its own words (English).
+      const told = speakAnswer({ question: q, name: who.preset.name, history, locale: 'en', onSpeech: () => {}, ...context, language: Promise.resolve('en') });
+      return { kind: 'nuance', question: q, answer: told };
+    }
     const answer = speakAnswer({ question: q, name: who.preset.name, history, locale: locale(), onSpeech: (t) => queue.push(t), ...context })
       .then((r) => { queue.end(); return r; });
     return { kind: 'half', queue, answer };
@@ -317,6 +378,12 @@ export default function CharacterResults() {
       setCaptionText('');
       engine.live.attachSpeech(p.queue); // flushes anything already written
       const r = await p.answer;
+      speech = r.speech;
+      next = r.suggestions;
+    } else if (p.kind === 'nuance' && engine.kind === 'nuance') {
+      setCaptionText('');
+      const r = await p.answer;
+      await engine.live.tell(p.question, r.speech);
       speech = r.speech;
       next = r.suggestions;
     }
@@ -349,8 +416,11 @@ export default function CharacterResults() {
     }
   }, [deliver, prepare, presenter, thinking]);
 
-  const start = useCallback(async (who: Presenter, firstQ: string | Promise<string>) => {
+  const start = useCallback(async (picked: Presenter, firstQ: string | Promise<string>) => {
+    let who = picked;
     setStatusDetail(null);
+    setLimitPlan(null);
+    setHandedOver(null);
     setSecondsLeft(MINUTE_SECONDS);
     setFrozenFrame(null);
     setAspect(null);
@@ -360,10 +430,21 @@ export default function CharacterResults() {
 
     // Parallel: the first answer starts as soon as the question is known (heard, when listening),
     // while the session connects. Its quick decision also rates the conversation model (free: no Astra).
-    const firstPrepared = Promise.resolve(firstQ).then((raw): Prepared | null => {
-      const q = raw.trim();
+    const firstText = Promise.resolve(firstQ).then((raw) => raw.trim());
+    const firstDecision = firstText.then((q) => (q ? decideTurn(q) : null));
+    // English-only presenters (Nuance): a question in another language goes to Mia.
+    if (who.body === 'half' && who.preset.englishOnly) {
+      const language = (await firstDecision.catch(() => null))?.language ?? currentLanguage?.code;
+      const preset = presenterForLanguage(who.preset, language);
+      if (preset !== who.preset) {
+        setHandedOver(who.preset.name);
+        who = { body: 'half', preset };
+        setPresenter(who);
+      }
+    }
+    const firstPrepared = firstText.then((q): Prepared | null => {
       if (!q) return null;
-      const decision = decideTurn(q);
+      const decision = firstDecision.then((d) => d ?? decideTurn(q));
       modelRef.current = decision.then(({ tier }) => (tier === 'easy' ? appSettings.models.luna : appSettings.models.sol));
       setThinking(true);
       const history = turnsRef.current;
@@ -395,6 +476,16 @@ export default function CharacterResults() {
           }
         });
         engine = { kind: 'full', live };
+      } else if (isNuance(who)) {
+        // Nuance caps the call itself: today's time left is its length.
+        const time = await peekTalkTime();
+        if (time.secondsLeft <= 0) throw new DailyLimitError(time.plan);
+        setTalkLeft(time.secondsLeft);
+        const video = document.getElementById(ANAM_VIDEO_ID) as HTMLVideoElement;
+        const live = await startNuanceSession(who.preset, video, time.secondsLeft, onStatus);
+        live.onSpeaking((s) => { speakingRef.current = s; if (!s) touch(); });
+        live.onSpokenText((chunk) => setCaptionText((t) => t + chunk));
+        engine = { kind: 'nuance', live };
       } else {
         const live = await startAnamSession(who.preset, ANAM_VIDEO_ID, onStatus);
         live.onSpeaking((s) => { speakingRef.current = s; if (!s) { touch(); maybeRecordLoop(); } });
@@ -421,13 +512,21 @@ export default function CharacterResults() {
         void startRecording();
       }
     } catch (e) {
+      if (e instanceof DailyLimitError) {
+        // Today's talk time is used up: no presenter, just the message.
+        setThinking(false);
+        setListening(false);
+        setLimitPlan(e.plan);
+        setStatus('closed');
+        return;
+      }
       console.error('Character start failed', e);
       setThinking(false);
       setStatus('error');
       setStatusDetail(`${who.preset.name} couldn't get on stage right now. Please try again in a moment.`);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deliver, maybeRecordLoop, openMic, prepare, requestProAccess, startRecording]);
+  }, [deliver, maybeRecordLoop, openMic, prepare, requestProAccess, startRecording, currentLanguage?.code]);
 
   // Start once credits are known (checking earlier reads an empty balance).
   useEffect(() => {
@@ -597,7 +696,7 @@ export default function CharacterResults() {
             <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-black/50 text-white">
                 <span className={`w-2 h-2 rounded-full ${isLive ? 'bg-red-500 animate-pulse' : 'bg-gray-400'}`} />
-                {isLive ? `LIVE · ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}` : status === 'connecting' ? 'Connecting…' : paused ? 'Paused' : name}
+                {isLive ? (talkLeft === null ? 'LIVE' : `LIVE · ${Math.floor(talkLeft / 60)}:${String(talkLeft % 60).padStart(2, '0')}`) : status === 'connecting' ? 'Connecting…' : paused ? 'Paused' : name}
               </span>
               <button
                 type="button"
@@ -641,7 +740,25 @@ export default function CharacterResults() {
               </div>
             )}
 
-            {(ended || status === 'error') && (
+            {limitPlan && (
+              // Today's talk time is over: the plan's message, and the way to more time.
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black/70 text-white text-center p-6">
+                <p className="text-sm max-w-xs">{limitMessage(limitPlan)}</p>
+                {limitPlan !== 'plus' && (
+                  <button
+                    type="button"
+                    onClick={promptUpgrade}
+                    className="px-4 py-2 rounded-full text-sm font-medium"
+                    style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' }}
+                  >
+                    {t((limitPlan === 'guest' ? 'charLimitSignUp' : 'charLimitUpgrade') as never)}
+                  </button>
+                )}
+                <Link to="/" className="text-sm underline underline-offset-4 opacity-90">{t('charLimitKeepExploring' as never)}</Link>
+              </div>
+            )}
+
+            {!limitPlan && (ended || status === 'error') && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-white text-center p-6">
                 <p className="text-sm">
                   {status === 'error' ? (statusDetail || 'The presenter could not start.')
@@ -681,6 +798,11 @@ export default function CharacterResults() {
             <p className="text-sm" style={{ color: 'var(--ui-text-secondary)' }}>
               {presenter.preset.tagline}{presenter.body === 'full' ? ` · ${presenter.preset.personality}` : ''}
             </p>
+            {handedOver && (
+              <p className="text-xs mt-1" style={{ color: 'var(--ui-text-muted)' }}>
+                {t('charEnglishOnly' as never).replace('{name}', handedOver).replace('{other}', name)}
+              </p>
+            )}
           </div>
 
           {turns.length > 0 && (
@@ -763,7 +885,7 @@ export default function CharacterResults() {
               className="flex-1 min-w-0 bg-transparent outline-none px-2 text-sm"
               style={{ color: 'var(--ui-text-primary)' }}
             />
-            <button
+            {!isNuance(presenter) && <button
               type="button"
               onClick={() => void handleMic()}
               disabled={!canTalk || transcribing}
@@ -772,7 +894,7 @@ export default function CharacterResults() {
               style={isRecording ? { backgroundColor: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' } : { color: 'var(--ui-text-secondary)' }}
             >
               {transcribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
-            </button>
+            </button>}
             <button
               type="submit"
               disabled={!canTalk || thinking || !input.trim()}

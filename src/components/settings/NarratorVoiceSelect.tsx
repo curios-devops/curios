@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from '../../hooks/useSession';
 import { useTranslation } from '../../hooks/useTranslation';
-import { NARRATOR_VOICES, loadNarratorVoice, saveNarratorVoice } from '../../services/movie/audio/narratorPrefs';
+import { NARRATOR_VOICES, SAME_AS_AVATAR, loadNarratorChoice, loadNarratorVoice, saveNarratorVoice } from '../../services/movie/audio/narratorPrefs';
+import { AVATAR_CHANGED_EVENT } from './AvatarSelect';
 
-// Narrator voice for "Listen" — saved to the account when signed in, else this browser.
+// Narrator voice for "Listen" and videos — saved to the account when signed in, else this browser.
+// First option (the default): the same as the avatar (its voice, or one of its gender).
 // Same dropdown pattern as LanguageSelector (button + floating list).
 export default function NarratorVoiceSelect({ openUp = false }: { openUp?: boolean }) {
   const { session } = useSession();
   const { t } = useTranslation();
-  const [voice, setVoice] = useState(() => loadNarratorVoice(session?.user));
+  const [voice, setVoice] = useState(() => loadNarratorChoice(session?.user));
+  // "Same as avatar" names the avatar's narrator, so it follows a new avatar at once.
+  const [, setAvatarTick] = useState(0);
+  useEffect(() => {
+    const onAvatar = () => setAvatarTick((n) => n + 1);
+    window.addEventListener(AVATAR_CHANGED_EVENT, onAvatar);
+    return () => window.removeEventListener(AVATAR_CHANGED_EVENT, onAvatar);
+  }, []);
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -20,8 +29,10 @@ export default function NarratorVoiceSelect({ openUp = false }: { openUp?: boole
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
-  const current = NARRATOR_VOICES.find((v) => v.id === voice) ?? NARRATOR_VOICES[0];
+  const followsAvatar = voice === SAME_AS_AVATAR;
+  const current = NARRATOR_VOICES.find((v) => v.id === (followsAvatar ? loadNarratorVoice(session?.user) : voice)) ?? NARRATOR_VOICES[0];
   const genderLabel = (g: string) => t(g === 'male' ? 'voiceMale' : 'voiceFemale');
+  const options = [{ id: SAME_AS_AVATAR, name: t('narratorSameAsAvatar' as never), gender: '' }, ...NARRATOR_VOICES];
 
   return (
     <div className="relative" ref={ref}>
@@ -36,7 +47,7 @@ export default function NarratorVoiceSelect({ openUp = false }: { openUp?: boole
           color: 'var(--ui-text-primary)',
         }}
       >
-        {current.name}
+        {followsAvatar ? `${t('narratorSameAsAvatar' as never)} · ${current.name}` : current.name}
         <svg className="w-[10px] h-[10px] text-gray-500 dark:text-gray-400" width="10" height="6" viewBox="0 0 10 6" fill="none">
           <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -46,7 +57,7 @@ export default function NarratorVoiceSelect({ openUp = false }: { openUp?: boole
           className={`absolute right-0 ${openUp ? 'bottom-full mb-2' : 'mt-2'} p-2 border shadow-lg z-50 w-max min-w-[200px] flex flex-col rounded-lg`}
           style={{ backgroundColor: 'var(--ui-bg-elevated)', borderColor: 'var(--ui-border-default)' }}
         >
-          {NARRATOR_VOICES.map((v) => (
+          {options.map((v) => (
             <button
               key={v.id}
               type="button"
@@ -61,7 +72,7 @@ export default function NarratorVoiceSelect({ openUp = false }: { openUp?: boole
               onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
             >
               <span>{v.name}</span>
-              <span className="text-xs text-gray-500 dark:text-gray-400">{genderLabel(v.gender)}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{v.gender && genderLabel(v.gender)}</span>
             </button>
           ))}
         </div>

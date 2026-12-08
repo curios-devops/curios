@@ -71,14 +71,14 @@ export default function ButtonBar({
   onSignInRequired,
 }: ButtonBarProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate(); // Voice mode → live Character with the mic open
+  const navigate = useNavigate(); // Avatar mode → the Avatar, listening while the presenter connects
   const accentColor = useAccentColor();
   // Space flies the Roadster menu and says "Auto"; the other themes open a plain menu and show the
   // rocket instead of the word (looks only — same modes, same behavior).
   const rocket = useTheme().accentColor === 'space';
   const [showModeMenu, setShowModeMenu] = useState(false);
-  // Music mode: "listen" recognizes the song playing around the phone (Shazam-like). Auto's voice
-  // button listens for anything: a song opens its page, someone talking opens the Character.
+  // Auto's voice button and Music's listen button open the dual screen (SongListener): a song opens
+  // its page, someone talking opens the Avatar. Music starts on Music, Auto on neither.
   const [listening, setListening] = useState(false);
   // Picking a mode applies it at once; the Roadster then rolls once as the menu leaves (skipped with
   // reduced motion). The wait is the length of .is-spinning in themes.css.
@@ -295,7 +295,7 @@ export default function ButtonBar({
                 icon={AudioBarsIcon}
                 label={t('voiceMode') || 'Voice mode'}
                 tooltip={t('voiceMode') || 'Voice mode'}
-                onClick={() => (selectedMode === 'auto' ? setListening(true) : navigate('/character?mic=1'))}
+                onClick={() => (selectedMode === 'auto' ? setListening(true) : navigate('/character?listen=1'))}
                 accent
               />
             )}
@@ -310,7 +310,10 @@ export default function ButtonBar({
           />
         )}
       </div>
-      {listening && <SongListener listenFor={selectedMode === 'auto' ? 'anything' : 'song'} onClose={() => setListening(false)} onNeedSignIn={onSignInRequired} />}
+      {listening && (
+        // Auto and Music: the dual screen (Talk / Music); Music starts on Music.
+        <SongListener listenFor="anything" startWith={selectedMode === 'music' ? 'music' : undefined} onClose={() => setListening(false)} onNeedSignIn={onSignInRequired} />
+      )}
     </div>
   );
 }

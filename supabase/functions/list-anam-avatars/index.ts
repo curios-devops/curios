@@ -1,110 +1,40 @@
-const rawApiKey = Deno.env.get('ANAM_API_KEY');
-const ANAM_API_KEY = rawApiKey?.trim().replace(/[\r\n\s]+/g, '');
-const ANAM_AVATARS_URL = 'https://api.anam.ai/v1/avatars';
+// Read-only view of our Anam catalog (stock + our custom avatars, and the voices), for picking the
+// cast of the Avatar: GET ?kind=avatars|voices|personas&search=…&page=1. Nothing is created or changed.
+const ANAM_API_KEY = (Deno.env.get('ANAM_API_KEY') || '').replace(/\s+/g, '');
 
-interface AnamAvatarRecord {
-  id: string;
-  displayName?: string;
-  name?: string;
-  gender?: string;
-  variantName?: string;
-  imageUrl?: string;
-}
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+};
 
-function inferGenderFromName(name: string): 'male' | 'female' | 'unspecified' {
-  const normalized = name.trim().toLowerCase();
-  const femaleNames = new Set(['mia', 'liv', 'anne', 'bella', 'emma', 'olivia', 'ava', 'sophia', 'isabella']);
-  const maleNames = new Set(['gabriel', 'liam', 'noah', 'jack', 'lucas', 'ethan', 'mason']);
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
-  if (femaleNames.has(normalized)) {
-    return 'female';
-  }
-
-  if (maleNames.has(normalized)) {
-    return 'male';
-  }
-
-  return 'unspecified';
-}
-
-function createJsonResponse(body: unknown, status: number, corsHeaders: Record<string, string>) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
+const pick = (r: Record<string, unknown>, keys: string[]) =>
+  Object.fromEntries(keys.filter((k) => r[k] !== undefined && r[k] !== null).map((k) => [k, r[k]]));
 
 Deno.serve(async (req: Request) => {
-  const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  };
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  if (!ANAM_API_KEY) return json({ error: 'Anam API key not configured' }, 500);
 
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { status: 200, headers: corsHeaders });
-  }
+  const params = new URL(req.url).searchParams;
+  const kind = (['voices', 'personas'] as const).find((k) => k === params.get('kind')) ?? 'avatars';
+  const url = new URL(`https://api.anam.ai/v1/${kind}`);
+  url.searchParams.set('page', String(Math.max(1, Number(params.get('page')) || 1)));
+  url.searchParams.set('perPage', '100');
+  const search = params.get('search');
+  if (search) url.searchParams.set('search', search.slice(0, 60));
 
-  if (req.method !== 'GET') {
-    return createJsonResponse({ error: 'Method not allowed' }, 405, corsHeaders);
-  }
-
-  try {
-    if (!ANAM_API_KEY) {
-      return createJsonResponse({ error: 'Anam API key not configured' }, 500, corsHeaders);
-    }
-
-    const url = new URL(ANAM_AVATARS_URL);
-    url.searchParams.set('page', '1');
-    url.searchParams.set('perPage', '5');
-
-    const response = await fetch(url.toString(), {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${ANAM_API_KEY}`,
-      },
-    });
-
-    if (!response.ok) {
-      const details = await response.text();
-      return createJsonResponse({ error: `Anam API error: ${response.status}`, details }, 502, corsHeaders);
-    }
-
-    const data = await response.json();
-    const avatars = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-
-    const simplified = avatars
-      .slice(0, 5)
-      .map((avatar: AnamAvatarRecord) => {
-        const name = avatar.displayName || avatar.name || 'Avatar';
-        const inferredGender = typeof avatar.gender === 'string'
-          ? avatar.gender.toLowerCase()
-          : inferGenderFromName(name);
-        const variant = avatar.variantName || 'default';
-        const genderLabel = inferredGender === 'unspecified'
-          ? 'Unspecified'
-          : inferredGender === 'male'
-            ? 'Male'
-            : 'Female';
-
-        return {
-          id: avatar.id,
-          name,
-          gender: inferredGender,
-          description: `${genderLabel} avatar · ${variant} style`,
-          imageUrl: avatar.imageUrl || undefined,
-        };
-      });
-
-    return createJsonResponse({ avatars: simplified }, 200, corsHeaders);
-  } catch (error) {
-    return createJsonResponse(
-      {
-        error: 'Internal server error',
-        details: error instanceof Error ? error.message : 'Unknown error',
-      },
-      500,
-      corsHeaders,
-    );
-  }
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${ANAM_API_KEY}` } });
+  if (!res.ok) return json({ error: `Anam API error: ${res.status}` }, 502);
+  const data = await res.json();
+  const rows: Record<string, unknown>[] = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+  const keys = {
+    avatars: ['id', 'displayName', 'name', 'variantName', 'gender', 'imageUrl', 'videoUrl', 'model', 'avatarModel', 'createdByOrganizationId', 'isCustom', 'description'],
+    voices: ['id', 'displayName', 'name', 'gender', 'country', 'language', 'provider', 'providerVoiceId', 'description'],
+    personas: ['id', 'name', 'description', 'avatar', 'voice', 'avatarModel', 'languageCode'],
+  }[kind];
+  return json({ [kind]: rows.map((r) => pick(r, keys)), meta: data?.meta ?? null });
 });

@@ -124,9 +124,46 @@ describe('captions', () => {
 });
 
 describe('character prefs', () => {
-  it('defaults captions ON and full body, and survives garbage', () => {
+  it('defaults captions ON and half body (Mia is the default presenter), and survives garbage', () => {
     // Why: the user asked captions to be on by default and a bad stored value must not break the page.
-    expect(normalizePrefs(null)).toEqual({ body: 'full', fullId: null, halfId: null, captions: true });
+    expect(normalizePrefs(null)).toEqual({ body: 'half', fullId: null, halfId: null, captions: true });
+    // Someone who picked full body keeps it.
+    expect(normalizePrefs({ body: 'full' }).body).toBe('full');
     expect(normalizePrefs({ body: 'half', halfId: 'liv', captions: false, junk: 1 })).toEqual({ body: 'half', fullId: null, halfId: 'liv', captions: false });
+  });
+});
+
+describe('Mia, Nuance and the narrator', () => {
+  it('starts with Mia, our own avatar on cara-3 with the Lauren voice', async () => {
+    const { findHalfBody } = await import('./halfBodyCatalog');
+    const mia = findHalfBody(null);
+    expect([mia.id, mia.engine, mia.avatarModel, mia.anamVoiceId]).toEqual(['mia', 'anam', 'cara-3', 'f43c69a7-451f-554c-93a8-a3e8080efcb9']);
+  });
+
+  it('hands a non-English question from an English-only Nuance persona to Mia (Nuance speaks English only)', async () => {
+    const { findHalfBody, presenterForLanguage } = await import('./halfBodyCatalog');
+    const mira = findHalfBody('nuance-mira');
+    expect(presenterForLanguage(mira, 'es').id).toBe('mia');
+    expect(presenterForLanguage(mira, 'en-US').id).toBe('nuance-mira');
+    // Anam presenters speak every language: never swapped.
+    expect(presenterForLanguage(findHalfBody('gabriel'), 'es').id).toBe('gabriel');
+  });
+
+  it("keeps Nuance's instruction under its 2,000-character cap even for a long answer", async () => {
+    const { tellInstruction } = await import('./nuanceSession');
+    expect(tellInstruction('q', 'x'.repeat(5000)).length).toBeLessThan(2000);
+  });
+
+  it('narrates with the avatar: a full-body presenter keeps its own narrator voice, others match gender', async () => {
+    const { narratorForAvatar, NARRATOR_VOICES } = await import('../movie/audio/narratorPrefs');
+    const base = { fullId: null, halfId: null, captions: true };
+    expect(narratorForAvatar({ ...base, body: 'half', halfId: 'mia' })).toBe('EXAVITQu4vr4xnSDxMaL'); // Sarah
+    expect(narratorForAvatar({ ...base, body: 'half', halfId: 'gabriel' })).toBe('JBFqnCBsd6RMkjVDRZzb'); // George
+    expect(narratorForAvatar({ ...base, body: 'half', halfId: 'nuance-sam' })).toBe('EXAVITQu4vr4xnSDxMaL');
+    expect(narratorForAvatar({ ...base, body: 'full', fullId: 'whiskers' })).toBe('pFZP5JQG7iQjIQuC4Bku'); // Lily, her own
+    // Always a voice the narrator menus list.
+    for (const id of ['coach', 'whiskers']) {
+      expect(NARRATOR_VOICES.map((v) => v.id)).toContain(narratorForAvatar({ ...base, body: 'full', fullId: id }));
+    }
   });
 });
