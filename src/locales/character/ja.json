@@ -4,5 +4,15 @@
   "charMoreMinutesGuest": "登録すると毎日もっと無料で話せます。{name}との会話を続けましょう。",
   "charMoreMinutesFree": "今日の無料時間を使い切りました。Proなら{name}ともっと話せます。",
   "charPickMore": "もっと見る",
-  "charPickLess": "閉じる"
+  "charPickLess": "閉じる",
+  "charLimitGuest": "今日の{name}との1分間は終わりました。また明日来るか、無料登録して会話を続けましょう。",
+  "charLimitFree": "今日の{name}との3分間を使い切りました。アップグレードすると毎日もっと話せます。",
+  "charLimitPlus": "今日のプランの上限に達しました。また明日{name}と話しましょう。Curiosのほかの機能はそのまま使えます。",
+  "charLimitSignUp": "無料で登録",
+  "charLimitUpgrade": "アップグレード",
+  "charLimitKeepExploring": "Curiosを探索し続ける",
+  "charEnglishOnly": "{name}は英語しか話せないため、{other}が答えます。",
+  "settingsAvatar": "アバター",
+  "settingsAvatarDesc": "Curiosに話しかけたときに会話する相手。",
+  "narratorSameAsAvatar": "アバターと同じ"
 }

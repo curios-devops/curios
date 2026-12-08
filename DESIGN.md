@@ -158,6 +158,15 @@ themes. Read it before writing any UI. Every line here should change what you bu
   x.com/almonk/status/2111151330467406148). Monochrome, off with reduced motion. Every other theme: a
   plain dropdown (`.theme-menu`, a short fade; Modern springs in with a little overshoot and blur), and
   the Auto chip shows the rocket icon instead of the word "Auto".
+- **Listening screen (dual screen, `SongListener`).** Full screen on `--ui-bg-primary`. In the middle,
+  our face: the Curios mark with `eyes` (they follow the pointer and blink), in ink
+  (`--ui-text-primary`, so white at night and black by day, in every theme), inside the accent
+  `song-ring` pulses while it listens. Under the title, two pill choices, Talk and Music (selected =
+  accent fill; Music mode offers Talk outlined in the accent when it hears speech). Auto selects Talk by
+  itself when it hears someone talking. The Avatar's own listener uses the same face.
+- **Avatar limit card.** When today's talk time ends, the stage dims (`bg-black/70`) and shows the
+  plan's message, one accent pill (Sign up free / Upgrade; none for Pro) and a plain "Keep exploring"
+  link. Settings → Avatar is a dropdown like Narrator, each row with the avatar's round face.
 
 ## Themes
 A **theme** sits on top of this design and wins over it; whatever it doesn't set is inherited from

@@ -6,6 +6,7 @@ import { LabeledSwitch } from '../settings/ToggleSwitch.tsx';
 import ThemePicker from '../theme/ThemePicker.tsx';
 import LanguageSelector from '../settings/LanguageSelector.tsx';
 import NarratorVoiceSelect from '../settings/NarratorVoiceSelect.tsx';
+import AvatarSelect from '../settings/AvatarSelect.tsx';
 import { useTranslation } from '../../hooks/useTranslation.ts';
 import { useLanguage } from '../../contexts/LanguageContext.tsx';
 
@@ -78,7 +79,16 @@ export default function GuestSettingsModal({ isOpen, onClose }: GuestSettingsMod
           {/* Credits: on/off, then the drawing and digital/analog. */}
           <CreditsSetting compact />
 
-          {/* Narrator voice */}
+          {/* Avatar: who talks with you (Mia by default). */}
+          <div className="py-5 flex items-center justify-between gap-4">
+            <div>
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('settingsAvatar' as never)}</h3>
+              <p className="text-xs mt-1.5 leading-relaxed text-gray-500 dark:text-gray-400">{t('settingsAvatarDesc' as never)}</p>
+            </div>
+            <AvatarSelect openUp />
+          </div>
+
+          {/* Narrator voice (follows the avatar unless one is picked) */}
           <div className="py-5 flex items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('settingsNarrator')}</h3>

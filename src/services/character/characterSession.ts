@@ -2,10 +2,10 @@
 // creates the billable session (API key stays server-side); here we join its
 // TRTC room for the video and open its control WebSocket to send scripts.
 
-import { supabase } from '../../lib/supabase';
 import type { CharacterPreset } from './characterCatalog';
 import type { StageProduct } from './characterDirector';
 import { mark } from './timing';
+import { invokeCharacter } from './talkTime';
 
 interface SessionCredentials {
   sessionId: string;
@@ -14,13 +14,9 @@ interface SessionCredentials {
   trtc: { sdk_app_id: number | string; user_id: string; user_sig: string; room_id: string; publisher_user_id: string } | null;
 }
 
+// DailyLimitError when today's talk time is used up (see talkTime.ts).
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('character-session', { body });
-  if (error) {
-    const ctx = (error as { context?: Response }).context;
-    const detail = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
-    throw new Error(detail?.error || error.message);
-  }
+  const data = await invokeCharacter<T & { error?: string }>(body);
   if (data?.error) throw new Error(data.error);
   return data as T;
 }

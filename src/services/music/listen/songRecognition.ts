@@ -65,3 +65,23 @@ export function heardPage(song: HeardSong | null, transcript: string): string | 
   const said = spokenWords(transcript);
   return said ? `/character?q=${encodeURIComponent(said)}` : null;
 }
+
+/** Loudness readings (RMS) the listener takes, one every LEVEL_MS. */
+export const LEVEL_MS = 100;
+
+/**
+ * Someone talking, from the last ~2.5 s of loudness: speech comes in syllables and words, so it
+ * keeps dipping to near-quiet between them (several times a second); a song holds its sound.
+ * Needs real sound too (not a quiet room).
+ */
+export function speechLikely(levels: number[]): boolean {
+  const recent = levels.slice(-25);
+  if (recent.length < 12) return false;
+  const peak = Math.max(...recent);
+  if (peak < 0.03) return false;
+  const quiet = peak * 0.3;
+  let dips = 0;
+  for (let i = 1; i < recent.length; i++) if (recent[i] < quiet && recent[i - 1] >= quiet) dips++;
+  const loud = recent.filter((l) => l >= quiet).length;
+  return dips >= 3 && loud >= recent.length * 0.3;
+}

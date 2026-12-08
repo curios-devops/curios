@@ -4,5 +4,15 @@
   "charMoreMinutesGuest": "Registra't per tenir més minuts gratis cada dia i continuar parlant amb {name}.",
   "charMoreMinutesFree": "Has fet servir els minuts gratis d'avui. Fes-te Pro per tenir més minuts amb {name}.",
   "charPickMore": "Més",
-  "charPickLess": "Menys"
+  "charPickLess": "Menys",
+  "charLimitGuest": "Aquest ha estat el teu minut d'avui amb {name}. Torna demà o registra't gratis per continuar parlant.",
+  "charLimitFree": "Has fet servir els 3 minuts d'avui amb {name}. Millora el pla per tenir més minuts cada dia.",
+  "charLimitPlus": "Has arribat al límit del teu pla amb {name} per avui. Torna demà per continuar conversant; pots seguir fent servir la resta de Curios.",
+  "charLimitSignUp": "Registra't gratis",
+  "charLimitUpgrade": "Millorar pla",
+  "charLimitKeepExploring": "Continua explorant Curios",
+  "charEnglishOnly": "{name} només parla anglès, per això et respon {other}.",
+  "settingsAvatar": "Avatar",
+  "settingsAvatarDesc": "Qui conversa amb tu quan parles a Curios.",
+  "narratorSameAsAvatar": "Igual que l'avatar"
 }
