@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
 import { AccentColor, applyThemeColors } from '../../config/themeColors';
 import { appSettings } from '../../config/appSettings.ts';
-import { PRESET_IDS, RETIRED_THEMES } from '../../config/themePresets.ts';
+import { DEFAULT_THEME, DEFAULT_THEME_MODE, PICKER_IDS, RETIRED_THEMES } from '../../config/themePresets.ts';
 import { supabase } from '../../lib/supabase.ts';
 import { readerGeo } from '../../utils/readerGeo.ts';
 import { isDaytime } from '../../utils/sunTimes.ts';
@@ -27,7 +27,9 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 // hide the new default theme.
 const THEME_STORAGE_KEY = 'accentTheme';
 const PROFILE_PREFIX = 'theme:';
-const validThemes: AccentColor[] = PRESET_IDS;
+// Only the themes switched ON in app-settings.md; a saved theme that was switched off falls back
+// to the default.
+const validThemes: AccentColor[] = PICKER_IDS;
 // Retired from the picker → the theme that replaced it.
 const RENAMED: Record<string, AccentColor> = RETIRED_THEMES;
 const AUTO_KEY = 'dayNightAuto';
@@ -41,11 +43,12 @@ function normalizeAccentColor(value: string | null | undefined): AccentColor | n
 function getInitialTheme(): Theme {
   const stored = localStorage.getItem('theme') as Theme;
   if (stored && ['light', 'dark', 'system'].includes(stored)) return stored;
-  return appSettings.theme.default;
+  // A new visitor gets the default theme in its own mode (System follows the device).
+  return localStorage.getItem(THEME_STORAGE_KEY) ? appSettings.theme.default : DEFAULT_THEME_MODE;
 }
 
 function getInitialAccentColor(): AccentColor {
-  return normalizeAccentColor(localStorage.getItem(THEME_STORAGE_KEY)) ?? appSettings.themes.default;
+  return normalizeAccentColor(localStorage.getItem(THEME_STORAGE_KEY)) ?? DEFAULT_THEME;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

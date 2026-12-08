@@ -10,5 +10,7 @@
   "settingsNarratorDesc": "Reads answers aloud when you tap Listen",
   "voiceFemale": "Female",
   "voiceMale": "Male",
-  "languageAutoTip": "Curios detects the language of your question and switches the app to it for you."
+  "languageAutoTip": "Curios detects the language of your question and switches the app to it for you.",
+  "settingsIncognito": "Incognito",
+  "settingsIncognitoDesc": "Hide your photo: a little ghost shows instead"
 }

@@ -8,6 +8,8 @@ interface AnimatedHomeTitleProps {
   style?: CSSProperties;
   /** Christmas landing: "Merry Christmas from Curios" over "What are you curious about today?". */
   christmas?: boolean;
+  /** Only the question, underlined in blue (System for a returning visitor, after rapidnative.com). */
+  sober?: boolean;
   /** Fires once both lines have landed. */
   onDone?: () => void;
 }
@@ -56,7 +58,7 @@ const HOME_PROMPTS = 9; // homePrompt_1 … homePrompt_9 in locales/home
  * over one of the open prompts ("Where should we begin?"), each line rising out of a mask. Replaces
  * the 2025 typewriter; the words and their rotation are the same.
  */
-export default function AnimatedHomeTitle({ name, className, style, christmas = false, onDone }: AnimatedHomeTitleProps) {
+export default function AnimatedHomeTitle({ name, className, style, christmas = false, sober = false, onDone }: AnimatedHomeTitleProps) {
   const { t } = useTranslation();
   // Second line: one of a few open prompts ("Where should we begin?"), picked per visit.
   const QUESTION = useMemo(() => t(`homePrompt_${christmas ? 5 : 1 + Math.floor(Math.random() * HOME_PROMPTS)}` as never), [t, christmas]);
@@ -78,15 +80,20 @@ export default function AnimatedHomeTitle({ name, className, style, christmas = 
   }, []);
 
   return (
-    <h1 className={className} style={style} aria-label={`${salutation}. ${QUESTION}`}>
-      <span className="home-line-mask" aria-hidden>
+    <h1 className={className} style={style} aria-label={sober ? QUESTION : `${salutation}. ${QUESTION}`}>
+      {!sober && <span className="home-line-mask" aria-hidden>
         <span className={`home-line home-title__greeting${christmas ? ' home-title__greeting--christmas' : ''}`} style={{ animationDelay: '200ms', fontSize: '0.56em', marginBottom: '0.2em' }}>
           {salutation}
         </span>
-      </span>
+      </span>}
       <span className="home-line-mask" aria-hidden>
         <span className="home-line" style={{ animationDelay: '290ms', color: 'var(--home-question-color, inherit)' }}>
-          {QUESTION}
+          {sober ? (
+            <span className="home-underline">
+              {QUESTION}
+              <svg viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden><path d="M4 11 C70 5 150 5 210 8 C250 10 280 7 296 5" /></svg>
+            </span>
+          ) : QUESTION}
         </span>
       </span>
     </h1>

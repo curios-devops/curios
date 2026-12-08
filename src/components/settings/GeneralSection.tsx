@@ -6,6 +6,8 @@ import ThemePicker from '../theme/ThemePicker.tsx';
 import LanguageSelector from './LanguageSelector';
 import NarratorVoiceSelect from './NarratorVoiceSelect';
 import AvatarSelect from './AvatarSelect';
+import GhostIcon from '../common/GhostIcon';
+import { useIncognito } from '../../utils/incognito';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -57,6 +59,7 @@ export default function GeneralSection() {
   const { accentColor, dayNightAuto, setDayNightAuto } = useTheme();
   const { autoDetect, setAutoDetect } = useLanguage();
   const { t } = useTranslation();
+  const [incognito, setIncognito] = useIncognito();
 
   const [cookieChoice, setCookieChoice] = useState<CookieOption>(() => {
     const stored = localStorage.getItem('cookieConsent');
@@ -111,6 +114,20 @@ export default function GeneralSection() {
 
           {/* Credits: on/off, then the drawing and digital/analog. */}
           <CreditsSetting />
+
+          {/* Incognito: the ghost takes the place of their photo. */}
+          <div className="py-6">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5" style={{ color: 'var(--ui-text-primary)' }}><GhostIcon size={22} /></span>
+                <div>
+                  <h3 className="font-semibold" style={{ color: 'var(--ui-text-primary)' }}>{t('settingsIncognito' as never)}</h3>
+                  <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{t('settingsIncognitoDesc' as never)}</p>
+                </div>
+              </div>
+              <LabeledSwitch checked={incognito} onChange={setIncognito} />
+            </div>
+          </div>
 
           {/* Avatar: who talks with you (Mia by default). */}
           <div className="py-6">

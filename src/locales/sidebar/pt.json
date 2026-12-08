@@ -10,5 +10,7 @@
   "settingsNarratorDesc": "Lê as respostas quando você toca em Ouvir",
   "voiceFemale": "Mulher",
   "voiceMale": "Homem",
-  "languageAutoTip": "O Curios detecta o idioma da sua pergunta e muda o app para esse idioma por você."
+  "languageAutoTip": "O Curios detecta o idioma da sua pergunta e muda o app para esse idioma por você.",
+  "settingsIncognito": "Modo anônimo",
+  "settingsIncognitoDesc": "Oculta sua foto: no lugar aparece um fantasminha"
 }

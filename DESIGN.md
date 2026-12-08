@@ -176,38 +176,45 @@ behavior) is identical in every theme.
 
 **Picking one.** Theme cards (`ThemePicker`, after poffle.app): a tiny page per theme (its ground, two
 lines of text, its accent dot), in Settings → Theme and behind the palette button in the header.
-They sit on one line as a **roulette**: the cards slide sideways (swipe, trackpad or the ‹ › arrows),
-snap to the middle, the picked one centred and the others shrinking and fading toward the edges, so
-more themes never take more lines. Tapping a card or an arrow picks it: the theme and its light / dark. The list lives in `src/config/themePresets.ts`;
+The four cards sit side by side in one row (2026-12-08: the roulette was dropped, too much for four).
+Tapping a card picks it: the theme and its light / dark. The list lives in `src/config/themePresets.ts`;
 fonts a theme needs beyond index.html are fetched only when it is picked (`THEME_FONTS`).
 
 **Which theme a person sees**
 1. The one they picked (signed in: saved in their profile as `theme:<name>`; also on the device).
 2. Otherwise the default from `app-settings.md` (`THEME_COLOR`, today Space, dark).
 3. A saved theme that was retired maps to its replacement (`RETIRED_THEMES`): Nebula, Borealis →
-   Modern (the old purple Sky did too until 2026-12-08, when Sky came back as a new theme); Fire (retired 2026-12-07) → Modern; Aqua (`ocean`), Classic Blue, Classic → System.
+   Modern; the cofounder.co Sky (2026-12-08, retired the same day) → Modern; Fire (retired 2026-12-07) → Modern; Aqua (`ocean`), Classic Blue, Classic → System.
 
-**The five themes**, in picker order (2026-12-05: Classic was dropped, it overlapped System; 2026-12-07: Fire too; 2026-12-08: Sky added)
+**The four themes**, in picker order (System is the default since 2026-12-08) (2026-12-05: Classic was dropped, it overlapped System; 2026-12-07: Fire too; 2026-12-08: Sky added and retired)
 
 | Theme | Inspiration | Mode | Ground / ink / muted | Accent | Type | Corners lg / xl / 2xl |
 |---|---|---|---|---|---|---|
 | **Space** | spacex.com, grok.com | dark (Auto: follows the sun) | `#000000` / `#FFFFFF` / `#858585`; light `#FFFFFF` / `#050505` / `#636363` | white / black (no color) | **D-DIN** 700 −0.035em, labels 11px +0.08em | 12 / 16 / 24 |
-| **Sky** | cofounder.co | light | warm off-white `#F5F5F2`, card `#FBFBF9`, line `#E3E3DE` / `#171717` / `#66665F`; dark navy `#0A1424`, card `#111F36` / `#EEF2F7` / `#8EA0B8` | sky blue `#3478D4`, night `#7DB2F2` | **Instrument Sans** (a free cousin of their Neoris) 400 −0.02em, calm and regular-weight; the question in the accent | 8 / 12 / 16 |
 | **Terra** | poffle.app | light | paper `#F7F1E8`, card `#FCF8F2`, line `#E6DCCF` / `#1F1C19` / `#6E655B`; dark `#14110E` / `#F3ECE2` / `#9C9184` | copper `#B4643C` (`TERRA`), night `#DE8E62` | **Manrope** 600 −0.055em; the question in **Instrument Serif** italic in the accent | 12 / 16 / 22 |
 | **Modern** | motionsites.ai | dark | `#121212`, card `#292929`, line `#303030` / `#F5F5F5` / `#ABABAB`; light `#F5F5F5` / `#121212` / `#5C5C5C` | blue `#1A40FF`; Home light pink `#FF2A77` → `#9C0B47` | title **Roboto Flex** wdth 151, 800, −0.04em, uppercase, white with a pink glow, question `#FFDBE8`; text the system sans | 12 / 16 / 20 |
-| **System** | marked.dev | the device's | white / `#0A0A0A` / `#737373`; dark black / `#FFFFFF` / `#A3A3A3` | black / white | **Inter** 600 −0.022em | 12 / 16 / 22 |
+| **System** (default) | gluestack.io; returning visitors rapidnative.com | the device's | white / `#0A0A0A` / `#737373`; dark `#0A0A0A`, card `#171717`, line `#2E2E2E` / `#FAFAFA` / `#A1A1A1` | blue `#1064FF` (gluestack's highlight) | **Geist** 600 −0.05em | 10 / 12 / 18 |
 
 - Space only: the `DAY · NIGHT` switch on Home (desktop), the Auto switch in Settings → Theme (DAY from
   sunrise to sunset at the reader's place via `/api/geo`, 07:00–20:00 when unknown, checked every 5
   min; picking Day or Night turns it off), the Roadster mode menu, the logo mark hidden
   (`[data-logo-mark]`), and the Nebula sky (a few tiny stars drifting, `.nebula-sky`) on dark Home.
-- Sky only: on Home the sky comes down as pixels (after cofounder.co's band where the sky meets the
-  page): the tile wall's tiles are flat squares, sky blue at the top, and going down more and more of
-  them, each at its own random height (`--y`, `--r` from `HomeTiles`), turn into the page's cream.
-  At night the blues are navy.
-- Home glow (composer ring): Space in the CuriosAI blue → cyan; Sky in its blues; Terra in its accent; Modern in motionsites' pink; System in ink.
+  No tile wall on Space's Home (2026-12-08): its black sky has only the stars; the Christmas star
+  is tilted 15° and its light stretches along its four points (a +), never a round halo.
+- Header account button, every theme: guests see Sign up, free accounts Upgrade, Pro their photo
+  (or initials) with a small crown in a circle at the bottom right (`UserBadge`). Incognito
+  (Settings → General) swaps the photo for a ghost.
+- System only (2026-12-08, the default theme): no tile wall. A first visit gets gluestack's hero —
+  blue silk in WebGL (`SilkBackground`, half resolution, 30 fps, paused off screen) and the question
+  box framed like their announcement pill (a blue-and-white comet sweeping round a 1px frame every
+  4.5 s, blue shadow). A returning visitor (signed in, a device that signed in before, or a later
+  visit) gets rapidnative.com's calm page: no logo mark, no greeting, only the question with one
+  hand-drawn blue underline, and the box with a still blue hairline and a 3px blue ring.
+- Themes on / off and the default live in app-settings.md → THEMES (`THEME_<NAME> = ON / OFF`,
+  `THEME_COLOR`); a theme switched off leaves the picker and its users move to the default.
+- Home glow (composer ring): Space in the CuriosAI blue → cyan; Terra in its accent; Modern in motionsites' pink; System in ink.
 - Overrides live in `src/styles/themes.css` (`html[data-accent="<name>"]`, tokens only) and
-  `themeColors.ts` (`spaceTheme`, `skyTheme`, `terraTheme`, `modernTheme`, `systemTheme`).
+  `themeColors.ts` (`spaceTheme`, `terraTheme`, `modernTheme`, `systemTheme`).
 
 **Adding a theme:** a preset in `themePresets.ts` (id, name, mode, card swatch) → its colors in
 `curiosThemes` (`themeColors.ts`) → an `html[data-accent="<name>"]` block in `themes.css` overriding
@@ -257,3 +264,19 @@ blue `#9CC3EE`/`#3C78B8`, coral `#F19C8F`/`#B8493B`, teal `#8CCFC2`/`#2F8C7C`.
 - Don't add gradients, emoji icons or a new color to make something "pop" (the logo's "AI"
   gradient, the rocket menu and the Home hero above are the exceptions).
 - Don't put "premium" crowns on free features.
+
+### Sign in / Sign up / code (2026-12-08)
+After gluestack.io's sign-in, sign-up and OTP patterns (`AuthShell`): a card (a bottom sheet on
+phones) with two blooms of light at the top (accent + cyan), the Curios mark on an accent tile, a
+34px −0.04em headline and a muted line. Email field and buttons 56px tall, 16px corners; the email
+gets a 6-digit code (no passwords, so no "forgot password"); "or continue with" Google (its own
+colours, secondary). The code step: a phone-and-bubble picture over soft rings, six boxes that
+check themselves at the sixth digit (paste works), "Resend code in 0:30" with a ring that runs down.
+
+### Smart cards in Search answers (2026-12-08)
+When a card says it better than prose, the answer carries one (`smartCards/`): comparison (2–4
+options, pros / cons / price / verdict), steps (how-to or recipe, ingredients), timeline, key facts
+(a grid of numbers) and weather (fetched live from Open-Meteo, drawn after gluestack's weather
+pattern: the sky's own colours, hours, days with range bars). Cards use the theme tokens; at most
+one per answer; the saved / shared article keeps only the prose.
+

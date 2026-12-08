@@ -193,5 +193,21 @@
   "lessModes": "Menos",
   "themeDesc": "Colores, tipografía y formas de toda la app",
   "appearance": "Apariencia",
-  "immersion": "Inmersión"
+  "immersion": "Inmersión",
+  "authSignInSub": "Inicia sesión y sigue justo donde lo dejaste.",
+  "authSignUpTitle": "Crea tu cuenta",
+  "authSignUpSub": "Gratis, en segundos. Guarda tus respuestas y consigue más créditos.",
+  "authOrContinue": "o continúa con",
+  "authNewHere": "¿Eres nuevo?",
+  "authCreateAccount": "Crea una cuenta",
+  "authHaveAccount": "¿Ya tienes cuenta?",
+  "authEnterCode": "Introduce el código",
+  "authSentTo": "Enviado a",
+  "authChange": "Cambiar",
+  "authResendIn": "Reenviar código en",
+  "authResend": "Reenviar código",
+  "authPaste": "Pegar",
+  "authVerifying": "Comprobando…",
+  "authBadCode": "Ese código no funcionó. Revísalo e inténtalo de nuevo.",
+  "authOrLink": "O toca el enlace del correo."
 }

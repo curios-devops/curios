@@ -1,12 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Crown, Settings, Sparkles } from 'lucide-react';
-import { supabase } from '../../lib/supabase.ts';
 import { useTranslation } from '../../hooks/useTranslation.ts';
 import { useAccentColor } from '../../hooks/useAccentColor.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
-import { getUserDisplayName, PROFILE_UPDATED_EVENT } from '../../utils/userName.ts';
+import { useUserPhoto } from '../../hooks/useUserPhoto.ts';
+import { useIncognito } from '../../utils/incognito.ts';
+import GhostIcon from '../common/GhostIcon.tsx';
 import SidebarHelpMenu from './SidebarHelpMenu.tsx';
 import { sidebarRowClass, sidebarRowStyle, sidebarRowEnter, sidebarRowLeave } from './sidebarMenuRow.ts';
 import type { Session } from '@supabase/supabase-js';
@@ -23,27 +24,6 @@ interface SidebarUserSectionProps {
   isCollapsed: boolean;
 }
 
-// Two-letter initials (first + last name), or the email initial as a fallback.
-function getInitials(name: string | null, email: string): string {
-  if (name) {
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    return name.slice(0, 2).toUpperCase();
-  }
-  return (email[0] || '?').toUpperCase();
-}
-
-// OAuth providers (Google) put the profile picture in user_metadata — prefer it
-// so a signed-up-with-Google user always sees their photo, not initials.
-function metadataAvatar(user: Session['user']): string | null {
-  const m = (user.user_metadata ?? {}) as Record<string, unknown>;
-  for (const key of ['avatar_url', 'picture']) {
-    const v = m[key];
-    if (typeof v === 'string' && v.trim()) return v.trim();
-  }
-  return null;
-}
-
 // Signed-in sidebar footer: plans (free only) + Settings + Help, then the
 // account card (avatar, name, Free/Pro status, Upgrade button for free users).
 export default function SidebarUserSection({ session, isPro, subLoading, isCollapsed }: SidebarUserSectionProps) {
@@ -51,48 +31,31 @@ export default function SidebarUserSection({ session, isPro, subLoading, isColla
   const { t } = useTranslation();
   const accentColor = useAccentColor();
   const { accentColor: selectedAccentColor } = useTheme();
-  // Seed from OAuth metadata so the photo shows immediately; the profiles row
-  // (below) can still supply/override it. Fall back to initials only if broken.
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(metadataAvatar(session.user));
-  const [avatarBroken, setAvatarBroken] = useState(false);
+  // Photo (OAuth, then profiles, then a new one from Settings), initials when there's none.
+  const { photo, onPhotoError, initials, displayName } = useUserPhoto(session.user);
+  const [incognito] = useIncognito();
   const [showPricing, setShowPricing] = useState(false);
 
-  const email = session.user.email || '';
-  const displayName = getUserDisplayName(session.user) ?? email.split('@')[0];
-  const initials = getInitials(getUserDisplayName(session.user), email);
 
   const isGrayAccent = selectedAccentColor === 'gray';
   const avatarBg = isGrayAccent ? accentColor.dark : accentColor.primary;
   const avatarFg = isGrayAccent ? accentColor.light : 'var(--ui-text-on-accent)';
 
-  useEffect(() => {
-    if (!session.user.id) return;
-    supabase.from('profiles').select('avatar_url').eq('id', session.user.id).maybeSingle()
-      .then(({ data, error }) => { if (!error && data?.avatar_url) { setAvatarUrl(data.avatar_url); setAvatarBroken(false); } });
-  }, [session.user.id]);
-
-  // A new photo from Settings → Account shows at once.
-  useEffect(() => {
-    const onUpdate = (e: Event) => {
-      const url = (e as CustomEvent<{ avatarUrl?: string }>).detail?.avatarUrl;
-      if (url) { setAvatarUrl(url); setAvatarBroken(false); }
-    };
-    window.addEventListener(PROFILE_UPDATED_EVENT, onUpdate);
-    return () => window.removeEventListener(PROFILE_UPDATED_EVENT, onUpdate);
-  }, []);
-
   const goSettings = () => navigate('/settings');
 
-  const showPhoto = !!avatarUrl && !avatarBroken;
   const avatar = (
     <div className="relative shrink-0">
       <div
         className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold overflow-hidden"
-        style={{ backgroundColor: avatarBg, color: avatarFg }}
+        style={incognito
+          ? { backgroundColor: 'var(--ui-bg-primary)', color: 'var(--ui-text-primary)', border: '1px solid var(--ui-border-default)' }
+          : { backgroundColor: avatarBg, color: avatarFg }}
       >
-        {showPhoto
-          ? <img src={avatarUrl as string} alt={displayName} className="w-full h-full object-cover" onError={() => setAvatarBroken(true)} />
-          : initials}
+        {incognito
+          ? <GhostIcon size={20} eyeColor="var(--ui-bg-primary)" />
+          : photo
+            ? <img src={photo} alt={displayName} className="w-full h-full object-cover" onError={onPhotoError} />
+            : initials}
       </div>
       {/* Pro badge on the avatar — shown when collapsed so premium is still legible. */}
       {isPro && isCollapsed && (

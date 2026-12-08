@@ -1,8 +1,9 @@
 export type UserType = 'free' | 'premium' | 'guest';
 
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { Crown, CircleUserRound } from 'lucide-react';
 import { useSession } from '../hooks/useSession.ts';
+import { useNavigate } from 'react-router-dom';
+import UserBadge from '../components/common/UserBadge.tsx';
 import { appSettings } from '../config/appSettings.ts';
 import InputContainer from '../components/boxContainer/InputContainer.tsx';
 import CookieConsentModal from '../components/common/CookieConsentModal.tsx';
@@ -27,6 +28,7 @@ import ChristmasStars from '../components/home/ChristmasStars.tsx';
 import { christmasLanding } from '../config/season.ts';
 import DayNightToggle from '../components/theme/DayNightToggle.tsx';
 import HomeTiles from '../components/home/HomeTiles.tsx';
+import SilkBackground from '../components/home/SilkBackground.tsx';
 import { getUserFirstName } from '../utils/userName.ts';
 import { useWelcomeScreen } from '../hooks/useWelcomeScreen.ts';
 
@@ -40,6 +42,7 @@ const ProModal = lazy(() => import('../components/subscription/ProModal.tsx'));
 
 export default function Home() {
   const { session, isLoading: sessionLoading } = useSession();
+  const navigate = useNavigate();
   const { subscription } = useSubscription(session);
   const accentColors = useAccentColor();
   const { theme, accentColor: selectedAccentColor } = useTheme();
@@ -71,6 +74,12 @@ export default function Home() {
   // signed-in user, nor on a later visit (remembered on this device), nor back on Home.
   const [firstVisit] = useState(() => !localStorage.getItem(SUBTITLE_SEEN_KEY));
   const showSubtitle = isWelcome && firstVisit && !session;
+  // System (gluestack.io): a newcomer gets the blue silk and the sweeping border; once we know them
+  // (signed in, this device signed in before, or a later visit) the calm rapidnative.com page: only
+  // the question, underlined in blue, no logo mark, nothing moving.
+  const [knownUser] = useState(() => { try { return localStorage.getItem('curios_known_user') === '1'; } catch { return false; } });
+  const homeLook = selectedAccentColor === 'system' ? (session || knownUser || !firstVisit ? 'sober' : 'silk') : undefined;
+  const sober = homeLook === 'sober';
   // The big mark's effect rotates per visit: Search's radar ping, the classic pulse, or eyes
   // that follow the pointer. ?logo=ping|pulse|eyes forces one (to preview it).
   const [logoEffect] = useState<'ping' | 'pulse' | 'eyes'>(() => {
@@ -109,9 +118,6 @@ export default function Home() {
 
 
   const isGuest = !session; // Guest = not logged in
-  const [isKnownDevice] = useState(() => {
-    try { return localStorage.getItem('curios_known_user') === '1'; } catch { return false; }
-  });
   const isStandard = session && !subscription?.isActive; // Logged in but not pro
   const isPro = !!session && !!subscription?.isActive; // Logged in with active subscription
 
@@ -170,14 +176,17 @@ export default function Home() {
   return (
     <div
       className="nebula-sky min-h-screen relative isolate transition-colors duration-200"
+      data-home-look={homeLook}
       style={{
         backgroundColor: 'var(--ui-bg-primary)',
         color: 'var(--ui-text-primary)',
         paddingTop: 'clamp(112px, 17vh, 168px)',
       }}
     >
-      {/* Tiles lit from behind (src/styles/home.css); decorative, under everything. */}
-      <HomeTiles />
+      {/* Tiles lit from behind (src/styles/home.css); decorative, under everything. Not in Space:
+          its black sky has only the stars. */}
+      {selectedAccentColor !== 'space' && selectedAccentColor !== 'system' && <HomeTiles />}
+      {homeLook === 'silk' && <SilkBackground dark={isDarkMode} />}
       {/* Space at Christmas: stars over the whole hero, down to the question box. */}
       {christmas && selectedAccentColor === 'space' && <ChristmasStars />}
       {/* Top right: Login and Get Started buttons. Theme is now chosen from the
@@ -189,19 +198,11 @@ export default function Home() {
         <DayNightToggle />
         {/* Pro Credits battery, between Day · Night and Upgrade / sign-in. */}
         <ProCreditsBattery />
-        {isPro ? (
-          <div
-            className="h-10 w-10 flex items-center justify-center"
-            style={{
-              backgroundColor: accentColors.primary,
-              color: 'var(--ui-text-on-accent)',
-              borderRadius: 'var(--radius-xl)', // 12px; square on Terra
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
-            }}
-            title={t('premiumActive') || 'Premium Subscription Active'}
-          >
-            <Crown size={18} />
-          </div>
+        {isPro && session ? (
+          // Pro: their photo (or initials, or the incognito ghost) with a small crown; opens Settings.
+          <button type="button" onClick={() => navigate('/settings')} aria-label={t('settings') || 'Settings'} className="rounded-full">
+            <UserBadge user={session.user} size={40} pro title={t('premiumActive') || 'Premium Subscription Active'} />
+          </button>
         ) : isStandard ? (
           <button
             className="h-10 px-6 rounded-full flex items-center justify-center font-medium transition-all"
@@ -253,47 +254,32 @@ export default function Home() {
             >
               {t('logIn') || 'Log in'}
             </button>
-            {/* A first-time guest (this device never signed in, see App.tsx) gets a labelled Sign up
-                button; known devices keep the person icon. */}
-            {appSettings.getStarted.mode === 'icon' && isKnownDevice ? (
-              <button
-                type="button"
-                onClick={handleShowSignUp}
-                title={appSettings.getStarted.text}
-                aria-label={appSettings.getStarted.text}
-                className="h-10 w-10 flex items-center justify-center rounded-full transition-colors text-gray-600 dark:text-gray-300"
-                onMouseEnter={(e) => { e.currentTarget.style.color = accentColors.primary; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = ''; }}
-              >
-                <CircleUserRound size={31} strokeWidth={1.75} />
-              </button>
-            ) : (
-              <button
-                className="h-10 px-6 rounded-full flex items-center justify-center font-medium transition-all"
-                style={{
-                  backgroundColor: getStartedBackground,
-                  color: getStartedText,
-                  border: '1px solid transparent',
-                  fontSize: '15px',
-                  fontWeight: '500',
-                  boxShadow: '0 0 0 0 transparent',
-                  transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = getStartedHover;
-                  e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.15)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = getStartedBackground;
-                  e.currentTarget.style.color = getStartedText;
-                  e.currentTarget.style.boxShadow = '0 0 0 0 transparent';
-                }}
-                type="button"
-                onClick={handleShowSignUp}
-              >
-                {appSettings.getStarted.mode === 'icon' ? t('signUp') : appSettings.getStarted.text}
-              </button>
-            )}
+            {/* Guests: a Sign up button (in every theme). */}
+            <button
+              className="h-10 px-6 rounded-full flex items-center justify-center font-medium transition-all"
+              style={{
+                backgroundColor: getStartedBackground,
+                color: getStartedText,
+                border: '1px solid transparent',
+                fontSize: '15px',
+                fontWeight: '500',
+                boxShadow: '0 0 0 0 transparent',
+                transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = getStartedHover;
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.15)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = getStartedBackground;
+                e.currentTarget.style.color = getStartedText;
+                e.currentTarget.style.boxShadow = '0 0 0 0 transparent';
+              }}
+              type="button"
+              onClick={handleShowSignUp}
+            >
+              {appSettings.getStarted.mode === 'icon' ? t('signUp') : appSettings.getStarted.text}
+            </button>
           </>
         )}
       </div>
@@ -308,8 +294,8 @@ export default function Home() {
           {/* Big logo mark above the title, only on the welcome screen (first time on Home this
               visit) — absolute so the title/input keep their position. */}
           {/* Space gets a starry sky with a Christmas star; every other theme, the snow. */}
-          {christmas && selectedAccentColor !== 'space' && <ChristmasSnow />}
-          {isWelcome && (
+          {christmas && !sober && selectedAccentColor !== 'space' && <ChristmasSnow />}
+          {isWelcome && !sober && (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-6" data-logo-mark data-christmas={christmas ? "" : undefined}>
               <div className="home-enter">
               <CuriosLogo
@@ -327,7 +313,8 @@ export default function Home() {
           )}
           <AnimatedHomeTitle
             name={getUserFirstName(session?.user)}
-            christmas={christmas}
+            christmas={christmas && !sober}
+            sober={sober}
             onDone={() => setTitleDone(true)}
             // 2026 redesign: Pamba's section-headline type ("How Pamba works, end
             // to end": Bricolage Grotesque 36px/700, −0.9px). To revert, swap
@@ -356,7 +343,9 @@ export default function Home() {
         {/* relative z-30: the box's mode menu can open downward over the Discover cards (this
             wrapper's animation transform would otherwise trap it below them). */}
         <div className="home-composer-enter relative z-30 mt-8 sm:mt-10">
-          <InputContainer onModeChange={setCurrentMode} rotateHint={rotateHint} />
+          <div className="home-composer-frame">
+            <InputContainer onModeChange={setCurrentMode} rotateHint={rotateHint} />
+          </div>
         </div>
       </div>
 

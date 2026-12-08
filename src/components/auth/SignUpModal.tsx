@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
 import GoogleButton from './buttons/GoogleButton.tsx';
 import EmailForm from './components/EmailForm.tsx';
 import Divider from './components/Divider.tsx';
+import AuthShell from './components/AuthShell.tsx';
 import VerificationModal from './components/VerificationModal.tsx';
 import { useLanguage } from '../../contexts/LanguageContext.tsx';
-import { useTheme } from '../theme/ThemeContext.tsx';
 import { useTranslation } from '../../hooks/useTranslation.ts';
 import SignInModal from './SignInModal.tsx';
 import type { Language } from '../../types/language.ts';
@@ -21,69 +20,42 @@ interface SignUpModalProps {
   title?: string;
 }
 
+// Sign up, after gluestack.io's sign-up pattern: same frame as sign in. Email (a code goes to it,
+// no password) → Continue, "or continue with" Google, then "Already have an account? Log in".
 export default function SignUpModal({ isOpen, onClose, context = 'default', currentLanguage: currentLanguageProp, subtitle, title }: SignUpModalProps) {
   const { currentLanguage } = useLanguage();
   const selectedLanguage = currentLanguageProp ?? currentLanguage;
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const [showSignIn, setShowSignIn] = useState(false);
-
-  const { theme } = useTheme();
+  const [error, setError] = useState<string | null>(null);
   const { t } = useTranslation();
   if (!isOpen && !showSignIn) return null;
 
-  const handleEmailSubmit = (email: string) => {
-    setVerificationEmail(email);
-  };
-
   if (verificationEmail) {
-    return <VerificationModal email={verificationEmail} onClose={onClose} />;
+    return <VerificationModal email={verificationEmail} mode="signup" onClose={onClose} onChangeEmail={() => setVerificationEmail(null)} />;
   }
   if (showSignIn) {
     return <SignInModal isOpen={true} onClose={() => { setShowSignIn(false); onClose(); }} currentLanguage={selectedLanguage} context={context} />;
   }
 
   return (
-    <div className={`fixed inset-0 flex items-center justify-center z-50 ${theme === 'dark' ? 'bg-black/70' : 'bg-gray-200/70'}`}>
-      <div className={`${theme === 'dark' ? 'bg-night-850' : 'bg-white'} w-full max-w-[480px] p-10 rounded-2xl relative`}>
-        <button
-          type="button"
-          onClick={onClose}
-          className={`${theme === 'dark' ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-gray-800'} absolute top-6 right-6 transition-colors`}
-          aria-label="Close modal"
-        >
-          <X size={20} />
-        </button> 
-
-        {/* Custom title and subtitle for sign up */}
-        <div className="text-center mb-8">
-          <h2 className={`text-2xl font-semibold mb-2 ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>{title ?? t('welcome')}</h2>
-          <p className={`${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'} text-sm`}>{subtitle ?? t('createFreeAccount')}</p>
+    <AuthShell title={title ?? t('authSignUpTitle')} subtitle={subtitle ?? t('authSignUpSub')} onClose={onClose}>
+      {error && (
+        <div className="mb-5 p-3 rounded-xl border border-red-500/20 bg-red-500/10">
+          <p className="text-red-500 text-sm">{error}</p>
         </div>
-        <div className="mt-10 space-y-6">
-          <GoogleButton
-            onSuccess={() => { // TODO: Handle successful Google sign-up
-              onClose(); // Close modal on success
-            }}
-            onError={(error) => { // Explicitly type error as string
-              console.error('Google sign-up error:', error);
-              // TODO: Display error to user
-            }}
-          />
-          <Divider text={t('or_continue_with_email')} />
-          <EmailForm onSubmit={handleEmailSubmit} />
-          <div className={`pt-4 text-center text-xs ${theme === 'dark' ? 'text-gray-500' : 'text-gray-600'}`}>
-            {t('alreadyHaveAccount')}
-            <button
-              type="button"
-              className="ml-1 font-semibold hover:underline inline-flex items-center gap-1"
-              style={{ color: 'var(--accent-primary)' }}
-              onClick={() => { setShowSignIn(true); }}
-            >
-              {t('logIn')} <span className="ml-0.5" style={{ fontWeight: 700 }}>&rarr;</span>
-            </button>
-          </div>
-        </div>
+      )}
+      <div className="space-y-5">
+        <EmailForm onSubmit={setVerificationEmail} />
+        <Divider text={t('authOrContinue')} />
+        <GoogleButton onSuccess={onClose} onError={setError} />
+        <p className="pt-3 text-center text-sm" style={{ color: 'var(--ui-text-muted)' }}>
+          {t('authHaveAccount')}{' '}
+          <button type="button" className="font-semibold hover:underline" style={{ color: 'var(--ui-text-primary)' }} onClick={() => setShowSignIn(true)}>
+            {t('logIn')}
+          </button>
+        </p>
       </div>
-    </div>
+    </AuthShell>
   );
 }

@@ -6,6 +6,7 @@ import { logger } from '../../../utils/logger';
 import { appSettings } from '../../../config/appSettings';
 import { edgeBearerToken } from '../../../lib/edgeAuth';
 import type { AskFileRef } from '../../../utils/askFiles';
+import { CARD_INSTRUCTIONS } from '../smartCards/cards';
 
 export interface SearchContext {
   query: string;
@@ -187,6 +188,8 @@ Style:
 - Never expose internal reasoning. Don't invite the reader to "explore more" or "read on" — the answer should stand on its own.
 - Ground every claim in the sources and prefer the most recent information. Add inline citations with the site name like [reuters], [bbc] — 1–2 most relevant per claim (use [site +N] when several come from the same site).
 
+${CARD_INSTRUCTIONS}
+
 After the answer, add a section "## Follow-up Questions:" with 3–5 relevant questions as a numbered list (1., 2., …).
 
 Finally, on its own last line: "## Know more: {label}" — a short action label (max ~7 words) naming the single most interesting concept from your answer worth going deeper into, e.g. "Know more about AI privacy", "See how it works", "Dive deeper into neural networks", "What happens next?". Avoid generic labels like "Expand", "More" or "Continue".
@@ -194,7 +197,7 @@ Finally, on its own last line: "## Know more: {label}" — a short action label 
 Today's date: ${context.date}
 Language: ${context.locale}`;
 
-  const fullText = await streamLLMText(userMessage, 1800, onChunk, 60000, context.model);
+  const fullText = await streamLLMText(userMessage, 2300, onChunk, 60000, context.model); // room for a smart card
   const followUps = extractFollowUps(fullText);
 
   logger.info('LLMProvider: Streaming completed with web search', {
