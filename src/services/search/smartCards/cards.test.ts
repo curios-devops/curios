@@ -46,6 +46,16 @@ describe('smart cards in a Search answer', () => {
     expect(card.pickLabel).toBeUndefined();
   });
 
+  it('a row with the same value for every item is dropped (live "iPhone vs Pixel" had "Dos | Dos", "Tres | Tres")', () => {
+    const card = toCard({
+      type: 'comparison', items: [{ name: 'A' }, { name: 'B' }],
+      rows: [{ label: 'Sizes', values: ['Two', 'two'] }, { label: 'OS', values: ['iOS', 'Android'] }, { label: 'Price', values: ['$999', '$899'], best: 1 }],
+    });
+    expect(card?.type === 'comparison' && card.rows.map((r) => r.label)).toEqual(['OS', 'Price']);
+    // Nothing left to tell them apart: no card at all, the prose answers.
+    expect(toCard({ type: 'comparison', items: [{ name: 'A' }, { name: 'B' }], rows: [{ label: 'x', values: ['1', '1'] }, { label: 'y', values: ['2', '2'] }] })).toBeNull();
+  });
+
   it('questions that plainly ask for a card get it asked for by name (iPhone vs Pixel came back as text)', () => {
     expect(cardHint('iPhone vs Pixel')).toBe('comparison');
     expect(cardHint('iPhone o Pixel?')).toBe('comparison');
