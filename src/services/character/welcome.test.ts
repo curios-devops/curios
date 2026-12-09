@@ -55,3 +55,13 @@ describe('the language the Avatar answers in', () => {
     expect(avatarLanguage(false, 'en', 'es')).toBe('ask');
   });
 });
+
+describe('the first answer after the welcome', () => {
+  // Live test: the welcome ended in "let me see…" and the answer opened with another "¡Hola!".
+  it('is told not to greet again', async () => {
+    // speechAnswer's search imports read window at load; a bare stand-in is enough here.
+    (globalThis as { window?: unknown }).window ??= { location: { origin: 'https://x.test' } };
+    const { openingBlock } = await import('./speechAnswer');
+    expect(openingBlock({ first: false, welcomed: true, text: '' })).toMatch(/do not greet or say hello again/);
+  });
+});

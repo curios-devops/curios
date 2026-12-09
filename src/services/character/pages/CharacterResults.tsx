@@ -395,7 +395,7 @@ export default function CharacterResults() {
     const hello = welcome ? language.then((l) => welcomeFor(l, true)) : null;
     const moment = (momentRef.current ??= trackMoment(session?.user));
     const opening = () => {
-      if (!history.length) return welcome ? undefined : { first: true, text: moment.opening() };
+      if (!history.length) return welcome ? { first: false, welcomed: true, text: '' } : { first: true, text: moment.opening() };
       const late = moment.late();
       return late ? { first: false, text: late } : undefined;
     };

@@ -51,11 +51,14 @@ export class SpeechSplitter {
  *  mention weather that arrived late, only if it fits. */
 export const openingBlock = (touch: PersonalTouch | undefined) => !touch
   ? ''
-  : touch.first
+  : touch.welcomed
+    // The presenter has just said the welcome (welcome.ts) ending in "let me see…".
+    ? '\nYou have just greeted them out loud and said you would look into their question: do not greet or say hello again, start straight with the answer.\n'
+    : touch.first
     ? `\nOpening (first answer only): begin with one short, warm, natural clause using this moment — greet them by name if given, and the weather, time of day or city — then answer. Use only these details, never invent others: ${touch.text}\n`
     : `\nIf it fits naturally, you may mention in passing: ${touch.text}\n`;
 
-export interface PersonalTouch { first: boolean; text: string }
+export interface PersonalTouch { first: boolean; text: string; welcomed?: boolean }
 
 export async function speakAnswer(params: {
   question: string;
