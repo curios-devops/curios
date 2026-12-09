@@ -5,13 +5,15 @@
 // here; the client smoke-tests it in a sandboxed iframe and sends { repair } if it throws.
 //
 // Body { inspiredBy, genres, description, screenshot?, year?, platforms?, model, language, mode: '2d'|'3d', style: category id, idea? }
-//   model = the client's guess of the level (luna|haiku|terra|sonnet|sol); see "The model ladder" below.
+//   model = the client's guess of the level (luna|haiku|sonnet|sol); see "The model ladder" below.
 //   The Decisions API picks the look: "code" (sprites drawn by code — old, low-res games) or
 //   "art" (an AI-painted background and sprite sheet — 16-bit era and newer).
 // Body { improve: { id, feedback }, model, language }  → a better version of that game (new row)
 //   Both answer with Server-Sent Events: { type: 'progress', chars } while the model writes,
 //   { type: 'fixing' }, then { type: 'done', game } or { type: 'error' }.
 // Body { repair: { id, error }, model, language } → JSON game, after one fix (not streamed).
+// Body { questions: { inspiredBy, genres, description, query, can3d, styles }, language } → { questions }:
+//   the studio's 1-3 questions for this game (Luna), each with options, the first one recommended.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -54,9 +56,10 @@ async function creatorOf(req: Request): Promise<{ creator_id: string | null; cre
 
 // ---- The model ladder (2026-12-09) ----
 // The Decisions API rates how hard the inspiration is to squeeze into a one-screen game, and the
-// level picks the writer: luna (OpenAI, easy) → haiku (Claude, simple) → terra (OpenAI,
-// intermediate) → sonnet (Claude, intermediate to complex) → sol (OpenAI, complex; paid accounts only — Pro or a credit pack —
-// and capped in tokens). Every remake moves one level up. If a model fails (no answer, an error,
+// level picks the writer: luna (OpenAI, easy) → haiku (Claude, simple) → sonnet (Claude,
+// intermediate to complex) → sol (OpenAI, complex; paid accounts only — Pro or a credit pack —
+// and capped in tokens). terra (OpenAI's middle model) is never picked: it only stands in when
+// Sonnet fails or doesn't answer (it was slow in the live test: 240 s against Sonnet's 90 s). Every remake moves one level up. If a model fails (no answer, an error,
 // broken JSON or code it can't fix) the next one in its chain takes over by itself.
 type Level = "luna" | "haiku" | "terra" | "sonnet" | "sol";
 const LEVELS: Level[] = ["luna", "haiku", "terra", "sonnet", "sol"];
@@ -71,14 +74,14 @@ const modelId = (level: Level): string | null =>
   : level === "terra" ? MODEL_IDS.terra()
   : level === "sol" ? MODEL_IDS.openai("sol")
   : CLAUDE_API_KEY ? MODEL_IDS.claude(level === "haiku" ? "luna" : "sol") : null;
-// Relay when a level fails: a stronger model steps in first (Luna → Haiku or Sol, Haiku → Terra
-// or Sonnet, Terra/Sonnet → Sol), Sol only for paid accounts; the weaker ones are the last
+// Relay when a level fails: a stronger model steps in first (Luna → Haiku or Sol, Haiku →
+// Sonnet), Sonnet → Terra, then Sol; Sol only for paid accounts; the weaker ones are the last
 // resort, so the player still gets a game.
 const CHAIN: Record<Level, Level[]> = {
-  luna: ["luna", "haiku", "sol", "terra", "sonnet"],
-  haiku: ["haiku", "terra", "sonnet", "sol", "luna"],
-  terra: ["terra", "sol", "sonnet", "haiku", "luna"],
-  sonnet: ["sonnet", "sol", "terra", "haiku", "luna"],
+  luna: ["luna", "haiku", "sol", "sonnet", "terra"],
+  haiku: ["haiku", "sonnet", "terra", "sol", "luna"],
+  terra: ["terra", "sonnet", "sol", "haiku", "luna"],
+  sonnet: ["sonnet", "terra", "sol", "haiku", "luna"],
   sol: ["sol", "sonnet", "terra", "haiku", "luna"],
 };
 const chainFor = (level: Level, paid: boolean) => CHAIN[paid ? level : level === "sol" ? "sonnet" : level].filter((l) => paid || l !== "sol");
@@ -108,7 +111,6 @@ async function levelFor(o: { inspiredBy: string; genres: string; description: st
       choices: [
         { value: "luna", description: "Easy: one simple mechanic — Pong, Breakout, Snake, Flappy Bird, a shooting gallery, Space Invaders." },
         { value: "haiku", description: "Simple, a few rules: Galaga, Asteroids, Frogger, Night Driver, Pac-Man (a maze with chasing ghosts)." },
-        { value: "terra", description: "Intermediate, a couple of systems: simple platformers, Bomberman, Dig Dug, Tetris-like puzzles, top-down shooters with power-ups." },
         { value: "sonnet", description: "Intermediate to complex, several systems working together: Rally-X, platformers with enemies, top-down adventure, racing with rivals, tower defense, fighting games, 3D first person." },
         { value: "sol", description: "Complex, deep systems that must be squeezed hard: RPGs, strategy, simulation, open worlds, Minecraft-like sandboxes." },
       ],
@@ -116,7 +118,7 @@ async function levelFor(o: { inspiredBy: string; genres: string; description: st
     3000,
   );
   const pick = answers?.level?.choice;
-  return (LEVELS as string[]).includes(String(pick)) ? pick as Level : fallback;
+  return (LEVELS as string[]).includes(String(pick)) && pick !== "terra" ? pick as Level : fallback;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -232,6 +234,7 @@ cls(c) rect(x,y,w,h,c) rectb(x,y,w,h,c) circ(x,y,r,c) line(x0,y0,x1,y1,c)
 text(s,x,y,c,k) pixel font, uppercase, 4px per char and 5px tall at scale k=1 — use k=${textScale(res)} for normal text and k=${textScale(res) + 1} for titles
 btn(i) held / btnp(i) just pressed: 0 LEFT 1 RIGHT 2 UP 3 DOWN (an on-screen pad) 4 A 5 B 6 C 7 D (up to four action buttons; the pad shows only the ones the game uses)
 rnd(n) random float 0..n; over(score) ends the run (the console shows GAME OVER and restarts).
+DIFF = the difficulty the player picked on the console's title screen: 0 EASY (the default), 1 NORMAL, 2 HARD. Read it (never assign it) to set speeds, enemy counts and spawn rates.
 ${gfx === "art" ? `PAINTED ART: this game has a painted pixel-art background and 9 painted sprites. Describe them in "art": scene = the background setting in one sentence (no characters); then one short visual description per sprite slot, true to the inspiration: hero, hero2 (the same hero in an action pose: attack or jump), enemy, enemy2, boss, item (pickup), shot (projectile or effect), tile (one ground/platform block), decor (a scenery prop).
 bg(scrollX) draws the background (scroll it slowly with the camera for parallax) — call it first each frame instead of cls.
 img(slot,x,y,w,h,flip) draws a sprite fitted in that box, feet on its bottom edge; sprites face right, flip=true faces left. Use img for EVERY character, enemy, item and platform block (characters about ${Math.round(res / 9)}-${Math.round(res / 6)} px tall, tiles ${Math.round(res / 14)}-${Math.round(res / 10)} px; alternate hero/hero2 to animate). Use rect/circ/text only for the HUD, bars and small particles.
@@ -250,11 +253,15 @@ Colors: start from the inspiration's own colors (the screenshot) and shift them 
 Write plain JavaScript (no imports, DOM, timers, storage, network, async or while loops) that defines:
 function init() — resets ALL game state (called at start and after every game over)
 function update() — called 60 times per second: input, logic, then draw the whole frame${mode === "3d" ? " (view3d first)" : " starting with cls(0)"}.
-Never declare or assign variables with the console's names (${["P", "W", "C", "state", "game"].join(", ")} or any API function above such as spr, img, rect, text): use your own names (player, foes, shots…).
-Rules: one screen; no levels, saves or menus; difficulty rises with time; a run lasts 1-3 minutes; call over(score) when the player loses; draw the score with text(). Use only the buttons the game needs. Simple shapes, under ${mode === "3d" ? 180 : 150} lines, no comments, readable: one statement per line, never minified. Use ONE coordinate system consistently (if the world is a tile grid, convert to pixels only when drawing) and make sure the player is on screen from the first frame.
-Stay true to the inspiration's spirit: keep its core mechanic, perspective, setting and kind of enemies (a DOOM-like stays a demon shooter; never turn it into a different classic such as Pac-Man). Keep its iconic visual details too, mapped onto the palette — e.g. Pac-Man's four ghosts each in their own color (red, pink, cyan, orange) that turn blue when frightened.
+Never declare or assign variables with the console's names (${["P", "W", "C", "state", "game", "DIFF"].join(", ")} or any API function above such as spr, img, rect, text): use your own names (player, foes, shots…).
+Rules: one screen; no saves or menus (the console has the title screen, the difficulty choice and GAME OVER); difficulty rises with time; a run lasts 2-5 minutes; draw the score with text(). Use only the buttons the game needs.
+Lives: the player has 3 lives, like the arcade originals (unless the original has none, e.g. Pong plays to a score): show them in the HUD as small icons; when hit, lose one, a short pause with the player blinking, respawn safely; call over(score) when none are left.
+Speed (per frame, 60 fps): calm, playable on a phone. The player crosses the screen in about 4 s. On EASY enemies move at about 70% of the player's speed and attack rarely, NORMAL about 90%, HARD about 105%.
+Simple shapes, under ${mode === "3d" ? 200 : 220} lines, no comments, readable: one statement per line, never minified. Use ONE coordinate system consistently (if the world is a tile grid, convert to pixels only when drawing) and make sure the player is on screen from the first frame.
+Stay true to the inspiration's spirit: keep its core mechanic, perspective, setting and kind of enemies (a DOOM-like stays a demon shooter; never turn it into a different classic such as Pac-Man). Keep its iconic visual details too, mapped onto the palette — e.g. Pac-Man's four ghosts each in their own color (red, pink, cyan, orange) that turn blue when frightened, with eyes looking where they move, and Pac-Man's chomping mouth.
+Recreate the original's signature layout as closely as the screen allows — e.g. Pac-Man's maze (write it as an array of strings, one per row: the classic symmetric layout, about 28 columns, ghost house in the middle, side tunnels, a power pellet near each corner, dots in every corridor).
 If the player gives an idea, build the game around it as long as it fits a one-screen arcade game.
-Return JSON: title (short and original, not the inspiration's name), howTo (one short sentence in language "${language}" naming the controls: the pad and the button labels), buttons ({ a, b, c, d }: what each button does as ONE short uppercase word in language "${language}", max 7 letters, e.g. DISPARA / SALTA; "" for every button the game doesn't use. Use as many as the original needs, filled in order (A is the main action): Pac-Man none (a, b, c, d all "" — the player starts by moving), Galaga or Rally-X one (FIRE / SMOKE), a fighting game up to four), axes ("x" if the player only moves left/right, like Space Invaders or Galaga, else "xy"), palette (8 hex colors in the roles above), code.`;
+Return JSON: title (short and original, not the inspiration's name), howTo (one short sentence in language "${language}" naming the controls: the pad and the button labels), buttons ({ a, b, c, d }: what each button does as ONE short uppercase word in language "${language}", max 7 letters, e.g. DISPARA / SALTA; "" for every button the game doesn't use. Use as many as the original needs, filled in order (A is the main action): Pac-Man none (a, b, c, d all ""; , the console then shows a START button), Galaga or Rally-X one (FIRE / SMOKE), a fighting game up to four), axes ("x" if the player only moves left/right, like Space Invaders or Galaga, else "xy"), palette (8 hex colors in the roles above), code.`;
 // Claude has no strict schema here: the same JSON, asked for in words.
 const JSON_ONLY = "\nReply with only that JSON object (keys: title, howTo, buttons {a,b,c,d}, axes, palette, code, plus art when the game has painted art) — no code fences, no text before or after.";
 
@@ -354,13 +361,17 @@ const claudeContent = (user: unknown[]) => (user as any[]).map((c) =>
   c.type === "input_image" ? { type: "image", source: { type: "url", url: c.image_url } } : { type: "text", text: String(c.text ?? "") });
 async function askClaude(model: string, user: unknown[], spec: Spec, onChars?: (n: number) => void): Promise<ArcadeGame> {
   const client = new Anthropic({ apiKey: CLAUDE_API_KEY, maxRetries: 0 });
+  // Not answering = nothing written (text or thinking) within 45 s: give up so the relay moves on.
+  const silent = new AbortController();
+  const watchdog = setTimeout(() => silent.abort(new Error("claude not responding")), 45_000);
   const stream = client.messages.stream({
     model, max_tokens: 9000, system: SYSTEM(spec) + JSON_ONLY, messages: [{ role: "user", content: claudeContent(user) }],
     output_config: { effort: "low" }, ...(model.includes("haiku") ? { thinking: { type: "disabled" } } : {}),
-  } as never, { signal: AbortSignal.timeout(120_000) });
+  } as never, { signal: AbortSignal.any([silent.signal, AbortSignal.timeout(120_000)]) });
+  stream.on("streamEvent", (ev: { type: string }) => { if (ev.type === "content_block_delta") clearTimeout(watchdog); });
   let written = 0, reported = 0;
   stream.on("text", (delta: string) => { written += delta.length; if (onChars && written - reported >= 150) { reported = written; onChars(written); } });
-  const message = await stream.finalMessage();
+  const message = await stream.finalMessage().finally(() => clearTimeout(watchdog));
   if (message.stop_reason !== "end_turn") throw new Error(`claude stopped: ${message.stop_reason}`);
   const text = message.content.flatMap((b: any) => (b.type === "text" ? [b.text] : [])).join("");
   return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
@@ -395,7 +406,7 @@ async function withFallback(chain: Level[], run: (w: ReturnType<typeof writer>) 
 
 // Names the game must not redeclare or overwrite (the console's API and its own state).
 const API_NAMES = ["cls", "rect", "rectb", "circ", "line", "text", "btn", "btnp", "rnd", "over", "spr", "grad", "img", "bg", "sfx", "tone", "view3d", "sprite3d", "wall"];
-const CONSOLE_GLOBALS = ["P", "W", "C", "HALF", "UI", "held", "prev", "state", "game"];
+const CONSOLE_GLOBALS = ["P", "W", "C", "HALF", "UI", "held", "prev", "state", "game", "DIFF"];
 
 // Parse only (new Function compiles, it doesn't run the code), the two required functions, no
 // clash with the console's names, not minified.
@@ -503,26 +514,55 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const asked = levelOf(body?.model);
     const language = typeof body?.language === "string" ? body.language.slice(0, 5) : "en";
-    const creator = body?.repair || body?.ideas ? null : await creatorOf(req);
+    const creator = body?.repair || body?.questions ? null : await creatorOf(req);
     const v2 = body?.v === 2;
 
-    // Idea chips for the studio: short twists that fit this game (Luna, no credit).
-    if (body?.ideas?.inspiredBy) {
-      const i = body.ideas;
+    // The studio's questions for this game, asked like Claude does: 1-3 short questions, each
+    // with 2-4 options and the first one recommended (Luna, no credit). Each option carries what
+    // it means for the build: 2D/3D, a style, and a line for the game writer.
+    if (body?.questions?.inspiredBy) {
+      const q = body.questions;
+      const styles = (Array.isArray(q.styles) ? q.styles : []).filter((x: unknown) => typeof x === "string" && STYLE[x as string]).slice(0, 6) as string[];
+      const can3d = q.can3d === true;
+      const option = {
+        type: "object", additionalProperties: false, required: ["label", "description", "mode", "style", "idea"],
+        properties: {
+          label: { type: "string" }, description: { type: "string" },
+          mode: { type: "string", enum: can3d ? ["2d", "3d"] : ["2d"] },
+          style: { type: "string", enum: ["", ...styles] },
+          idea: { type: "string" },
+        },
+      };
+      const schema = {
+        type: "object", additionalProperties: false, required: ["questions"],
+        properties: { questions: { type: "array", items: { type: "object", additionalProperties: false, required: ["header", "question", "options"], properties: { header: { type: "string" }, question: { type: "string" }, options: { type: "array", items: option } } } } },
+      };
       const data = await (await openai(JSON.stringify({
-        model: "gpt-6-luna",
+        model: MODEL_IDS.openai("luna"),
         input: [{
           role: "user",
-          content: `Suggest 5 ideas a player could type to twist a tiny one-screen arcade game inspired by "${String(i.inspiredBy).slice(0, 80)}" (${Array.isArray(i.genres) ? i.genres.slice(0, 4).join(", ") : ""}). ${String(i.description ?? "").replace(/\s+/g, " ").slice(0, 300)}
-Each one: max 6 words, in language "${language}", playful and specific to this game (its characters, places, items or mechanics), all different (a setting swap, a character swap, a mechanic twist, a challenge, something funny). No numbering, no quotes.`,
+          content: `A player wants a tiny one-screen arcade game inspired by "${String(q.inspiredBy).slice(0, 80)}" (${Array.isArray(q.genres) ? q.genres.slice(0, 4).join(", ") : ""}). ${String(q.description ?? "").replace(/\s+/g, " ").slice(0, 300)}${q.query ? `\nWhat they searched: "${String(q.query).slice(0, 120)}"` : ""}
+Before building it, ask them 1 to 3 short questions, like a game designer would, in language "${language}". Only ask what really changes the game.
+The first question is always which version to make; its first option is the faithful classic, e.g. "${String(q.inspiredBy).slice(0, 40)} 2D clásico" (in the player's language)${can3d ? "; a first-person 3D version (mode 3d) may be another option" : ""}. Other questions may offer a twist (setting, character, a fun rule), specific to this game.
+Each question: header (max 12 characters), question (one short sentence), 2 to 4 options. The FIRST option of every question is the one you recommend (the most faithful or most fun) — don't write "recommended" in it.
+Each option: label (max 28 characters), description (max 70 characters, what the player gets), mode ("2d" unless it is the 3D version), style (one of: ${styles.join(", ") || "none"} — the look that fits that option, or ""), idea (one sentence in English telling the game writer what to build for this option; "" for the faithful classic).
+Never ask about difficulty, lives or controls: the console already has them.`,
         }],
-        max_output_tokens: 600,
+        max_output_tokens: 1500,
         reasoning: { effort: "low" },
-        text: { format: { type: "json_schema", name: "ideas", strict: true, schema: { type: "object", additionalProperties: false, required: ["ideas"], properties: { ideas: { type: "array", items: { type: "string" } } } } } },
+        text: { format: { type: "json_schema", name: "questions", strict: true, schema } },
       }))).json();
       const text = data.output_text ?? data.output?.flatMap((o: any) => o.content ?? []).map((c: any) => c.text ?? "").join("") ?? "";
-      const ideas = (JSON.parse(text).ideas as unknown[]).map((x) => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 5);
-      return json({ ideas });
+      const cut = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+      const questions = ((JSON.parse(text).questions ?? []) as any[]).slice(0, 3).map((x) => ({
+        header: cut(x.header, 16),
+        question: cut(x.question, 120),
+        options: ((x.options ?? []) as any[]).slice(0, 4).map((o) => ({
+          label: cut(o.label, 40), description: cut(o.description, 90),
+          mode: o.mode === "3d" && can3d ? "3d" : "2d", style: styles.includes(o.style) ? o.style : "", idea: cut(o.idea, 200),
+        })).filter((o) => o.label),
+      })).filter((x) => x.question && x.options.length >= 2);
+      return json({ questions });
     }
 
     // The client's smoke test threw at runtime → one fix of the stored game.
@@ -571,7 +611,7 @@ ${JSON.stringify(previous)}`,
     const genres = Array.isArray(body?.genres) ? body.genres.slice(0, 4).join(", ") : "";
     const description = String(body?.description ?? "").replace(/\s+/g, " ").slice(0, 600);
     const mode = body?.mode === "3d" ? "3d" : "2d", style = styleId(body?.style);
-    const idea0 = String(body?.idea ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
+    const idea0 = String(body?.idea ?? "").replace(/\s+/g, " ").trim().slice(0, 400);
     const [gfx, level, paid] = await Promise.all([
       !v2 ? Promise.resolve<Gfx>("plain") : gfxFor({
         inspiredBy, mode, style, genres,

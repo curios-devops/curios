@@ -162,7 +162,7 @@ export default function ArcadeScreen({ game, failed = false, onClose, onError, o
           <p className="text-[11px] truncate" style={ui.dim}>{game?.howTo ?? ''}</p>
           {game && finePointer && (
             <p className="text-[10px] truncate" style={ui.dim}>
-              {labels.a ? t('arcadeKeysHint').replace('{a}', labels.a) : t('arcadeKeysHint').split(' · ')[0]}{labels.b ? ` · X = ${labels.b}` : ''}{labels.c ? ` · C = ${labels.c}` : ''}{labels.d ? ` · V = ${labels.d}` : ''}
+              {t('arcadeKeysHint').replace('{a}', labels.a || 'START')}{labels.b ? ` · X = ${labels.b}` : ''}{labels.c ? ` · C = ${labels.c}` : ''}{labels.d ? ` · V = ${labels.d}` : ''}
             </p>
           )}
         </div>
