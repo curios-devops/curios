@@ -101,8 +101,11 @@ export default function ArcadeScreen({ game, failed = false, onClose, onError, o
       if (e.data.type === 'ready') {
         const found = (Array.isArray(e.data.problems) ? e.data.problems : []).filter((p: unknown): p is PlaytestProblem => typeof p === 'string' && p in PLAYTEST_PROBLEMS);
         if (!found.length || !onProblems?.(found)) setTested(true);
-        // A playable game without a link picture yet: its playtest screen becomes it.
-        if (!found.length && game && !game.art?.shot && typeof e.data.shot === 'string') void saveArcadeShot(game.id, e.data.shot, game.palette[0] || '#000').catch(() => {});
+        // A playable game without its link pictures yet: its playtest screen (and frames, the GIF) become them.
+        if (!found.length && game && !(game.art?.shot && game.art?.gif) && typeof e.data.shot === 'string') {
+          const frames = Array.isArray(e.data.frames) ? e.data.frames.filter((f: unknown): f is ImageData => f instanceof ImageData) : [];
+          void saveArcadeShot(game, e.data.shot, game.palette[0] || '#000', frames).catch(() => {});
+        }
       }
       if (e.data.type === 'controls') setArcadeControls(safeControls(e.data.mode));
       if (e.data.type === 'volume') setArcadeVolume(Number(e.data.level) || 0);

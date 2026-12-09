@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heardPage, songPage, speechLikely, TRY_AT_MS, type HeardSong } from './songRecognition.ts';
+import { heardPage, musicLikely, songPage, speechLikely, TRY_AT_MS, type HeardSong } from './songRecognition.ts';
 
 describe('Song recognition', () => {
   it('opens the Music page of exactly the song heard, not a free-text search that could land on a cover or the artist', () => {
@@ -58,5 +58,12 @@ describe('Telling talk from a song (the listener picks the Avatar on its own)', 
   it('ignores a quiet room and waits for enough sound before deciding', () => {
     expect(speechLikely(room)).toBe(false);
     expect(speechLikely(talk.slice(0, 6))).toBe(false);
+  });
+  // The race the other way: music heard first goes to song search, not to the Avatar.
+  it('hears music when the sound holds, and never takes talk or a quiet room for music', () => {
+    expect(musicLikely(song)).toBe(true);
+    expect(musicLikely(talk)).toBe(false);
+    expect(musicLikely(room)).toBe(false);
+    expect(musicLikely(song.slice(0, 10))).toBe(false);
   });
 });

@@ -349,7 +349,8 @@ function smoke(){
 // The same start played from the same random seed, once idle and once pressing one control
 // (released briefly every 24 frames, for games that only read a fresh press); if no control
 // ever changes the screen after 4 s, the player can't play.
-function replay(input){
+// grab: called with each frame number, after the frame is drawn (the shared link's GIF).
+function replay(input, grab){
   var R = Math.random, s = 7;
   Math.random = function(){ s = (s*1664525 + 1013904223) >>> 0; return s/4294967296; };
   try {
@@ -357,21 +358,24 @@ function replay(input){
     for (var f = 0; f < 240 && state === 'smoke'; f++) {
       held = [0,0,0,0,0,0,0,0]; if (input >= 0 && f % 24 < 20) held[input] = 1;
       t = f; game.update(); prev = held.slice();
+      if (grab) grab(f);
     }
     return C.getImageData(0, 0, W, H).data;
   } finally { Math.random = R; }
 }
-// The playtest's last screen (the game in play) is the picture a shared link shows.
-var SHOT = '';
+// The playtest's last screen (the game in play) is the picture a shared link shows; FRAMES, every
+// 8th frame of that same play (4 s at 7.5 frames a second), its GIF.
+var SHOT = '', FRAMES = [];
 function playtest(){
-  var still = replay(-1), moved = false;
+  var still = replay(-1), moved = -1;
   var inputs = (OPTS.axes === 'x' ? [0, 1] : [0, 1, 2, 3]).concat(NOBTN ? [] : ['a', 'b', 'c', 'd'].map(function(k, i){ return LABELS[k] ? 4 + i : -1; }).filter(function(i){ return i >= 0; }));
-  for (var n = 0; n < inputs.length && !moved; n++) {
+  for (var n = 0; n < inputs.length && moved < 0; n++) {
     var shot = replay(inputs[n]);
-    for (var j = 0; j < shot.length; j += 4) if (shot[j] !== still[j] || shot[j+1] !== still[j+1] || shot[j+2] !== still[j+2]) { moved = true; break; }
+    for (var j = 0; j < shot.length; j += 4) if (shot[j] !== still[j] || shot[j+1] !== still[j+1] || shot[j+2] !== still[j+2]) { moved = inputs[n]; break; }
   }
   try { SHOT = C.canvas.toDataURL('image/png'); } catch (e) {}
-  return (moved ? [] : ['input']).concat(MAZE_ODD ? ['maze'] : [], SOUNDS ? [] : ['sound']);
+  if (moved >= 0) { FRAMES = []; try { replay(moved, function(f){ if (f % 8 === 7) FRAMES.push(C.getImageData(0, 0, W, H)); }); } catch (e) { FRAMES = []; } }
+  return (moved >= 0 ? [] : ['input']).concat(MAZE_ODD ? ['maze'] : [], SOUNDS ? [] : ['sound']);
 }
 
 function go(){ return btnp(4); }
@@ -694,7 +698,7 @@ try {
 ${scriptSafe(code)}
 ;return { init: init, update: update };
   })();
-  post({ type: 'ready', problems: smoke(), shot: SHOT }); requestAnimationFrame(loop);
+  post({ type: 'ready', problems: smoke(), shot: SHOT, frames: FRAMES }); requestAnimationFrame(loop);
 } catch (e) { fail(e); }
 </script></body></html>`;
 }

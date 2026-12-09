@@ -1,7 +1,8 @@
 // Current weather as one word (clear, cloudy, foggy, rainy, snowy, stormy) for the Character's
 // personal touch. Open-Meteo first (no key), then OpenWeather (OPEN_WEATHER_API), then Google
 // Weather (GOOGLE_MAPS_API_KEY); a provider without its key is skipped. Keys stay server-side.
-// Body { lat, lng } → { weather, source } (weather null when every provider failed).
+// Body { lat, lng } → { weather, temp, source } (weather null when every provider failed; temp in °C,
+// null when the provider that answered gave none — the Avatar's welcome offers a coffee when cold).
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -13,6 +14,8 @@ const json = (body: unknown, status = 200) =>
 // @ts-ignore: Deno env
 const env = (k: string) => (Deno.env.get(k) ?? "").trim();
 const get = (url: string) => fetch(url, { signal: AbortSignal.timeout(2500) }).then((r) => (r.ok ? r.json() : null));
+
+const degrees = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
 
 /** WMO weather code (Open-Meteo). */
 function fromWmo(code: number): string | null {
@@ -44,25 +47,27 @@ Deno.serve(async (req: Request) => {
   const lat = Number(body?.lat), lng = Number(body?.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return json({ error: "lat and lng are required" }, 400);
 
-  const providers: [string, () => Promise<string | null>][] = [
+  const providers: [string, () => Promise<{ weather: string | null; temp: number | null } | null>][] = [
     ["open-meteo", async () => {
-      const code = (await get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=weather_code`))?.current?.weather_code;
-      return typeof code === "number" ? fromWmo(code) : null;
+      const now = (await get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=weather_code,temperature_2m`))?.current;
+      return typeof now?.weather_code === "number" ? { weather: fromWmo(now.weather_code), temp: degrees(now.temperature_2m) } : null;
     }],
     ["openweather", async () => {
       if (!env("OPEN_WEATHER_API")) return null;
-      const main = (await get(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lng}&appid=${env("OPEN_WEATHER_API")}`))?.weather?.[0]?.main;
-      return typeof main === "string" ? fromName(main) : null;
+      const r = await get(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lng}&units=metric&appid=${env("OPEN_WEATHER_API")}`);
+      const main = r?.weather?.[0]?.main;
+      return typeof main === "string" ? { weather: fromName(main), temp: degrees(r?.main?.temp) } : null;
     }],
     ["google", async () => {
       if (!env("GOOGLE_MAPS_API_KEY")) return null;
-      const type = (await get(`https://weather.googleapis.com/v1/currentConditions:lookup?key=${env("GOOGLE_MAPS_API_KEY")}&location.latitude=${lat}&location.longitude=${lng}`))?.weatherCondition?.type;
-      return typeof type === "string" ? fromName(type) : null;
+      const r = await get(`https://weather.googleapis.com/v1/currentConditions:lookup?key=${env("GOOGLE_MAPS_API_KEY")}&location.latitude=${lat}&location.longitude=${lng}`);
+      const type = r?.weatherCondition?.type;
+      return typeof type === "string" ? { weather: fromName(type), temp: degrees(r?.temperature?.degrees) } : null;
     }],
   ];
   for (const [source, lookup] of providers) {
-    const weather = await lookup().catch(() => null);
-    if (weather) return json({ weather, source });
+    const now = await lookup().catch(() => null);
+    if (now?.weather) return json({ ...now, source });
   }
-  return json({ weather: null, source: null });
+  return json({ weather: null, temp: null, source: null });
 });

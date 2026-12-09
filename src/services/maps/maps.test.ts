@@ -140,6 +140,22 @@ describe('routes (only what Mapbox Directions actually has)', () => {
     expect(r).toMatchObject({ mode: 'walking', durationS: 485, distanceM: 640 });
     expect(r?.path).toHaveLength(2);
   });
+  it('keeps Mapbox\'s written turns, so car and walking routes can be read like transit ones', () => {
+    const r = routeFrom('driving', { code: 'Ok', routes: [{ duration: 300, distance: 2000, geometry: { coordinates: [[2.17, 41.38], [2.18, 41.381]] }, legs: [{ steps: [
+      { distance: 120, duration: 30, maneuver: { instruction: 'Dirígete al norte por Carrer de Mallorca', type: 'depart' } },
+      { distance: 900, duration: 140, maneuver: { instruction: 'Gira a la derecha en Passeig de Gràcia', type: 'turn', modifier: 'right' } },
+      { distance: 0, duration: 0, maneuver: { instruction: 'Has llegado a tu destino', type: 'arrive' } },
+    ] }] }] });
+    expect(r?.steps?.map((s) => s.instruction)).toEqual(['Dirígete al norte por Carrer de Mallorca', 'Gira a la derecha en Passeig de Gràcia', 'Has llegado a tu destino']);
+    expect(r?.steps?.[1]).toMatchObject({ modifier: 'right', distanceM: 900 });
+  });
+  it('asks Mapbox for the turns in the question\'s language', async () => {
+    const f = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', f);
+    await fetchRoute('walking', [2.17, 41.38], [2.18, 41.4], undefined, 'es');
+    expect(f.mock.calls[0][0]).toContain('steps=true&language=es');
+    vi.unstubAllGlobals();
+  });
   it('reads durations the way a person says them', () => {
     expect(formatDuration(485)).toBe('8 min');
     expect(formatDuration(3900)).toBe('1 h 05 min');

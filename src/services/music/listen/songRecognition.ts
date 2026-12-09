@@ -85,3 +85,18 @@ export function speechLikely(levels: number[]): boolean {
   const loud = recent.filter((l) => l >= quiet).length;
   return dips >= 3 && loud >= recent.length * 0.3;
 }
+
+/**
+ * Music playing, from the same readings: real sound held for ~2 s with no more than one dip (a song
+ * or a melody doesn't pause between syllables). Talk and a quiet room are not music.
+ */
+export function musicLikely(levels: number[]): boolean {
+  const recent = levels.slice(-25);
+  if (recent.length < 20) return false;
+  const peak = Math.max(...recent);
+  if (peak < 0.03) return false;
+  const quiet = peak * 0.3;
+  let dips = 0;
+  for (let i = 1; i < recent.length; i++) if (recent[i] < quiet && recent[i - 1] >= quiet) dips++;
+  return dips <= 1 && recent.filter((l) => l >= quiet).length >= recent.length * 0.85;
+}

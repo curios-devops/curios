@@ -15,5 +15,10 @@
   "settingsAvatar": "アバター",
   "settingsAvatarDesc": "Curiosに話しかけたときに会話する相手。",
   "narratorSameAsAvatar": "アバターと同じ",
-  "charAllDown": "ただいまアバターは少しお休み中です。しばらくしてからもう一度お試しいただくか、その間にCuriosのほかの機能をお楽しみください。"
+  "charAllDown": "ただいまアバターは少しお休み中です。しばらくしてからもう一度お試しいただくか、その間にCuriosのほかの機能をお楽しみください。",
+  "charLanguageAsk": "{spoken}で話していますね。{name}に{chosen}で答えてもらいますか？",
+  "charLanguageYes": "はい（{chosen}）",
+  "charLanguageNo": "いいえ（{spoken}）",
+  "charOpenMicOn": "マイク オン",
+  "charOpenMicOff": "マイク オフ"
 }

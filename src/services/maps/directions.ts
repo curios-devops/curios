@@ -22,15 +22,26 @@ export interface RouteLeg {
   durationS?: number; distanceM?: number; stops?: number;
 }
 
+/** One turn of a car, walk or bike route, as Mapbox writes it in the asked language ("Gira a la
+ *  derecha en Carrer de Mallorca"): what to do, then how far until the next one. */
+export interface TurnStep {
+  instruction: string; type: string; modifier?: string; distanceM: number; durationS: number;
+}
+
 export interface Route {
   mode: TravelMode; durationS: number; distanceM: number; path: LngLat[];
   /** Transit only: the legs, and when the first ride leaves (place's clock, "14:32"), live or timetabled. */
   legs?: RouteLeg[]; departs?: string; live?: boolean;
+  /** Car, on foot, by bike: the turns written out (Mapbox only; the OSRM fallback has no text). */
+  steps?: TurnStep[];
 }
 
 interface DirectionsResponse {
   code?: string;
-  routes?: { duration: number; distance: number; geometry?: { coordinates?: LngLat[] } }[];
+  routes?: {
+    duration: number; distance: number; geometry?: { coordinates?: LngLat[] };
+    legs?: { steps?: { distance: number; duration: number; maneuver?: { instruction?: string; type?: string; modifier?: string } }[] }[];
+  }[];
 }
 
 /** Directions JSON → a route, or null when Mapbox has none for this mode. */
@@ -38,7 +49,10 @@ export function routeFrom(mode: MapboxMode, json: DirectionsResponse): Route | n
   const r = json.code === 'Ok' ? json.routes?.[0] : undefined;
   const path = r?.geometry?.coordinates ?? [];
   if (!r || path.length < 2) return null;
-  return { mode, durationS: r.duration, distanceM: r.distance, path };
+  const steps = (r.legs ?? []).flatMap((l) => l.steps ?? [])
+    .filter((st) => st.maneuver?.instruction)
+    .map((st) => ({ instruction: st.maneuver!.instruction!, type: st.maneuver!.type ?? '', modifier: st.maneuver!.modifier, distanceM: st.distance, durationS: st.duration }));
+  return { mode, durationS: r.duration, distanceM: r.distance, path, ...(steps.length ? { steps } : {}) };
 }
 
 // Fallback when Mapbox fails or is blocked (network, 401/403, 429, 5xx — not "no route"): the
@@ -55,9 +69,10 @@ async function fetchOsrm(mode: MapboxMode, coords: string, signal?: AbortSignal)
   }
 }
 
-export async function fetchRoute(mode: MapboxMode, from: LngLat, to: LngLat, signal?: AbortSignal): Promise<Route | null> {
+/** lang: the question's language ("es"), for the written turns. */
+export async function fetchRoute(mode: MapboxMode, from: LngLat, to: LngLat, signal?: AbortSignal, lang = 'en'): Promise<Route | null> {
   const coords = `${from[0]},${from[1]};${to[0]},${to[1]}`;
-  const url = `https://api.mapbox.com/directions/v5/mapbox/${mode}/${coords}?geometries=geojson&overview=full&access_token=${MAPBOX_TOKEN}`;
+  const url = `https://api.mapbox.com/directions/v5/mapbox/${mode}/${coords}?geometries=geojson&overview=full&steps=true&language=${encodeURIComponent(lang)}&access_token=${MAPBOX_TOKEN}`;
   try {
     const res = await fetch(url, { signal });
     // 422 = no route (e.g. walking across an ocean): the mode isn't offered.

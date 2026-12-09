@@ -1,6 +1,7 @@
-// A transit trip written out under the place card (MapsPage), Google / Apple Maps style.
+// A trip written out under the place card (MapsPage), Google / Apple Maps style: transit (the
+// legs) or car / on foot / by bike (Mapbox's turns, TurnSteps).
 import type { CSSProperties } from 'react';
-import { Bus, Footprints, MapPin, TrainFront } from 'lucide-react';
+import { ArrowUp, ArrowUpLeft, ArrowUpRight, Bus, CornerUpLeft, CornerUpRight, Footprints, MapPin, Navigation, RotateCw, TrainFront, Undo2, type LucideIcon } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
 import { formatDuration, type Route } from '../directions';
 import { formatDistance } from '../geometry';
@@ -63,6 +64,46 @@ export default function TransitSteps({ route, destination }: { route: Route; des
           <span className="maps-step-rail" aria-hidden><span className="maps-step-icon"><MapPin size={14} /></span></span>
           <div className="maps-step-body font-medium text-[var(--ui-text-primary)]">{destination}</div>
         </li>
+      </ol>
+    </section>
+  );
+}
+
+/** The arrow for a turn, from Mapbox's maneuver type and modifier. */
+function turnIcon(type: string, modifier?: string): LucideIcon {
+  if (type === 'depart') return Navigation;
+  if (type === 'arrive') return MapPin;
+  if (type.includes('roundabout') || type === 'rotary') return RotateCw;
+  if (modifier === 'uturn') return Undo2;
+  if (modifier === 'left' || modifier === 'sharp left') return CornerUpLeft;
+  if (modifier === 'right' || modifier === 'sharp right') return CornerUpRight;
+  if (modifier === 'slight left') return ArrowUpLeft;
+  if (modifier === 'slight right') return ArrowUpRight;
+  return ArrowUp;
+}
+
+/** A car, walk or bike route written out: each turn as Mapbox says it, and how far to the next. */
+export function TurnSteps({ route }: { route: Route }) {
+  const { t } = useTranslation();
+  const steps = route.steps ?? [];
+  return (
+    <section aria-label={t('mapsSteps')} className="maps-steps mt-1">
+      <ol>
+        {steps.map((st, i) => {
+          const Icon = turnIcon(st.type, st.modifier);
+          const end = st.type === 'arrive' || i === steps.length - 1;
+          return (
+            <li key={i} className="maps-step" data-turn="" data-end={end ? '' : undefined}>
+              <span className="maps-step-rail" aria-hidden><span className="maps-step-icon"><Icon size={14} /></span></span>
+              <div className="maps-step-body">
+                <div className="text-sm text-[var(--ui-text-primary)]">{st.instruction}</div>
+                {!end && st.distanceM > 0 && (
+                  <div className="text-xs text-[var(--ui-text-muted)]">{[formatDistance(st.distanceM), st.durationS >= 60 ? formatDuration(st.durationS) : ''].filter(Boolean).join(' · ')}</div>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
