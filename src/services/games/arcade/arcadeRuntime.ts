@@ -36,6 +36,10 @@ const RUNTIME = String.raw`
 var W = __RES__, HALF = W/2, UI = W/160, P = __PALETTE__, LABELS = __LABELS__, OPTS = __OPTS__, C = document.getElementById('c').getContext('2d');
 C.imageSmoothingEnabled = false;
 var held = [0,0,0,0,0,0,0,0], prev = [0,0,0,0,0,0,0,0], t = 0, state = 'title', score = 0, overAt = 0, game = null;
+// Difficulty, picked with left/right on the title screen when the game reads it: 0 EASY (default), 1 NORMAL, 2 HARD.
+var DIFF = 0, DNAME = ['EASY', 'NORMAL', 'HARD'];
+// A game with no buttons (Pac-Man) gets a START button in A's place, hidden while playing.
+var NOBTN = !LABELS.a, START = LABELS.a || 'START';
 function col(c){ var n = P.length; return P[(((c|0)%n)+n)%n]; }
 function cls(c){ C.fillStyle = col(c||0); C.fillRect(0,0,W,W); }
 function rect(x,y,w,h,c){ C.fillStyle = col(c); C.fillRect(x|0,y|0,w|0,h|0); }
@@ -231,15 +235,18 @@ function smoke(){
   held = [0,0,0,0,0,0,0,0]; prev = held.slice(); t = 0; state = 'title'; QUIET = false;
 }
 
-// A game with no buttons (Pac-Man) starts and restarts by moving.
-function go(){ if (LABELS.a) return btnp(4); for (var i = 0; i < 4; i++) if (btnp(i)) return true; return false; }
+function go(){ return btnp(4); }
+function pickDiff(){ var d = DIFF + (btnp(1) ? 1 : 0) - (btnp(0) ? 1 : 0); if (d !== DIFF && d >= 0 && d <= 2) { DIFF = d; sfx('blip'); } }
+var SV = null;
+function startBtn(){ var v = NOBTN && state === 'play' ? 'hidden' : ''; if (v !== SV) { SV = v; document.getElementById('wA').style.visibility = v; } }
 function frame(){
   try {
-    if (state === 'title') { cls(0); box([LABELS.a ? 'PRESS ' + LABELS.a : 'MOVE TO START', '', '']); if (go()) { game.init(); t = 0; state = 'play'; post({ type: 'start' }); } }
+    if (state === 'title') { if (OPTS.diff) pickDiff(); cls(0); box(['PRESS ' + START, OPTS.diff ? '< ' + DNAME[DIFF] + ' >' : '', '']); if (go()) { game.init(); t = 0; state = 'play'; post({ type: 'start' }); } }
     else if (state === 'play') { game.update(); t++; if (state === 'over') { overAt = t; gameOverJingle(); post({ type: 'over', score: score }); } }
-    else if (state === 'over') { box(['GAME OVER', 'SCORE ' + score, (LABELS.a || 'MOVE') + ': RETRY']); if (t - overAt > 30 && go()) { game.init(); state = 'play'; } t++; }
+    else if (state === 'over') { box(['GAME OVER', 'SCORE ' + score, START + ': RETRY']); if (t - overAt > 30 && go()) { game.init(); state = 'play'; } t++; }
   } catch (e) { fail(e); }
   prev = held.slice();
+  startBtn();
 }
 
 // Fixed 60 updates per second whatever the screen refresh rate.
@@ -306,7 +313,7 @@ drawBase(); drawKnob();
 // Only the buttons the game uses (0-4): one slot each, A B C D.
 var SLOTS4 = ['A', 'B', 'C', 'D'], NB = 0;
 SLOTS4.forEach(function(k){
-  var label = LABELS[k.toLowerCase()];
+  var label = LABELS[k.toLowerCase()] || (k === 'A' ? START : '');
   document.getElementById('w' + k).style.display = label ? '' : 'none';
   if (!label) return;
   NB++; drawBtn('b' + k, BTN['b' + k][0], BTN['b' + k][1], false); drawLabel('l' + k, label);
@@ -475,7 +482,7 @@ export function buildArcadeHtml(
   const res = safeRes(opts.res);
   const style: ArcadeStyle = opts.style === 'cyberpunk' ? 'cyberpunk' : 'retro';
   const runtime = RUNTIME.replace('__RES__', String(res)).replace('__PALETTE__', JSON.stringify(pal)).replace('__LABELS__', JSON.stringify(safeLabels(opts.buttons)))
-    .replace('__OPTS__', JSON.stringify({ axes: opts.axes === 'x' ? 'x' : 'xy', controls: safeControls(opts.controls), volume: opts.volume ?? 3, art: safeArt(opts.art), shape: SHAPES.includes(opts.shape as ButtonShape) ? opts.shape : 'round' }).replace(/</g, '\\u003c'));
+    .replace('__OPTS__', JSON.stringify({ axes: opts.axes === 'x' ? 'x' : 'xy', controls: safeControls(opts.controls), volume: opts.volume ?? 3, art: safeArt(opts.art), shape: SHAPES.includes(opts.shape as ButtonShape) ? opts.shape : 'round', diff: /\bDIFF\b/.test(code) }).replace(/</g, '\\u003c'));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
 :root{--p0:${pal[0]};--p1:${pal[1]};--p2:${pal[2]};--p3:${pal[3]}}
@@ -497,7 +504,6 @@ canvas{display:block;image-rendering:pixelated}
 #base{width:120px;height:120px}
 #knob{position:absolute;left:30px;top:27px;width:60px;height:65px;pointer-events:none}
 .ab{display:flex;gap:18px;align-items:flex-end}
-.ab.n0{min-width:60px;min-height:60px}
 .bw{display:flex;flex-direction:column;align-items:center;gap:8px}
 .btn{width:80px;height:90px;touch-action:none;-webkit-tap-highlight-color:transparent}
 #bB{width:64px;height:72px}

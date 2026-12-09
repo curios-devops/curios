@@ -21,10 +21,12 @@ describe('arcade model by perceived difficulty', () => {
 describe('remake uses a stronger model', () => {
   // The player didn't like the game: the remake must not run on the same model again,
   // and there is nothing above Sol.
-  it('moves Luna → Haiku → Terra → Sonnet → Sol and stays on Sol', () => {
+  // Terra is only Sonnet's stand-in (it was slow), never a step of its own; a game Terra wrote
+  // is remade by Sonnet's next step.
+  it('moves Luna → Haiku → Sonnet → Sol and stays on Sol', () => {
     expect(nextArcadeModel('luna')).toBe('haiku');
-    expect(nextArcadeModel('haiku')).toBe('terra');
-    expect(nextArcadeModel('terra')).toBe('sonnet');
+    expect(nextArcadeModel('haiku')).toBe('sonnet');
+    expect(nextArcadeModel('terra')).toBe('sol');
     expect(nextArcadeModel('sonnet')).toBe('sol');
     expect(nextArcadeModel('sol')).toBe('sol');
   });
@@ -66,7 +68,7 @@ describe('arcade console page', () => {
     expect(safeLabels({ a: 'saltar', b: 'golpe' })).toEqual({ a: 'SALTAR', b: 'GOLPE', c: '', d: '' });
     expect(safeLabels(null)).toEqual({ a: 'A', b: 'B', c: '', d: '' });
   });
-  // The pad shows only the buttons the game uses: Pac-Man none (it starts by moving), Galaga
+  // The pad shows only the buttons the game uses: Pac-Man none (a START button instead), Galaga
   // and Rally-X one, a fighter up to four. Old games ({ a, b }) keep their A button.
   it('shows only the buttons the game uses (0-4), in order', () => {
     expect(safeLabels({ a: '', b: '', c: '', d: '' })).toEqual({ a: '', b: '', c: '', d: '' });
@@ -74,8 +76,17 @@ describe('arcade console page', () => {
     expect(safeLabels({ a: 'p', b: 'k', c: 'salta', d: 'bloq' })).toEqual({ a: 'P', b: 'K', c: 'SALTA', d: 'BLOQ' });
     expect(safeLabels({ a: 'p', b: '', c: 'x', d: 'y' })).toEqual({ a: 'P', b: '', c: '', d: '' });
     expect(safeLabels({ a: '', b: 'golpe' })).toEqual({ a: 'A', b: 'GOLPE', c: '', d: '' });
-    const pac = buildArcadeHtml('function init(){} function update(){}', null, { buttons: { a: '', b: '', c: '', d: '' } });
-    expect(pac).toContain("MOVE TO START");
+  });
+  // A game with no buttons can't start by moving (left/right picks the difficulty on the title
+  // screen), so the console gives it a START button; the difficulty choice only appears when the
+  // game reads DIFF — older games ignore it and must not offer a choice that does nothing.
+  it('no-button games get START; the difficulty choice only when the game uses DIFF', () => {
+    const pac = buildArcadeHtml('function init(){} function update(){ var s = 1 + DIFF; }', null, { buttons: { a: '', b: '', c: '', d: '' } });
+    expect(pac).toContain("START = LABELS.a || 'START'");
+    expect(pac).toContain('"diff":true');
+    expect(pac).not.toContain('MOVE TO START');
+    const old = buildArcadeHtml('function init(){} function update(){}', null, { buttons: { a: 'fire', b: '', c: '', d: '' } });
+    expect(old).toContain('"diff":false');
   });
 });
 

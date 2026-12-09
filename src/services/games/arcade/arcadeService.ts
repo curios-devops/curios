@@ -51,7 +51,8 @@ export function arcadeTier(genres: string[]): QuestionTier {
 }
 
 export type ArcadeLevel = 'luna' | 'haiku' | 'terra' | 'sonnet' | 'sol';
-const LADDER: ArcadeLevel[] = ['luna', 'haiku', 'terra', 'sonnet', 'sol'];
+// Terra isn't a step: it only stands in when Sonnet fails (server relay), and remakes go on from Sonnet.
+const LADDER: ArcadeLevel[] = ['luna', 'haiku', 'sonnet', 'sol'];
 
 /** The client's first guess of the writer (the server's Decisions call has the last word):
  *  simple genres → Luna, deep systems → Sol (paid accounts; free ones get Sonnet), else Sonnet. */
@@ -60,10 +61,10 @@ export function arcadeModel(genres: string[]): ArcadeLevel {
   return tier === 'easy' ? 'luna' : tier === 'complex' ? 'sol' : 'sonnet';
 }
 
-/** Each remake uses the next model up: Luna → Haiku → Terra → Sonnet → Sol (Sol stays). */
+/** Each remake uses the next model up: Luna → Haiku → Sonnet → Sol (Sol stays; Terra counts as Sonnet). */
 export function nextArcadeModel(level: string): ArcadeLevel {
-  const i = LADDER.indexOf(level as ArcadeLevel);
-  return LADDER[Math.min(LADDER.length - 1, i < 0 ? 3 : i + 1)];
+  const i = LADDER.indexOf((level === 'terra' ? 'sonnet' : level) as ArcadeLevel);
+  return LADDER[Math.min(LADDER.length - 1, i < 0 ? 2 : i + 1)];
 }
 
 // v: 2 = this console has spr() / grad() / painted art (older app versions get the old prompt).
@@ -119,17 +120,37 @@ export function generateArcadeGame(
   return streamArcade(input, onEvent);
 }
 
-/** One-tap idea suggestions for this game (Luna), cached for the session; [] on failure. */
-export async function fetchArcadeIdeas(inspiredBy: string, genres: string[], description: string, language: string): Promise<string[]> {
-  const key = `curios_arcade_ideas:${language}:${inspiredBy}`;
+
+// The studio's questions, asked like Claude does: 1-3 questions for this game, each with 2-4
+// options and the first one recommended (written by Luna for this game; the studio has fixed
+// ones if this fails). Each option says what it means for the build.
+export type ArcadeOption = { label: string; description: string; mode: ArcadeMode; style: string; idea: string };
+export type ArcadeQuestion = { header: string; question: string; options: ArcadeOption[] };
+
+export async function fetchArcadeQuestions(
+  o: { inspiredBy: string; genres: string[]; description: string; query: string; can3d: boolean; styles: string[] },
+  language: string,
+): Promise<ArcadeQuestion[]> {
+  const key = `curios_arcade_questions:${language}:${o.inspiredBy}:${o.query}`;
   try {
     const cached = JSON.parse(sessionStorage.getItem(key) ?? 'null');
     if (Array.isArray(cached)) return cached;
   } catch { /* storage blocked */ }
-  const { data, error } = await supabase.functions.invoke('arcade-generate', { body: { ideas: { inspiredBy, genres, description }, language } });
-  const ideas = !error && Array.isArray(data?.ideas) ? (data.ideas as unknown[]).filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 5) : [];
-  try { if (ideas.length) sessionStorage.setItem(key, JSON.stringify(ideas)); } catch { /* storage blocked */ }
-  return ideas;
+  const { data, error } = await supabase.functions.invoke('arcade-generate', { body: { questions: o, language } });
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const questions: ArcadeQuestion[] = (!error && Array.isArray(data?.questions) ? data.questions as Record<string, unknown>[] : [])
+    .map((q) => ({
+      header: text(q.header),
+      question: text(q.question),
+      options: (Array.isArray(q.options) ? q.options as Record<string, unknown>[] : []).map((x) => ({
+        label: text(x.label), description: text(x.description), mode: (x.mode === '3d' && o.can3d ? '3d' : '2d') as ArcadeMode,
+        style: o.styles.includes(text(x.style)) ? text(x.style) : '', idea: text(x.idea),
+      })).filter((x) => x.label).slice(0, 4),
+    }))
+    .filter((q) => q.question && q.options.length >= 2)
+    .slice(0, 3);
+  try { if (questions.length) sessionStorage.setItem(key, JSON.stringify(questions)); } catch { /* storage blocked */ }
+  return questions;
 }
 
 /** "Remake": a better version of the game from the player's feedback, with a stronger model. */
