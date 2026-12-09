@@ -51,7 +51,16 @@ function maze(rows, ts, x0, y0, solid){
   m.x = function(c){ return m.x0 + c*ts + ts/2; };
   m.y = function(r){ return m.y0 + r*ts + ts/2; };
   m.tile = function(a){ return [wrap(Math.floor((a.x - m.x0)/ts)), Math.floor((a.y - m.y0)/ts)]; };
-  m.actor = function(c, r, speed){ return { x: m.x(c), y: m.y(r), c: c, r: r, dir: -1, want: -1, speed: speed || 1, door: false }; };
+  // Placed on a wall (models miscount rows: Sonnet's first Pac-Man started inside one), it starts
+  // on the nearest open tile instead, same row first.
+  m.actor = function(c, r, speed){
+    for (var d = 0; d < 9 && m.wall(c, r, true); d++) for (var k = 0; k <= 2*d; k++) {
+      var dr = k % 2 ? (k + 1)/2 : -k/2, dc = d - Math.abs(dr);
+      if (!m.wall(c - dc, r + dr, true)) { c -= dc; r += dr; break; }
+      if (!m.wall(c + dc, r + dr, true)) { c += dc; r += dr; break; }
+    }
+    return { x: m.x(c), y: m.y(r), c: c, r: r, dir: -1, want: -1, speed: speed || 1, door: false };
+  };
   m.can = function(a, d){ return d >= 0 && d < 4 && !m.wall(a.c + MDX[d], a.r + MDY[d], a.door); };
   // (a.c, a.r) is the tile the actor is heading to (or standing on). Blocked, it keeps facing its
   // way (dir), so the ghost AI still knows where it came from.
