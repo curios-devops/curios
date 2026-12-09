@@ -1,9 +1,10 @@
+// Outside netlify/edge-functions on purpose: Netlify bundles every file there as an edge function.
 import { beforeAll, describe, expect, it } from 'vitest';
 
 let buildPage: (g: unknown, id: string, animated?: boolean) => string;
 beforeAll(async () => {
   (globalThis as { Deno?: unknown }).Deno = { env: { get: () => undefined } };
-  ({ buildPage } = await import('./arcade-share-og.js'));
+  ({ buildPage } = await import('../edge-functions/arcade-share-og.js'));
 });
 
 const game = { title: 'Chomp Maze', inspired_by: 'Pac-Man', how_to: 'Come puntos', art: { shot: 'https://x/shot.jpg', gif: 'https://x/play.gif' } };
