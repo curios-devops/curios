@@ -140,6 +140,21 @@ describe('the console maze (grid movement the models reuse)', async () => {
       }
     }
   });
+  // Sonnet's first maze() Pac-Man put Pac-Man and Blinky on wall tiles (it miscounted rows).
+  it('an actor placed on a wall starts on the nearest open tile', () => {
+    const m = maze(ROWS, 8, 0, 24);
+    const a = m.actor(2, 2, 1); // '#', open tiles left (1,2) and above (2,1)
+    expect(m.wall(a.c, a.r)).toBe(false);
+    expect(Math.abs(a.c - 2) + Math.abs(a.r - 2)).toBe(1);
+    expect(m.tile(m.actor(4, 3, 1))).toEqual([4, 3]); // on the door: kept (ghosts may start there)
+    expect(m.tile(m.actor(1, 1, 1))).toEqual([1, 1]);
+  });
+  // Sonnet's second Pac-Man had one 30-char row among 28: the walls on the right bent.
+  it('flags maze rows of different lengths for the playtest', () => {
+    const odd = (rows: string[]) => new Function(`${MAZE_JS}; maze(${JSON.stringify(rows)}, 8); return MAZE_ODD;`)();
+    expect(odd(ROWS)).toBe(false);
+    expect(odd([...ROWS, '#..##..#'])).toBe(true);
+  });
   it('a held direction moves the player; a wall stops it; a turn waits for the crossing', () => {
     const m = maze(ROWS, 8, 0, 24);
     const a = m.actor(1, 1, 1);

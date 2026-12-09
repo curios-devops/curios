@@ -40,10 +40,12 @@ export const MAZE_JS = String.raw`
 // solid) blocks; '-' is a door only actors with door: true pass. Actors go tile to tile: they turn
 // only on a tile's center, stop at walls, reverse at once and wrap through side tunnels (an open
 // first/last column). Directions are the pad's: 0 LEFT 1 RIGHT 2 UP 3 DOWN.
-var MDX = [-1, 1, 0, 0], MDY = [0, 0, -1, 1];
+// MAZE_ODD: rows of different lengths (a miscounted row shifts the walls) — the playtest reports it.
+var MDX = [-1, 1, 0, 0], MDY = [0, 0, -1, 1], MAZE_ODD = false;
 function maze(rows, ts, x0, y0, solid){
   var m = { g: rows.map(function(r){ return String(r).split(''); }), ts: ts, x0: x0 || 0, y0: y0 || 0, solid: solid || '#', v: 0 };
   m.cols = Math.max.apply(null, rows.map(function(r){ return String(r).length; })); m.rows = rows.length;
+  if (rows.some(function(r){ return String(r).length !== m.cols; })) MAZE_ODD = true;
   function wrap(c){ return ((c % m.cols) + m.cols) % m.cols; }
   m.at = function(c, r){ return r < 0 || r >= m.rows ? m.solid[0] : m.g[r][wrap(c)] || ' '; };
   m.set = function(c, r, ch){ if (!m.g[r]) return; var old = m.g[r][wrap(c)]; m.g[r][wrap(c)] = ch; if (m.solid.indexOf(old) >= 0 || m.solid.indexOf(ch) >= 0) m.v++; };
@@ -51,7 +53,16 @@ function maze(rows, ts, x0, y0, solid){
   m.x = function(c){ return m.x0 + c*ts + ts/2; };
   m.y = function(r){ return m.y0 + r*ts + ts/2; };
   m.tile = function(a){ return [wrap(Math.floor((a.x - m.x0)/ts)), Math.floor((a.y - m.y0)/ts)]; };
-  m.actor = function(c, r, speed){ return { x: m.x(c), y: m.y(r), c: c, r: r, dir: -1, want: -1, speed: speed || 1, door: false }; };
+  // Placed on a wall (models miscount rows: Sonnet's first Pac-Man started inside one), it starts
+  // on the nearest open tile instead, same row first.
+  m.actor = function(c, r, speed){
+    for (var d = 0; d < 9 && m.wall(c, r, true); d++) for (var k = 0; k <= 2*d; k++) {
+      var dr = k % 2 ? (k + 1)/2 : -k/2, dc = d - Math.abs(dr);
+      if (!m.wall(c - dc, r + dr, true)) { c -= dc; r += dr; break; }
+      if (!m.wall(c + dc, r + dr, true)) { c += dc; r += dr; break; }
+    }
+    return { x: m.x(c), y: m.y(r), c: c, r: r, dir: -1, want: -1, speed: speed || 1, door: false };
+  };
   m.can = function(a, d){ return d >= 0 && d < 4 && !m.wall(a.c + MDX[d], a.r + MDY[d], a.door); };
   // (a.c, a.r) is the tile the actor is heading to (or standing on). Blocked, it keeps facing its
   // way (dir), so the ghost AI still knows where it came from.
@@ -115,9 +126,10 @@ function outline(m, wc){
 `;
 
 /** What the playtest found, sent to the model that fixes the game (English, like its prompt).
- *  "input" = the game can't be played; "sound" = it can, silently. */
+ *  "input" = the game can't be played; "maze" / "sound" = it can, with a bent maze / silently. */
 export const PLAYTEST_PROBLEMS = {
   input: "Playtest: holding each direction of the pad (and each button) for 4 seconds changes nothing on screen, so the player can't move or act. Check the player starts inside a corridor (not in a wall), that collisions and drawing use the same coordinates, and that the input is read every frame. For a maze or tile grid use the console's maze() helper.",
+  maze: "Playtest: the rows given to maze() are not all the same length, so a miscounted row shifts the walls. Count every row: each must have exactly as many characters as the first.",
   sound: "Playtest: no sound in 10 seconds of play. Call sfx() with one of its names ('shoot','laser','hit','explode','coin','blip','jump','power','hurt','step','win') or tone() on every important event.",
 };
 export type PlaytestProblem = keyof typeof PLAYTEST_PROBLEMS;
@@ -350,7 +362,7 @@ function playtest(){
     var shot = replay(inputs[n]);
     for (var j = 0; j < shot.length; j += 4) if (shot[j] !== still[j] || shot[j+1] !== still[j+1] || shot[j+2] !== still[j+2]) { moved = true; break; }
   }
-  return (moved ? [] : ['input']).concat(SOUNDS ? [] : ['sound']);
+  return (moved ? [] : ['input']).concat(MAZE_ODD ? ['maze'] : [], SOUNDS ? [] : ['sound']);
 }
 
 function go(){ return btnp(4); }
