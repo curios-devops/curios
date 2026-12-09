@@ -111,7 +111,7 @@ export default function ArcadeStudio({ info, query, onClose }: { info: GameInfo;
   const build = (picked: ArcadeOption[]) => {
     const chosenMode: ArcadeMode = picked.some((a) => a.mode === '3d') ? '3d' : '2d';
     const style = ([...picked].reverse().find((a) => a.style)?.style ?? styles[0]) as CategoryId;
-    const idea = [prefill, ...picked.map((a) => a.idea)].filter(Boolean).join('. ');
+    const idea = [prefill, ...picked.map((a) => a.idea)].map((x) => x.trim().replace(/[.\s]+$/, '')).filter(Boolean).join('. ');
     setMode(chosenMode);
     return run(() => generateArcadeGame(
     {
