@@ -50,15 +50,14 @@ export default function ArcadeStudio({ info, query, onClose }: { info: GameInfo;
   const [other, setOther] = useState('');
   useEffect(() => {
     let live = true;
-    // Fixed question when Luna can't answer: which version, the classic first.
+    // Fixed question when Luna can't answer: which version, the classic first (3D when it fits).
+    // No vague "with a twist" option: the player can type their own.
     const fixed = (): ArcadeQuestion[] => [{
       header: t('arcadeHVersion'),
       question: t('arcadeQVersion'),
       options: [
         { label: `${info.name} 2D`, description: t('arcadeOptClassic'), mode: '2d', style: '', idea: '' },
-        can3d
-          ? { label: `${info.name} 3D`, description: t('arcade3D'), mode: '3d', style: '', idea: '' }
-          : { label: t('arcadeOptTwist'), description: t('arcadeOptTwistDesc'), mode: '2d', style: '', idea: 'Add a surprising, fun twist of your own to the original.' },
+        ...(can3d ? [{ label: `${info.name} 3D`, description: t('arcade3D'), mode: '3d' as const, style: '', idea: '' }] : []),
       ],
     }];
     fetchArcadeQuestions({ inspiredBy: info.name, genres: info.genres, description: info.description, query: prefill, can3d, styles }, currentLanguage.code)

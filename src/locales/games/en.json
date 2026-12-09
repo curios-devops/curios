@@ -30,8 +30,6 @@
   "arcadeHVersion": "Version",
   "arcadeQVersion": "Which version should we make?",
   "arcadeOptClassic": "Faithful to the original",
-  "arcadeOptTwist": "With a twist",
-  "arcadeOptTwistDesc": "A new idea on top of the original",
   "arcadeRecommended": "Recommended",
   "arcadeOtherPlaceholder": "Or type your own answer",
   "arcade3D": "3D (first person)",

@@ -33,7 +33,8 @@ export function scriptSafe(code: string): string {
 }
 
 const RUNTIME = String.raw`
-var W = __RES__, HALF = W/2, UI = W/160, P = __PALETTE__, LABELS = __LABELS__, OPTS = __OPTS__, C = document.getElementById('c').getContext('2d');
+// W x H: square, or the original game's own screen (e.g. Pac-Man's 224 x 288).
+var W = __RES__, H = __H__, HALF = W/2, UI = Math.min(W, H)/160, P = __PALETTE__, LABELS = __LABELS__, OPTS = __OPTS__, C = document.getElementById('c').getContext('2d');
 C.imageSmoothingEnabled = false;
 var held = [0,0,0,0,0,0,0,0], prev = [0,0,0,0,0,0,0,0], t = 0, state = 'title', score = 0, overAt = 0, game = null;
 // Difficulty, picked with left/right on the title screen when the game reads it: 0 EASY (default), 1 NORMAL, 2 HARD.
@@ -41,7 +42,7 @@ var DIFF = 0, DNAME = ['EASY', 'NORMAL', 'HARD'];
 // A game with no buttons (Pac-Man) gets a START button in A's place, hidden while playing.
 var NOBTN = !LABELS.a, START = LABELS.a || 'START';
 function col(c){ var n = P.length; return P[(((c|0)%n)+n)%n]; }
-function cls(c){ C.fillStyle = col(c||0); C.fillRect(0,0,W,W); }
+function cls(c){ C.fillStyle = col(c||0); C.fillRect(0,0,W,H); }
 function rect(x,y,w,h,c){ C.fillStyle = col(c); C.fillRect(x|0,y|0,w|0,h|0); }
 function rectb(x,y,w,h,c){ C.strokeStyle = col(c); C.lineWidth = 1; C.strokeRect((x|0)+.5,(y|0)+.5,(w|0)-1,(h|0)-1); }
 function circ(x,y,r,c){ C.fillStyle = col(c); C.beginPath(); C.arc(x,y,Math.max(0,r),0,7); C.fill(); }
@@ -219,10 +220,10 @@ function btnp(i){ return !!held[i] && !prev[i]; }
 function rnd(n){ return Math.random()*(n===undefined?1:n); }
 function over(s){ if (state === 'play' || state === 'smoke') { score = Math.max(0, Math.floor(+s||0)); state = state === 'smoke' ? 'smoke-over' : 'over'; } }
 function post(m){ parent.postMessage(Object.assign({ arcade: true }, m), '*'); }
-function fail(e){ state = 'error'; post({ type: 'error', message: String(e && e.message || e).slice(0, 300) }); cls(0); center('ERROR', HALF - 4*UI, 3, 2); }
+function fail(e){ state = 'error'; post({ type: 'error', message: String(e && e.message || e).slice(0, 300) }); cls(0); center('ERROR', H/2 - 4*UI, 3, 2); }
 // The console's own screens (PRESS A, GAME OVER) scale with the resolution.
 function center(s,y,c,k){ k = Math.max(1, Math.round((k||1)*UI)); text(s, HALF - textw(s,k)/2, y, c, k); }
-function box(lines){ var u = UI; rect(16*u,50*u,128*u,60*u,0); rectb(16*u,50*u,128*u,60*u,3); rectb(18*u,52*u,124*u,56*u,2); lines.forEach(function(l,i){ center(l, (58 + i*16)*u, 3, i === 0 ? 2 : 1); }); }
+function box(lines){ var u = UI, x = HALF - 64*u, y = H/2 - 30*u; rect(x,y,128*u,60*u,0); rectb(x,y,128*u,60*u,3); rectb(x+2*u,y+2*u,124*u,56*u,2); lines.forEach(function(l,i){ center(l, y + (8 + i*16)*u, 3, i === 0 ? 2 : 1); }); }
 
 // Smoke test: init + 600 frames with random input. Catches most runtime bugs before play.
 function smoke(){
@@ -464,6 +465,16 @@ export function safeRes(res: unknown): number {
   return typeof res === 'number' && Number.isInteger(res) && res >= 128 && res <= 512 && res % 16 === 0 ? res : 160;
 }
 
+/** The screen, W x H: the game's first line "// screen WxH" (2D games made at the original's own
+ *  size, 128-320 in steps of 8), else the square res. */
+export function screenOf(code: string, res: unknown): [number, number] {
+  const m = /^\/\/ screen (\d+)x(\d+)\n/.exec(code);
+  const ok = (n: number) => n >= 128 && n <= 320 && n % 8 === 0;
+  if (m && ok(+m[1]) && ok(+m[2])) return [+m[1], +m[2]];
+  const r = safeRes(res);
+  return [r, r];
+}
+
 /** AI-painted art: https image URLs only ({ bg, sheet }), else none. */
 export function safeArt(art: unknown): { bg?: string; sheet?: string } | null {
   const a = (art ?? {}) as { bg?: unknown; sheet?: unknown };
@@ -479,16 +490,16 @@ export function buildArcadeHtml(
   opts: { style?: ArcadeStyle; buttons?: unknown; res?: number; axes?: 'x' | 'xy'; controls?: ControlMode; volume?: number; art?: unknown; shape?: ButtonShape } = {},
 ): string {
   const pal = safePalette(palette);
-  const res = safeRes(opts.res);
+  const [res, h] = screenOf(code, opts.res);
   const style: ArcadeStyle = opts.style === 'cyberpunk' ? 'cyberpunk' : 'retro';
-  const runtime = RUNTIME.replace('__RES__', String(res)).replace('__PALETTE__', JSON.stringify(pal)).replace('__LABELS__', JSON.stringify(safeLabels(opts.buttons)))
+  const runtime = RUNTIME.replace('__RES__', String(res)).replace('__H__', String(h)).replace('__PALETTE__', JSON.stringify(pal)).replace('__LABELS__', JSON.stringify(safeLabels(opts.buttons)))
     .replace('__OPTS__', JSON.stringify({ axes: opts.axes === 'x' ? 'x' : 'xy', controls: safeControls(opts.controls), volume: opts.volume ?? 3, art: safeArt(opts.art), shape: SHAPES.includes(opts.shape as ButtonShape) ? opts.shape : 'round', diff: /\bDIFF\b/.test(code) }).replace(/</g, '\\u003c'));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
 :root{--p0:${pal[0]};--p1:${pal[1]};--p2:${pal[2]};--p3:${pal[3]}}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--p0);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #w{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
-#screen{position:relative;width:min(100vw,56vh);height:min(100vw,56vh)}
+#screen{position:relative;width:min(100vw,${(56 * res / h).toFixed(2)}vh);aspect-ratio:${res}/${h}}
 canvas{display:block;image-rendering:pixelated}
 #screen canvas{width:100%;height:100%}
 #pad{width:min(100vw,56vh);display:flex;justify-content:space-between;align-items:center;padding:0 22px;box-sizing:border-box}
@@ -534,7 +545,7 @@ body:not(.modern) .mb{display:none}
 body.modern #sw{border-radius:50%;box-sizing:border-box;width:32px;height:32px;padding:9px;left:-10px;top:-14px}
 body.modern #vol{border-radius:50%;box-sizing:border-box;width:32px;height:32px;padding:9px 7px;top:-46px}
 ${STYLE_CSS[style]}
-</style></head><body><div id="w"><div id="screen"><canvas id="c" width="${res}" height="${res}"></canvas>${style === 'cyberpunk' ? '<div id="scan"></div>' : ''}</div>
+</style></head><body><div id="w"><div id="screen"><canvas id="c" width="${res}" height="${h}"></canvas>${style === 'cyberpunk' ? '<div id="scan"></div>' : ''}</div>
 <div id="pad"><div id="left"><canvas id="sw" width="9" height="9"></canvas><div id="stick"><canvas id="base" width="24" height="24"></canvas><canvas id="knob" width="12" height="13"></canvas></div>
 <div id="dpad"><span class="sp"></span><canvas id="d2" data-d="2" width="14" height="15"></canvas><span class="sp"></span><canvas id="d0" data-d="0" width="14" height="15"></canvas><span class="sp"></span><canvas id="d1" data-d="1" width="14" height="15"></canvas><span class="sp"></span><canvas id="d3" data-d="3" width="14" height="15"></canvas><span class="sp"></span></div><div id="disc"><span class="k" id="k2"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></span><span class="k" id="k0"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span><span class="k" id="k1"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span><span class="k" id="k3"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><i></i></div></div>
 <div class="ab" id="ab"><canvas id="vol" width="11" height="9"></canvas><div class="bw" id="wD"><canvas class="btn" id="bD" data-b="7" width="16" height="18"></canvas><canvas class="lbl" id="lD"></canvas><div class="mb" id="mD" data-m="7"><span></span></div></div><div class="bw" id="wC"><canvas class="btn" id="bC" data-b="6" width="16" height="18"></canvas><canvas class="lbl" id="lC"></canvas><div class="mb" id="mC" data-m="6"><span></span></div></div><div class="bw" id="wB"><canvas class="btn" id="bB" data-b="5" width="16" height="18"></canvas><canvas class="lbl" id="lB"></canvas><div class="mb" id="mB" data-m="5"><span></span></div></div><div class="bw" id="wA"><canvas class="btn" id="bA" data-b="4" width="16" height="18"></canvas><canvas class="lbl" id="lA"></canvas><div class="mb" id="mA" data-m="4"><span></span></div></div></div></div></div>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { arcadeModel, arcadeTier, nextArcadeModel } from './arcadeService';
-import { buildArcadeHtml, DEFAULT_PALETTE, safeLabels, safePalette, scriptSafe } from './arcadeRuntime';
+import { buildArcadeHtml, DEFAULT_PALETTE, safeLabels, safePalette, screenOf, scriptSafe } from './arcadeRuntime';
 
 describe('arcade model by perceived difficulty', () => {
   // The client's first guess (the server's Decisions call decides): deep systems (strategy,
@@ -87,6 +87,22 @@ describe('arcade console page', () => {
     expect(pac).not.toContain('MOVE TO START');
     const old = buildArcadeHtml('function init(){} function update(){}', null, { buttons: { a: 'fire', b: '', c: '', d: '' } });
     expect(old).toContain('"diff":false');
+  });
+});
+
+describe('the original screen', () => {
+  // 2D games are made at the original's own screen size (Pac-Man 224 x 288) so they look like
+  // it; the size rides in the code's first line. Old games have none and stay square, and a
+  // forged line can't make a huge or odd canvas.
+  it('reads the screen line, else the square res', () => {
+    expect(screenOf('// screen 224x288\nfunction init(){}', 224)).toEqual([224, 288]);
+    expect(screenOf('// screen 288x224\nfunction init(){}', 288)).toEqual([288, 224]);
+    expect(screenOf('function init(){}', 240)).toEqual([240, 240]);
+    expect(screenOf('// screen 4000x288\nx', 224)).toEqual([224, 224]);
+    expect(screenOf('// screen 225x288\nx', 224)).toEqual([224, 224]);
+    const page = buildArcadeHtml('// screen 224x288\nfunction init(){} function update(){}', null, { res: 224 });
+    expect(page).toContain('width="224" height="288"');
+    expect(page).toContain('aspect-ratio:224/288');
   });
 });
 
