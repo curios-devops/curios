@@ -149,6 +149,12 @@ describe('the console maze (grid movement the models reuse)', async () => {
     expect(m.tile(m.actor(4, 3, 1))).toEqual([4, 3]); // on the door: kept (ghosts may start there)
     expect(m.tile(m.actor(1, 1, 1))).toEqual([1, 1]);
   });
+  // Sonnet's second Pac-Man had one 30-char row among 28: the walls on the right bent.
+  it('flags maze rows of different lengths for the playtest', () => {
+    const odd = (rows: string[]) => new Function(`${MAZE_JS}; maze(${JSON.stringify(rows)}, 8); return MAZE_ODD;`)();
+    expect(odd(ROWS)).toBe(false);
+    expect(odd([...ROWS, '#..##..#'])).toBe(true);
+  });
   it('a held direction moves the player; a wall stops it; a turn waits for the crossing', () => {
     const m = maze(ROWS, 8, 0, 24);
     const a = m.actor(1, 1, 1);

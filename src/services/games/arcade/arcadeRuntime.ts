@@ -40,10 +40,12 @@ export const MAZE_JS = String.raw`
 // solid) blocks; '-' is a door only actors with door: true pass. Actors go tile to tile: they turn
 // only on a tile's center, stop at walls, reverse at once and wrap through side tunnels (an open
 // first/last column). Directions are the pad's: 0 LEFT 1 RIGHT 2 UP 3 DOWN.
-var MDX = [-1, 1, 0, 0], MDY = [0, 0, -1, 1];
+// MAZE_ODD: rows of different lengths (a miscounted row shifts the walls) — the playtest reports it.
+var MDX = [-1, 1, 0, 0], MDY = [0, 0, -1, 1], MAZE_ODD = false;
 function maze(rows, ts, x0, y0, solid){
   var m = { g: rows.map(function(r){ return String(r).split(''); }), ts: ts, x0: x0 || 0, y0: y0 || 0, solid: solid || '#', v: 0 };
   m.cols = Math.max.apply(null, rows.map(function(r){ return String(r).length; })); m.rows = rows.length;
+  if (rows.some(function(r){ return String(r).length !== m.cols; })) MAZE_ODD = true;
   function wrap(c){ return ((c % m.cols) + m.cols) % m.cols; }
   m.at = function(c, r){ return r < 0 || r >= m.rows ? m.solid[0] : m.g[r][wrap(c)] || ' '; };
   m.set = function(c, r, ch){ if (!m.g[r]) return; var old = m.g[r][wrap(c)]; m.g[r][wrap(c)] = ch; if (m.solid.indexOf(old) >= 0 || m.solid.indexOf(ch) >= 0) m.v++; };
@@ -124,9 +126,10 @@ function outline(m, wc){
 `;
 
 /** What the playtest found, sent to the model that fixes the game (English, like its prompt).
- *  "input" = the game can't be played; "sound" = it can, silently. */
+ *  "input" = the game can't be played; "maze" / "sound" = it can, with a bent maze / silently. */
 export const PLAYTEST_PROBLEMS = {
   input: "Playtest: holding each direction of the pad (and each button) for 4 seconds changes nothing on screen, so the player can't move or act. Check the player starts inside a corridor (not in a wall), that collisions and drawing use the same coordinates, and that the input is read every frame. For a maze or tile grid use the console's maze() helper.",
+  maze: "Playtest: the rows given to maze() are not all the same length, so a miscounted row shifts the walls. Count every row: each must have exactly as many characters as the first.",
   sound: "Playtest: no sound in 10 seconds of play. Call sfx() with one of its names ('shoot','laser','hit','explode','coin','blip','jump','power','hurt','step','win') or tone() on every important event.",
 };
 export type PlaytestProblem = keyof typeof PLAYTEST_PROBLEMS;
@@ -359,7 +362,7 @@ function playtest(){
     var shot = replay(inputs[n]);
     for (var j = 0; j < shot.length; j += 4) if (shot[j] !== still[j] || shot[j+1] !== still[j+1] || shot[j+2] !== still[j+2]) { moved = true; break; }
   }
-  return (moved ? [] : ['input']).concat(SOUNDS ? [] : ['sound']);
+  return (moved ? [] : ['input']).concat(MAZE_ODD ? ['maze'] : [], SOUNDS ? [] : ['sound']);
 }
 
 function go(){ return btnp(4); }
