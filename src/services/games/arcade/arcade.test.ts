@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { arcadeModel, arcadeTier, nextArcadeModel } from './arcadeService';
-import { buildArcadeHtml, DEFAULT_PALETTE, safeLabels, safePalette, scriptSafe } from './arcadeRuntime';
+import { buildArcadeHtml, DEFAULT_PALETTE, safeLabels, safePalette, screenOf, scriptSafe } from './arcadeRuntime';
 
 describe('arcade model by perceived difficulty', () => {
   // The client's first guess (the server's Decisions call decides): deep systems (strategy,
@@ -87,6 +87,101 @@ describe('arcade console page', () => {
     expect(pac).not.toContain('MOVE TO START');
     const old = buildArcadeHtml('function init(){} function update(){}', null, { buttons: { a: 'fire', b: '', c: '', d: '' } });
     expect(old).toContain('"diff":false');
+  });
+});
+
+describe('the original screen', () => {
+  // 2D games are made at the original's own screen size (Pac-Man 224 x 288) so they look like
+  // it; the size rides in the code's first line. Old games have none and stay square, and a
+  // forged line can't make a huge or odd canvas.
+  it('reads the screen line, else the square res', () => {
+    expect(screenOf('// screen 224x288\nfunction init(){}', 224)).toEqual([224, 288]);
+    expect(screenOf('// screen 288x224\nfunction init(){}', 288)).toEqual([288, 224]);
+    expect(screenOf('function init(){}', 240)).toEqual([240, 240]);
+    expect(screenOf('// screen 4000x288\nx', 224)).toEqual([224, 224]);
+    expect(screenOf('// screen 225x288\nx', 224)).toEqual([224, 224]);
+    const page = buildArcadeHtml('// screen 224x288\nfunction init(){} function update(){}', null, { res: 224 });
+    expect(page).toContain('width="224" height="288"');
+    expect(page).toContain('aspect-ratio:224/288');
+  });
+});
+
+describe('the console maze (grid movement the models reuse)', async () => {
+  // The first AI Pac-Man wrote its own grid collision, started inside a wall and never moved,
+  // and its ghosts crossed walls. maze() is the console's tested movement: whatever the input
+  // and speed, an actor stays in the corridors, turns only on tile centers and uses the tunnels.
+  const { MAZE_JS } = await import('./arcadeRuntime');
+  type Actor = { x: number; y: number; c: number; r: number; dir: number; want: number; speed: number; door: boolean };
+  type Maze = { actor(c: number, r: number, s: number): Actor; step(a: Actor): void; toward(a: Actor, c: number, r: number): void;
+    tile(a: Actor): [number, number]; wall(c: number, r: number, door?: boolean): boolean; x(c: number): number; y(r: number): number };
+  const maze = new Function(`${MAZE_JS}; return maze;`)() as (rows: string[], ts: number, x0?: number, y0?: number) => Maze;
+  const ROWS = [
+    '#########',
+    '#.......#',
+    '#.##.##.#',
+    '   .-.   ',
+    '#.##.##.#',
+    '#.......#',
+    '#########',
+  ];
+  it('never lets an actor into a wall, whatever the input or speed', () => {
+    const m = maze(ROWS, 8, 0, 24);
+    let seed = 3;
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (const speed of [0.7, 1, 1.5, 2.3]) {
+      const a = m.actor(1, 1, speed);
+      for (let f = 0; f < 3000; f++) {
+        if (f % 7 === 0) a.want = Math.floor(rand() * 4);
+        m.step(a);
+        const [c, r] = m.tile(a);
+        expect(m.wall(c, r)).toBe(false);
+        // Always on a corridor's center line: never cutting a corner.
+        expect(a.x === m.x(c) || a.y === m.y(r)).toBe(true);
+      }
+    }
+  });
+  it('a held direction moves the player; a wall stops it; a turn waits for the crossing', () => {
+    const m = maze(ROWS, 8, 0, 24);
+    const a = m.actor(1, 1, 1);
+    a.want = 0; // left: a wall
+    for (let f = 0; f < 20; f++) m.step(a);
+    expect(m.tile(a)).toEqual([1, 1]);
+    a.want = 1; // right: open
+    for (let f = 0; f < 12; f++) m.step(a);
+    expect(a.x).toBeGreaterThan(m.x(2));
+    a.want = 3; // down, buffered: (2,2) is wall, so it turns at column 4
+    for (let f = 0; f < 40; f++) m.step(a);
+    expect(m.tile(a)[0]).toBe(4);
+    expect(a.y).toBeGreaterThan(m.y(1));
+  });
+  it('wraps through the side tunnel, and only door actors pass the door', () => {
+    const m = maze(ROWS, 8, 0, 24);
+    const a = m.actor(1, 3, 2);
+    a.want = 0;
+    for (let f = 0; f < 12; f++) m.step(a);
+    expect(m.tile(a)[0]).toBeGreaterThan(4); // came out on the right side
+    const g = m.actor(3, 3, 1);
+    g.want = 1;
+    for (let f = 0; f < 30; f++) m.step(g);
+    expect(m.tile(g)).toEqual([3, 3]); // stopped at the door
+    g.door = true;
+    for (let f = 0; f < 30; f++) m.step(g);
+    expect(m.tile(g)[0]).toBeGreaterThan(4);
+  });
+  // Like the arcade ghosts: never straight back unless in a dead end (with the door open there is none).
+  it('ghost AI reaches its target without going straight back', () => {
+    const m = maze(ROWS, 8, 0, 24);
+    const g = m.actor(1, 1, 1);
+    g.door = true;
+    let reversed = false;
+    for (let f = 0; f < 400 && m.tile(g).join() !== '7,5'; f++) {
+      const before = g.dir;
+      m.toward(g, 7, 5);
+      m.step(g);
+      if (before >= 0 && g.dir === (before ^ 1)) reversed = true;
+    }
+    expect(m.tile(g)).toEqual([7, 5]);
+    expect(reversed).toBe(false);
   });
 });
 

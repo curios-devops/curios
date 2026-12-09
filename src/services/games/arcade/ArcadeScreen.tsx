@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Bookmark, BookmarkCheck, Loader2, RotateCcw, Share2, ThumbsDown, ThumbsUp, Trophy, Wand2 } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
-import { buildArcadeHtml, paletteRoles, safeControls, safeLabels } from './arcadeRuntime.ts';
+import { buildArcadeHtml, paletteRoles, safeControls, safeLabels, PLAYTEST_PROBLEMS, type PlaytestProblem } from './arcadeRuntime.ts';
 import { lookOf, shapeOf } from './arcadeStyles.ts';
 import {
   arcadeControls, arcadeVolume, countArcadePlay, fetchBoards, isArcadeSaved, setArcadeControls, setArcadeVolume, myVote, postScore, toggleSavedArcade, voteArcadeGame,
@@ -34,12 +34,15 @@ export function usePixelFont() {
 // The name is kept for this visit only (the arcade saves nothing about a run on the device).
 let sessionPlayerName = '';
 
-export default function ArcadeScreen({ game, failed = false, onClose, onError, onRemake }: {
+export default function ArcadeScreen({ game, failed = false, onClose, onError, onProblems, onRemake }: {
   game: ArcadeGame | null;
   failed?: boolean;
   onClose: () => void;
   /** The console's smoke test (or a run) threw. */
   onError?: (message: string) => void;
+  /** The console's playtest found problems (the controls change nothing, no sound): true =
+   *  handled by the caller (a fix is on its way), false = play it as it is. */
+  onProblems?: (problems: PlaytestProblem[]) => boolean;
   /** "Remake the game" (back to the co-creation questions). */
   onRemake?: () => void;
 }) {
@@ -95,7 +98,10 @@ export default function ArcadeScreen({ game, failed = false, onClose, onError, o
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow || !e.data?.arcade) return;
-      if (e.data.type === 'ready') setTested(true);
+      if (e.data.type === 'ready') {
+        const found = (Array.isArray(e.data.problems) ? e.data.problems : []).filter((p: unknown): p is PlaytestProblem => typeof p === 'string' && p in PLAYTEST_PROBLEMS);
+        if (!found.length || !onProblems?.(found)) setTested(true);
+      }
       if (e.data.type === 'controls') setArcadeControls(safeControls(e.data.mode));
       if (e.data.type === 'volume') setArcadeVolume(Number(e.data.level) || 0);
       if (e.data.type === 'start' && game && !countedRef.current) { countedRef.current = true; countArcadePlay(game.id); }
@@ -109,7 +115,7 @@ export default function ArcadeScreen({ game, failed = false, onClose, onError, o
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [game, onError]);
+  }, [game, onError, onProblems]);
 
   const saveScore = async () => {
     if (!game || lastScore === null || !name.trim() || saving) return;

@@ -85,6 +85,8 @@ const CHAIN: Record<Level, Level[]> = {
   sol: ["sol", "sonnet", "terra", "haiku", "luna"],
 };
 const chainFor = (level: Level, paid: boolean) => CHAIN[paid ? level : level === "sol" ? "sonnet" : level].filter((l) => paid || l !== "sol");
+// A fix goes one level up; Sol only fixes its own games (it is paid-only).
+const REPAIR_UP: Record<Level, Level> = { luna: "haiku", haiku: "sonnet", terra: "sonnet", sonnet: "sonnet", sol: "sol" };
 // Sol is the most expensive: a tighter output budget (its reasoning counts against it).
 const SOL_MAX_TOKENS = 6000;
 
@@ -110,8 +112,8 @@ async function levelFor(o: { inspiredBy: string; genres: string; description: st
       instructions: "How hard is it to write a fun, faithful one-screen arcade tribute to this game in about 150 lines of JavaScript?",
       choices: [
         { value: "luna", description: "Easy: one simple mechanic — Pong, Breakout, Snake, Flappy Bird, a shooting gallery, Space Invaders." },
-        { value: "haiku", description: "Simple, a few rules: Galaga, Asteroids, Frogger, Night Driver, Pac-Man (a maze with chasing ghosts)." },
-        { value: "sonnet", description: "Intermediate to complex, several systems working together: Rally-X, platformers with enemies, top-down adventure, racing with rivals, tower defense, fighting games, 3D first person." },
+        { value: "haiku", description: "Simple, a few rules: Galaga, Asteroids, Frogger, Night Driver." },
+        { value: "sonnet", description: "Intermediate to complex, several systems working together: Pac-Man and other maze chases with enemy AI (Dig Dug, Bomberman), Rally-X, platformers with enemies, top-down adventure, racing with rivals, tower defense, fighting games, 3D first person." },
         { value: "sol", description: "Complex, deep systems that must be squeezed hard: RPGs, strategy, simulation, open worlds, Minecraft-like sandboxes." },
       ],
     }],
@@ -152,12 +154,47 @@ const RES_BY_STYLE: Record<string, number> = {
 };
 const resFor = (style: string, mode: string) => Math.min(512, mode === "3d" ? Math.max(320, RES_BY_STYLE[style] ?? 240) : RES_BY_STYLE[style] ?? 240);
 const textScale = (res: number) => Math.max(1, Math.round(res / 120));
+
+// 2D games drawn with code get the original's own screen (portrait for most 80s cabinets), so
+// the tribute is laid out like the original; anything else — and modern games — the console's
+// biggest, 224x288 (Pac-Man's). The size travels in the game's code as a first line
+// "// screen WxH" (src/services/games/arcade/arcadeRuntime.ts reads it); square games have none.
+const SCREENS: Record<string, [number, number]> = {
+  tall: [224, 288], vertical: [224, 256], wide: [288, 224], console: [256, 224], handheld: [160, 144],
+};
+async function screenFor(o: { inspiredBy: string; year: string; platforms: string }): Promise<[number, number]> {
+  const answers = await decide(
+    `Video game: ${o.inspiredBy}${o.year ? ` (${o.year})` : ""}. Platforms: ${o.platforms || "unknown"}.`,
+    [{
+      type: "choice",
+      name: "screen",
+      instructions: "Which screen shape is closest to this game's original screen? For modern or high-resolution games, pick tall.",
+      choices: [
+        { value: "tall", description: "224x288 portrait: Namco-style vertical arcade cabinets (Pac-Man, Ms. Pac-Man, Galaga, Galaxian, Dig Dug, Xevious, Mappy); also any modern or high-resolution game." },
+        { value: "vertical", description: "224x256 portrait: other vertical arcade cabinets (Space Invaders, Donkey Kong, Frogger, Centipede, 1942, Burger Time)." },
+        { value: "wide", description: "288x224 landscape arcade cabinets (Rally-X, Bosconian, Defender, Joust, Robotron, Asteroids, Street Fighter)." },
+        { value: "console", description: "256x224 landscape home consoles: Atari, NES, SNES, Genesis, Master System (Super Mario Bros., Zelda, Sonic, Mega Man, Tetris NES)." },
+        { value: "handheld", description: "160x144 Game Boy games (Pokémon Red, Tetris for Game Boy, Kirby's Dream Land)." },
+      ],
+    }],
+    3000,
+  );
+  return SCREENS[String(answers?.screen?.choice)] ?? SCREENS.tall;
+}
+const SCREEN_LINE = /^\/\/ screen (\d+)x(\d+)\n/;
+const screenOfCode = (code: unknown): [number, number] | null => {
+  const m = SCREEN_LINE.exec(String(code ?? ""));
+  return m ? [+m[1], +m[2]] : null;
+};
+const bareCode = (code: unknown) => String(code ?? "").replace(SCREEN_LINE, "");
+const withScreen = (code: string, spec: Spec) => (spec.h !== spec.res ? `// screen ${spec.res}x${spec.h}\n` : "") + bareCode(code);
 // Painted art needs room for detail.
 const ART_RES = 320;
 
 // "plain" = clients from before spr()/img() (no v: 2 in the body): the old prompt.
 type Gfx = "plain" | "code" | "art";
-interface Spec { language: string; mode: "2d" | "3d"; style: string; res: number; gfx: Gfx }
+// res = width, h = height (the same for square screens).
+interface Spec { language: string; mode: "2d" | "3d"; style: string; res: number; h: number; gfx: Gfx }
 
 // Code or painted art for this inspiration. The release year settles clear cases (8-bit era →
 // code, 16-bit era and newer → art); the Decisions API only answers the 8→16-bit transition
@@ -228,8 +265,18 @@ async function paintArt(plan: ArtPlan, inspiredBy: string, style: string, screen
   return { bg, sheet, plan };
 }
 
-const SYSTEM = ({ language, mode, style, res, gfx }: Spec) => `You write tiny one-screen arcade games for the Curios Arcade fantasy console (like WASM-4), played on phones.
-Screen ${res}x${res} pixels, 8 colors, 60 fps. Use the detail: sprites about ${Math.round(res / 16)}-${Math.round(res / 10)} px with a few details (eyes, stripes, outlines). Global API:
+// The console's tested grid movement (src/services/games/arcade/arcadeRuntime.ts MAZE_JS).
+const MAZE_API = `MAZES: for EVERY maze or tile-grid game (Pac-Man, Bomberman, Dig Dug, Boulder Dash…) use the console's maze() — never write your own grid collision or movement.
+m = maze(rows,ts,x0,y0): rows = array of strings, one char per ts-px tile ('#' wall, '.' dot, 'o' power pellet, '-' ghost-house door, ' ' empty; an open first and last column = a side tunnel), drawn from x0,y0.
+m.draw(wallColor,dotColor,doorColor) draws the outlined walls, dots, blinking pellets and door. m.at(c,r) / m.set(c,r,ch) read / change a tile (eat a dot: m.set(c,r,' ')). m.tile(a) → [c,r] an actor is on.
+a = m.actor(c,r,speed) → { x, y, c, r, dir, want, speed, door } centered on tile c,r (c,r = the tile it is heading to). m.step(a) moves it one frame: it turns to a.want on a tile center when that way is open, stops at walls, reverses at once, wraps through tunnels.
+Directions are the pad's: 0 LEFT 1 RIGHT 2 UP 3 DOWN — the player: for each d, if (btn(d)) a.want = d (a buffered turn, like the arcade).
+m.toward(a,c,r) sets a.want toward a target tile at the next crossing, never straight back (ghost AI: chase = the player's tile, ambush = 4 tiles ahead of it, frightened = a random tile, eaten = back home); a.door = true lets it pass '-' (leaving or returning to the house).
+Draw each actor centered on a.x, a.y (spr at a.x - width/2).
+`;
+
+const SYSTEM = ({ language, mode, style, res, h, gfx }: Spec) => `You write tiny one-screen arcade games for the Curios Arcade fantasy console (like WASM-4), played on phones.
+Screen ${res}x${h} pixels (W = ${res} wide, H = ${h} tall)${h !== res ? " — the original game's own screen: lay the playfield and the HUD out like the original (e.g. Pac-Man: score at the top, lives at the bottom)" : ""}, 8 colors, 60 fps. Use the detail: sprites about ${Math.round(res / 16)}-${Math.round(res / 10)} px with a few details (eyes, stripes, outlines). Global API:
 cls(c) rect(x,y,w,h,c) rectb(x,y,w,h,c) circ(x,y,r,c) line(x0,y0,x1,y1,c)
 text(s,x,y,c,k) pixel font, uppercase, 4px per char and 5px tall at scale k=1 — use k=${textScale(res)} for normal text and k=${textScale(res) + 1} for titles
 btn(i) held / btnp(i) just pressed: 0 LEFT 1 RIGHT 2 UP 3 DOWN (an on-screen pad) 4 A 5 B 6 C 7 D (up to four action buttons; the pad shows only the ones the game uses)
@@ -241,25 +288,25 @@ img(slot,x,y,w,h,flip) draws a sprite fitted in that box, feet on its bottom edg
 ` : gfx === "plain" ? "" : `PIXEL SPRITES: draw characters, enemies and items with spr(rows,x,y,k,flip) — rows = array of equal-length strings, one character per pixel: '0'-'7' a palette color, '.' transparent; drawn k times bigger, flip mirrors it. Design them 10-16 px wide with an outline, a highlight and eyes or other details, 2 frames for walking/animations (define the row arrays once, outside update), and draw them with k so characters are about ${Math.round(res / 9)} px tall on screen — never tiny.
 grad(x,y,w,h,[colors]) fills a dithered vertical gradient through those palette colors (skies, water, light).
 `}Colors c = 0..7: 0 background (darkest), 1 dark (ground, walls), 2-5 four clearly different strong colors (player, enemies, items, effects), 6 light, 7 brightest (text, highlights). Keep high contrast against 0.
-Sound (use it for every important event): sfx(name) with 'shoot','laser','hit','explode','coin','blip','jump','power','hurt','step','win'; tone(freq,ms,wave) for melodies or marches (wave 'square'|'triangle'|'sawtooth'), e.g. Space Invaders' march = a low tone(110,70) … cycling 4 descending notes as the aliens step, Pac-Man = sfx('blip') per dot.
-${mode === "3d" ? `3D (first person, like DOOM/Wolfenstein) — use it for this game:
+Sound (use it for every important event): sfx(name) with 'shoot','laser','hit','explode','coin','blip','jump','power','hurt','step','win'; tone(freq,ms,wave) for melodies or marches (wave 'square'|'triangle'|'sawtooth'), e.g. Space Invaders' march = a low tone(110,70) … cycling 4 descending notes as the aliens step; Pac-Man = sfx('blip') per dot, sfx('power') on a pellet, sfx('explode') eating a ghost, sfx('hurt') when caught.
+${mode === "3d" ? "" : MAZE_API}${mode === "3d" ? `3D (first person, like DOOM/Wolfenstein) — use it for this game:
 var map = array of strings ('.' floor, '#' wall, a digit 2-7 = a wall of that color), at least 12x12 with corridors and rooms.
 view3d(map,x,y,angle) draws the 3D view (ceiling 0, floor 1, walls in their colors); call it first each frame instead of cls.
 sprite3d(x,y,c,size) draws an enemy/item standing on the floor (size 0.3-0.8), hidden by walls; returns its screen box {x,y,w,h} or null — draw eyes or details on that box with rect().
 wall(map,x,y) is true inside walls: use it for collisions (keep 0.2 from walls).
 Controls: joystick left/right turns (about 0.05 rad per frame), up/down walks (about 0.05 per frame), A shoots: an enemy is hit when it is within 0.15 rad of the view angle and nearer than the wall in that direction. Draw a crosshair and the HUD with rect/text after the 3D view.
 ` : ""}Style: ${STYLE[style]}
-Colors: start from the inspiration's own colors (the screenshot) and shift them toward this mood, so the game still looks like its inspiration.
+Colors: ${style === "retro_arcade" ? "use the original game's own colors, as exact as the 8 roles allow (e.g. Pac-Man: 0 black, 1 maze blue #2121de, 2 yellow #ffff00, then the ghosts red #ff0000, pink #ffb8ff, cyan #00ffff, orange #ffb852, 7 white; Space Invaders: black with white and green)" : "start from the inspiration's own colors (the screenshot) and shift them toward this mood, so the game still looks like its inspiration"}.
 Write plain JavaScript (no imports, DOM, timers, storage, network, async or while loops) that defines:
 function init() — resets ALL game state (called at start and after every game over)
 function update() — called 60 times per second: input, logic, then draw the whole frame${mode === "3d" ? " (view3d first)" : " starting with cls(0)"}.
-Never declare or assign variables with the console's names (${["P", "W", "C", "state", "game", "DIFF"].join(", ")} or any API function above such as spr, img, rect, text): use your own names (player, foes, shots…).
+Never declare or assign variables with the console's names (${["P", "W", "H", "C", "state", "game", "DIFF"].join(", ")} or any API function above such as spr, img, rect, text): use your own names (player, foes, shots…).
 Rules: one screen; no saves or menus (the console has the title screen, the difficulty choice and GAME OVER); difficulty rises with time; a run lasts 2-5 minutes; draw the score with text(). Use only the buttons the game needs.
 Lives: the player has 3 lives, like the arcade originals (unless the original has none, e.g. Pong plays to a score): show them in the HUD as small icons; when hit, lose one, a short pause with the player blinking, respawn safely; call over(score) when none are left.
 Speed (per frame, 60 fps): calm, playable on a phone. The player crosses the screen in about 4 s. On EASY enemies move at about 70% of the player's speed and attack rarely, NORMAL about 90%, HARD about 105%.
 Simple shapes, under ${mode === "3d" ? 200 : 220} lines, no comments, readable: one statement per line, never minified. Use ONE coordinate system consistently (if the world is a tile grid, convert to pixels only when drawing) and make sure the player is on screen from the first frame.
 Stay true to the inspiration's spirit: keep its core mechanic, perspective, setting and kind of enemies (a DOOM-like stays a demon shooter; never turn it into a different classic such as Pac-Man). Keep its iconic visual details too, mapped onto the palette — e.g. Pac-Man's four ghosts each in their own color (red, pink, cyan, orange) that turn blue when frightened, with eyes looking where they move, and Pac-Man's chomping mouth.
-Recreate the original's signature layout as closely as the screen allows — e.g. Pac-Man's maze (write it as an array of strings, one per row: the classic symmetric layout, about 28 columns, ghost house in the middle, side tunnels, a power pellet near each corner, dots in every corridor).
+Recreate the original's signature layout as closely as the screen allows — e.g. Pac-Man's maze with maze(): the classic symmetric 28x31 layout (ts 8 from y0 24 on a 224x288 screen; scale ts to the screen), ghost house with a '-' door in the middle, side tunnels, a power pellet near each corner, dots in every corridor; check every row has the same length.
 If the player gives an idea, build the game around it as long as it fits a one-screen arcade game.
 Return JSON: title (short and original, not the inspiration's name), howTo (one short sentence in language "${language}" naming the controls: the pad and the button labels), buttons ({ a, b, c, d }: what each button does as ONE short uppercase word in language "${language}", max 7 letters, e.g. DISPARA / SALTA; "" for every button the game doesn't use. Use as many as the original needs, filled in order (A is the main action): Pac-Man none (a, b, c, d all ""; , the console then shows a START button), Galaga or Rally-X one (FIRE / SMOKE), a fighting game up to four), axes ("x" if the player only moves left/right, like Space Invaders or Galaga, else "xy"), palette (8 hex colors in the roles above), code.`;
 // Claude has no strict schema here: the same JSON, asked for in words.
@@ -405,8 +452,8 @@ async function withFallback(chain: Level[], run: (w: ReturnType<typeof writer>) 
 }
 
 // Names the game must not redeclare or overwrite (the console's API and its own state).
-const API_NAMES = ["cls", "rect", "rectb", "circ", "line", "text", "btn", "btnp", "rnd", "over", "spr", "grad", "img", "bg", "sfx", "tone", "view3d", "sprite3d", "wall"];
-const CONSOLE_GLOBALS = ["P", "W", "C", "HALF", "UI", "held", "prev", "state", "game", "DIFF"];
+const API_NAMES = ["cls", "rect", "rectb", "circ", "line", "text", "btn", "btnp", "rnd", "over", "spr", "grad", "img", "bg", "sfx", "tone", "view3d", "sprite3d", "wall", "maze"];
+const CONSOLE_GLOBALS = ["P", "W", "H", "C", "HALF", "UI", "held", "prev", "state", "game", "DIFF"];
 
 // Parse only (new Function compiles, it doesn't run the code), the two required functions, no
 // clash with the console's names, not minified.
@@ -462,13 +509,18 @@ const out = (row: any) => ({
   creatorName: row.creator_name, res: row.res, axes: row.axes, level: levelOf(row.model), art: row.art ? { bg: row.art.bg, sheet: row.art.sheet } : null,
 });
 
-const specOf = (row: any, language: string, v2: boolean): Spec => ({
-  language,
-  gfx: !v2 ? "plain" : row.art ? "art" : "code",
-  res: Number.isInteger(row.res) && row.res >= 128 && row.res <= 512 ? row.res : 160,
-  mode: row.mode === "3d" ? "3d" : "2d",
-  style: styleId(row.style),
-});
+const specOf = (row: any, language: string, v2: boolean): Spec => {
+  const res = Number.isInteger(row.res) && row.res >= 128 && row.res <= 512 ? row.res : 160;
+  const screen = screenOfCode(row.code);
+  return {
+    language,
+    gfx: !v2 ? "plain" : row.art ? "art" : "code",
+    res: screen ? screen[0] : res,
+    h: screen ? screen[1] : res,
+    mode: row.mode === "3d" ? "3d" : "2d",
+    style: styleId(row.style),
+  };
+};
 
 // SSE: model progress while it writes, then the stored game.
 function streamGame(
@@ -543,7 +595,7 @@ Deno.serve(async (req: Request) => {
           role: "user",
           content: `A player wants a tiny one-screen arcade game inspired by "${String(q.inspiredBy).slice(0, 80)}" (${Array.isArray(q.genres) ? q.genres.slice(0, 4).join(", ") : ""}). ${String(q.description ?? "").replace(/\s+/g, " ").slice(0, 300)}${q.query ? `\nWhat they searched: "${String(q.query).slice(0, 120)}"` : ""}
 Before building it, ask them 1 to 3 short questions, like a game designer would, in language "${language}". Only ask what really changes the game.
-The first question is always which version to make; its first option is the faithful classic, e.g. "${String(q.inspiredBy).slice(0, 40)} 2D clásico" (in the player's language)${can3d ? "; a first-person 3D version (mode 3d) may be another option" : ""}. Other questions may offer a twist (setting, character, a fun rule), specific to this game.
+The first question is always which version to make; its first option is the faithful classic, e.g. "${String(q.inspiredBy).slice(0, 40)} 2D clásico" (in the player's language)${can3d ? "; a first-person 3D version (mode 3d) may be another option" : ""}. Other questions may offer a twist (setting, character, a fun rule), specific to this game. Every option says concretely what the player gets: a twist names exactly what changes (e.g. "The ghosts are cats; catnip pellets make them run away"), never a vague "with a twist" or "a new idea".
 Each question: header (max 12 characters), question (one short sentence), 2 to 4 options. The FIRST option of every question is the one you recommend (the most faithful or most fun) — don't write "recommended" in it.
 Each option: label (max 28 characters), description (max 70 characters, what the player gets), mode ("2d" unless it is the 3D version), style (one of: ${styles.join(", ") || "none"} — the look that fits that option, or ""), idea (one sentence in English telling the game writer what to build for this option; "" for the faithful classic).
 Never ask about difficulty, lives or controls: the console already has them.`,
@@ -565,18 +617,19 @@ Never ask about difficulty, lives or controls: the console already has them.`,
       return json({ questions });
     }
 
-    // The client's smoke test threw at runtime → one fix of the stored game.
+    // The client's smoke test threw at runtime, or its playtest found the game can't be played or
+    // is silent → one fix of the stored game, by the next model up (the one that wrote it missed it).
     if (body?.repair?.id) {
       const row = await getRow(body.repair.id);
       if (!row) return json({ error: "Not found" }, 404);
       const spec = specOf(row, language, v2);
-      const current = { title: row.title, howTo: row.how_to, buttons: row.buttons, axes: row.axes, palette: row.palette, code: row.code };
-      const level = levelOf(row.model);
-      const { game: fixed } = await withFallback(chainFor(level, level === "sol"), async (w) =>
-        checked(await w.ask(fixRequest(current, String(body.repair.error ?? "").slice(0, 300)), spec), w, spec, () => {}));
+      const current = { title: row.title, howTo: row.how_to, buttons: row.buttons, axes: row.axes, palette: row.palette, code: bareCode(row.code) };
+      const level = REPAIR_UP[levelOf(row.model)];
+      const { game: fixed, model } = await withFallback(chainFor(level, level === "sol"), async (w) =>
+        checked(await w.ask(fixRequest(current, String(body.repair.error ?? "").slice(0, 800)), spec), w, spec, () => {}));
       const [updated] = await db(`arcade_games?id=eq.${row.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ code: fixed.code, palette: fixed.palette, buttons: buttonLabels(fixed.buttons), axes: fixed.axes === "x" ? "x" : "xy" }),
+        body: JSON.stringify({ code: withScreen(fixed.code, spec), palette: fixed.palette, buttons: buttonLabels(fixed.buttons), axes: fixed.axes === "x" ? "x" : "xy", model }),
       });
       return json(out(updated));
     }
@@ -587,7 +640,7 @@ Never ask about difficulty, lives or controls: the console already has them.`,
       if (!row) return json({ error: "Not found" }, 404);
       const spec = specOf(row, language, v2);
       const feedback = String(body.improve.feedback ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-      const previous = { title: row.title, howTo: row.how_to, buttons: row.buttons, axes: row.axes, palette: row.palette, code: row.code, ...(row.art ? { art: row.art.plan } : {}) };
+      const previous = { title: row.title, howTo: row.how_to, buttons: row.buttons, axes: row.axes, palette: row.palette, code: bareCode(row.code), ...(row.art ? { art: row.art.plan } : {}) };
       const user = [{
         type: "input_text",
         text: `Inspiration: ${row.inspired_by}.${row.idea ? ` Player's idea: ${row.idea}.` : ""}
@@ -599,7 +652,7 @@ ${JSON.stringify(previous)}`,
         method: "POST",
         body: JSON.stringify({
           title: game.title.slice(0, 60), inspired_by: row.inspired_by, how_to: game.howTo.slice(0, 200),
-          palette: game.palette, code: game.code, model, mode: spec.mode, style: spec.style, idea: row.idea,
+          palette: game.palette, code: withScreen(game.code, spec), model, mode: spec.mode, style: spec.style, idea: row.idea,
           buttons: buttonLabels(game.buttons), parent_id: row.id, genres: row.genres ?? [], res: spec.res, ...creator,
           axes: game.axes === "x" ? "x" : "xy", art: row.art ?? null,
         }),
@@ -612,7 +665,7 @@ ${JSON.stringify(previous)}`,
     const description = String(body?.description ?? "").replace(/\s+/g, " ").slice(0, 600);
     const mode = body?.mode === "3d" ? "3d" : "2d", style = styleId(body?.style);
     const idea0 = String(body?.idea ?? "").replace(/\s+/g, " ").trim().slice(0, 400);
-    const [gfx, level, paid] = await Promise.all([
+    const [gfx, level, paid, screen] = await Promise.all([
       !v2 ? Promise.resolve<Gfx>("plain") : gfxFor({
         inspiredBy, mode, style, genres,
         year: String(body?.year ?? "").slice(0, 4),
@@ -620,8 +673,11 @@ ${JSON.stringify(previous)}`,
       }),
       levelFor({ inspiredBy, genres, description, idea: idea0, mode }, asked),
       isPaid(creator?.creator_id ?? null),
+      v2 && mode === "2d" ? screenFor({ inspiredBy, year: String(body?.year ?? "").slice(0, 4), platforms: Array.isArray(body?.platforms) ? body.platforms.slice(0, 6).join(", ") : "" }) : Promise.resolve(null),
     ]);
-    const spec: Spec = { language, mode, style, gfx, res: gfx === "art" ? ART_RES : resFor(style, mode) };
+    // Painted art and 3D stay square; 2D code games take the original's screen.
+    const [res, h] = gfx === "art" ? [ART_RES, ART_RES] : gfx === "code" && screen ? screen : [resFor(style, mode), resFor(style, mode)];
+    const spec: Spec = { language, mode, style, gfx, res, h };
     const idea = idea0;
 
     const user: unknown[] = [{
@@ -636,7 +692,7 @@ ${JSON.stringify(previous)}`,
       method: "POST",
       body: JSON.stringify({
         title: game.title.slice(0, 60), inspired_by: inspiredBy, how_to: game.howTo.slice(0, 200),
-        palette: game.palette, code: game.code, model, mode: spec.mode, style: spec.style, idea: idea || null,
+        palette: game.palette, code: withScreen(game.code, spec), model, mode: spec.mode, style: spec.style, idea: idea || null,
         buttons: buttonLabels(game.buttons),
         axes: game.axes === "x" ? "x" : "xy",
         res: spec.res,

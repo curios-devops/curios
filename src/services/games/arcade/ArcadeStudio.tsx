@@ -16,6 +16,7 @@ import {
   type ArcadeGame, type ArcadeMode, type ArcadeOption, type ArcadeQuestion, type BuildEvent,
 } from './arcadeService.ts';
 import { relevantCategories, type CategoryId } from './arcadeStyles.ts';
+import { PLAYTEST_PROBLEMS, type PlaytestProblem } from './arcadeRuntime.ts';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -50,15 +51,14 @@ export default function ArcadeStudio({ info, query, onClose }: { info: GameInfo;
   const [other, setOther] = useState('');
   useEffect(() => {
     let live = true;
-    // Fixed question when Luna can't answer: which version, the classic first.
+    // Fixed question when Luna can't answer: which version, the classic first (3D when it fits).
+    // No vague "with a twist" option: the player can type their own.
     const fixed = (): ArcadeQuestion[] => [{
       header: t('arcadeHVersion'),
       question: t('arcadeQVersion'),
       options: [
         { label: `${info.name} 2D`, description: t('arcadeOptClassic'), mode: '2d', style: '', idea: '' },
-        can3d
-          ? { label: `${info.name} 3D`, description: t('arcade3D'), mode: '3d', style: '', idea: '' }
-          : { label: t('arcadeOptTwist'), description: t('arcadeOptTwistDesc'), mode: '2d', style: '', idea: 'Add a surprising, fun twist of your own to the original.' },
+        ...(can3d ? [{ label: `${info.name} 3D`, description: t('arcade3D'), mode: '3d' as const, style: '', idea: '' }] : []),
       ],
     }];
     fetchArcadeQuestions({ inspiredBy: info.name, genres: info.genres, description: info.description, query: prefill, can3d, styles }, currentLanguage.code)
@@ -152,17 +152,28 @@ export default function ArcadeStudio({ info, query, onClose }: { info: GameInfo;
     return run(() => improveArcadeGame(game.id, text, stronger, currentLanguage.code, onBuildEvent), () => setModel(stronger));
   };
 
-  // The console's smoke test threw → one free fix of the same game, then give up.
-  const onGameError = useCallback((message: string) => {
-    if (!game || repairedRef.current) { setPhase('error'); return; }
+  // The console's smoke test threw, or its playtest found the game can't be played or is silent
+  // → one free fix of the same game by the next model up, then give up.
+  const fix = useCallback((message: string) => {
+    if (!game) return;
     repairedRef.current = true;
     setFixing(true);
     setPct(95);
     setPhase('build');
     repairArcadeGame(game.id, message, model, currentLanguage.code)
-      .then((fixed) => { setGame(fixed); setPhase('play'); })
+      .then((fixed) => { setGame(fixed); if (fixed.level) setModel(fixed.level); setPhase('play'); })
       .catch(() => setPhase('error'));
   }, [game, model, currentLanguage.code]);
+  const onGameError = useCallback((message: string) => {
+    if (!game || repairedRef.current) setPhase('error');
+    else fix(message);
+  }, [game, fix]);
+  // After the fix a silent game is still played; one the controls can't move is not.
+  const onProblems = useCallback((problems: PlaytestProblem[]) => {
+    if (!repairedRef.current) { fix(problems.map((p) => PLAYTEST_PROBLEMS[p]).join(' ')); return true; }
+    if (problems.includes('input')) { setPhase('error'); return true; }
+    return false;
+  }, [fix]);
 
   // Remake = "what should we improve?" (needs a game; after a failed build, start over).
   const remake = () => {
@@ -174,7 +185,7 @@ export default function ArcadeStudio({ info, query, onClose }: { info: GameInfo;
   const FIXES = [t('arcadeFixFaithful'), t('arcadeFixHarder'), t('arcadeFixEasier'), t('arcadeFixGraphics'), t('arcadeFixControls')];
 
   if (phase === 'play' || (phase === 'error' && game)) {
-    return <ArcadeScreen game={game} failed={phase === 'error'} onClose={onClose} onError={onGameError} onRemake={remake} />;
+    return <ArcadeScreen game={game} failed={phase === 'error'} onClose={onClose} onError={onGameError} onProblems={onProblems} onRemake={remake} />;
   }
 
   const stepMessage = painting ? t('arcadeStepPainting')

@@ -32,8 +32,99 @@ export function scriptSafe(code: string): string {
   return code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 }
 
+/** Tile mazes for the console (Pac-Man, Bomberman, Dig Dug…): grid movement written once and
+ *  tested, so the model never writes its own grid collision (the first AI Pac-Man drew the maze
+ *  16 px lower than it collided, started inside a wall and never moved). Exported for tests. */
+export const MAZE_JS = String.raw`
+// rows = array of strings, one char per tile of ts px, drawn from (x0, y0). '#' (or the chars in
+// solid) blocks; '-' is a door only actors with door: true pass. Actors go tile to tile: they turn
+// only on a tile's center, stop at walls, reverse at once and wrap through side tunnels (an open
+// first/last column). Directions are the pad's: 0 LEFT 1 RIGHT 2 UP 3 DOWN.
+var MDX = [-1, 1, 0, 0], MDY = [0, 0, -1, 1];
+function maze(rows, ts, x0, y0, solid){
+  var m = { g: rows.map(function(r){ return String(r).split(''); }), ts: ts, x0: x0 || 0, y0: y0 || 0, solid: solid || '#', v: 0 };
+  m.cols = Math.max.apply(null, rows.map(function(r){ return String(r).length; })); m.rows = rows.length;
+  function wrap(c){ return ((c % m.cols) + m.cols) % m.cols; }
+  m.at = function(c, r){ return r < 0 || r >= m.rows ? m.solid[0] : m.g[r][wrap(c)] || ' '; };
+  m.set = function(c, r, ch){ if (!m.g[r]) return; var old = m.g[r][wrap(c)]; m.g[r][wrap(c)] = ch; if (m.solid.indexOf(old) >= 0 || m.solid.indexOf(ch) >= 0) m.v++; };
+  m.wall = function(c, r, door){ var ch = m.at(c, r); return m.solid.indexOf(ch) >= 0 || (ch === '-' && !door); };
+  m.x = function(c){ return m.x0 + c*ts + ts/2; };
+  m.y = function(r){ return m.y0 + r*ts + ts/2; };
+  m.tile = function(a){ return [wrap(Math.floor((a.x - m.x0)/ts)), Math.floor((a.y - m.y0)/ts)]; };
+  m.actor = function(c, r, speed){ return { x: m.x(c), y: m.y(r), c: c, r: r, dir: -1, want: -1, speed: speed || 1, door: false }; };
+  m.can = function(a, d){ return d >= 0 && d < 4 && !m.wall(a.c + MDX[d], a.r + MDY[d], a.door); };
+  // (a.c, a.r) is the tile the actor is heading to (or standing on). Blocked, it keeps facing its
+  // way (dir), so the ghost AI still knows where it came from.
+  m.step = function(a){
+    if (a.dir >= 0 && a.want === (a.dir ^ 1) && (a.x !== m.x(a.c) || a.y !== m.y(a.r))) { a.c -= MDX[a.dir]; a.r -= MDY[a.dir]; a.dir = a.want; }
+    var left = a.speed;
+    for (var n = 0; n < 8 && left > 0; n++) {
+      var tx = m.x(a.c), ty = m.y(a.r), d = Math.abs(tx - a.x) + Math.abs(ty - a.y);
+      if (d > left) { a.x += Math.sign(tx - a.x)*left; a.y += Math.sign(ty - a.y)*left; return; }
+      a.x = tx; a.y = ty; left -= d;
+      if (a.c < 0 || a.c >= m.cols) { a.c = wrap(a.c); a.x = m.x(a.c); }
+      if (m.can(a, a.want)) a.dir = a.want;
+      if (!m.can(a, a.dir)) return;
+      a.c += MDX[a.dir]; a.r += MDY[a.dir];
+    }
+  };
+  // Ghost AI: at the next crossing take the open way (never straight back) nearest the target tile.
+  m.toward = function(a, tc, tr){
+    var best = -1, bd = 1e9;
+    for (var d = 0; d < 4; d++) {
+      if ((a.dir >= 0 && d === (a.dir ^ 1)) || m.wall(a.c + MDX[d], a.r + MDY[d], a.door)) continue;
+      var dx = a.c + MDX[d] - tc, dy = a.r + MDY[d] - tr;
+      if (dx*dx + dy*dy < bd) { bd = dx*dx + dy*dy; best = d; }
+    }
+    a.want = best >= 0 ? best : a.dir >= 0 ? a.dir ^ 1 : -1;
+  };
+  // Walls as outlines (like the arcade mazes), drawn once into a cache until a wall tile changes;
+  // dots, blinking power pellets and the door every frame.
+  m.draw = function(wc, dc, doorc){
+    var key = m.v + ':' + wc;
+    if (m.key !== key) { m.key = key; m.cv = m.cv || document.createElement('canvas'); m.cv.width = W; m.cv.height = H; var keep = C; C = m.cv.getContext('2d'); outline(m, wc); C = keep; }
+    C.drawImage(m.cv, 0, 0);
+    var s = Math.max(2, ts/4|0);
+    for (var r = 0; r < m.rows; r++) for (var c = 0; c < m.cols; c++) {
+      var ch = m.g[r][c], x = m.x0 + c*ts, y = m.y0 + r*ts;
+      if (ch === '.') rect(x + (ts - s)/2, y + (ts - s)/2, s, s, dc);
+      else if (ch === 'o' && (t >> 3) % 2 === 0) circ(x + ts/2, y + ts/2, ts*0.42, dc);
+      else if (ch === '-') rect(x, y + ts/2 - 1, ts, 2, doorc === undefined ? dc : doorc);
+    }
+  };
+  return m;
+}
+function outline(m, wc){
+  var k = m.ts, i = Math.max(1, k/4|0);
+  function solid(c, r){ if (c < 0 || c >= m.cols || r < 0 || r >= m.rows) return true; var h = m.g[r][c] || ' '; return m.solid.indexOf(h) >= 0 || h === '-'; }
+  for (var r = 0; r < m.rows; r++) for (var c = 0; c < m.cols; c++) {
+    if (m.solid.indexOf(m.g[r][c]) < 0) continue;
+    var x = m.x0 + c*k, y = m.y0 + r*k, L = !solid(c-1, r), R = !solid(c+1, r), U = !solid(c, r-1), D = !solid(c, r+1);
+    var y0 = U ? y + i : y, y1 = D ? y + k - 1 - i : y + k - 1, x0 = L ? x + i : x, x1 = R ? x + k - 1 - i : x + k - 1;
+    if (L) rect(x + i, y0, 1, y1 - y0 + 1, wc);
+    if (R) rect(x + k - 1 - i, y0, 1, y1 - y0 + 1, wc);
+    if (U) rect(x0, y + i, x1 - x0 + 1, 1, wc);
+    if (D) rect(x0, y + k - 1 - i, x1 - x0 + 1, 1, wc);
+    // Inner corners: both sides are wall but the diagonal is open.
+    if (!L && !U && !solid(c-1, r-1)) { rect(x + i, y, 1, i, wc); rect(x, y + i, i + 1, 1, wc); }
+    if (!R && !U && !solid(c+1, r-1)) { rect(x + k - 1 - i, y, 1, i, wc); rect(x + k - 1 - i, y + i, i + 1, 1, wc); }
+    if (!L && !D && !solid(c-1, r+1)) { rect(x + i, y + k - i, 1, i, wc); rect(x, y + k - 1 - i, i + 1, 1, wc); }
+    if (!R && !D && !solid(c+1, r+1)) { rect(x + k - 1 - i, y + k - i, 1, i, wc); rect(x + k - 1 - i, y + k - 1 - i, i + 1, 1, wc); }
+  }
+}
+`;
+
+/** What the playtest found, sent to the model that fixes the game (English, like its prompt).
+ *  "input" = the game can't be played; "sound" = it can, silently. */
+export const PLAYTEST_PROBLEMS = {
+  input: "Playtest: holding each direction of the pad (and each button) for 4 seconds changes nothing on screen, so the player can't move or act. Check the player starts inside a corridor (not in a wall), that collisions and drawing use the same coordinates, and that the input is read every frame. For a maze or tile grid use the console's maze() helper.",
+  sound: "Playtest: no sound in 10 seconds of play. Call sfx() with one of its names ('shoot','laser','hit','explode','coin','blip','jump','power','hurt','step','win') or tone() on every important event.",
+};
+export type PlaytestProblem = keyof typeof PLAYTEST_PROBLEMS;
+
 const RUNTIME = String.raw`
-var W = __RES__, HALF = W/2, UI = W/160, P = __PALETTE__, LABELS = __LABELS__, OPTS = __OPTS__, C = document.getElementById('c').getContext('2d');
+// W x H: square, or the original game's own screen (e.g. Pac-Man's 224 x 288).
+var W = __RES__, H = __H__, HALF = W/2, UI = Math.min(W, H)/160, P = __PALETTE__, LABELS = __LABELS__, OPTS = __OPTS__, C = document.getElementById('c').getContext('2d');
 C.imageSmoothingEnabled = false;
 var held = [0,0,0,0,0,0,0,0], prev = [0,0,0,0,0,0,0,0], t = 0, state = 'title', score = 0, overAt = 0, game = null;
 // Difficulty, picked with left/right on the title screen when the game reads it: 0 EASY (default), 1 NORMAL, 2 HARD.
@@ -41,7 +132,7 @@ var DIFF = 0, DNAME = ['EASY', 'NORMAL', 'HARD'];
 // A game with no buttons (Pac-Man) gets a START button in A's place, hidden while playing.
 var NOBTN = !LABELS.a, START = LABELS.a || 'START';
 function col(c){ var n = P.length; return P[(((c|0)%n)+n)%n]; }
-function cls(c){ C.fillStyle = col(c||0); C.fillRect(0,0,W,W); }
+function cls(c){ C.fillStyle = col(c||0); C.fillRect(0,0,W,H); }
 function rect(x,y,w,h,c){ C.fillStyle = col(c); C.fillRect(x|0,y|0,w|0,h|0); }
 function rectb(x,y,w,h,c){ C.strokeStyle = col(c); C.lineWidth = 1; C.strokeRect((x|0)+.5,(y|0)+.5,(w|0)-1,(h|0)-1); }
 function circ(x,y,r,c){ C.fillStyle = col(c); C.beginPath(); C.arc(x,y,Math.max(0,r),0,7); C.fill(); }
@@ -49,12 +140,12 @@ function line(a,b,x,y,c){ C.strokeStyle = col(c); C.lineWidth = 1; C.beginPath()
 // 8-bit sound: a few synthesized effects and a tone() for melodies. Silent during the smoke
 // test and at volume 0; the AudioContext starts on the first touch / key (browser rule).
 // Volume: 0 off … 3 full, set with the console's speaker button.
-var AC = null, VOL = [0, 1, 2, 3].indexOf(OPTS.volume) >= 0 ? OPTS.volume : 3, GAIN = [0, .3, .6, 1], QUIET = true, LAST = {}, NOISE = null;
+var AC = null, VOL = [0, 1, 2, 3].indexOf(OPTS.volume) >= 0 ? OPTS.volume : 3, GAIN = [0, .3, .6, 1], QUIET = true, LAST = {}, NOISE = null, SOUNDS = 0;
 function audio(){ if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); }
 addEventListener('pointerdown', audio, true); addEventListener('keydown', audio, true);
 function live(){ return !QUIET && VOL > 0 && AC && AC.state === 'running'; }
 function tone(f, ms, wave, vol, f2){
-  if (!live()) return;
+  SOUNDS++; if (!live()) return;
   var t0 = AC.currentTime, d = Math.max(.02, (ms || 100)/1000), o = AC.createOscillator(), g = AC.createGain();
   o.type = wave || 'square'; o.frequency.setValueAtTime(Math.max(20, f), t0);
   if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + d);
@@ -62,7 +153,7 @@ function tone(f, ms, wave, vol, f2){
   o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + d + .02);
 }
 function noise(ms, vol, from, to){
-  if (!live()) return;
+  SOUNDS++; if (!live()) return;
   if (!NOISE) { NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); var ch = NOISE.getChannelData(0); for (var i = 0; i < ch.length; i++) ch[i] = Math.random()*2 - 1; }
   var t0 = AC.currentTime, d = ms/1000, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
   s.buffer = NOISE; f.type = 'lowpass'; f.frequency.setValueAtTime(from, t0); f.frequency.exponentialRampToValueAtTime(to, t0 + d);
@@ -166,7 +257,7 @@ function grad(x,y,w,h,cols){
   }
   C.drawImage(c, x|0, y|0);
 }
-
+${MAZE_JS}
 // AI-painted art (when the game has it): a background and a 3x3 sheet of sprites on magenta,
 // cut out once loaded. Until then (and in the smoke test) img() draws a plain box.
 var SLOTS = ['hero','hero2','enemy','enemy2','boss','item','shot','tile','decor'], ART = { bg: null, spr: {} };
@@ -219,12 +310,13 @@ function btnp(i){ return !!held[i] && !prev[i]; }
 function rnd(n){ return Math.random()*(n===undefined?1:n); }
 function over(s){ if (state === 'play' || state === 'smoke') { score = Math.max(0, Math.floor(+s||0)); state = state === 'smoke' ? 'smoke-over' : 'over'; } }
 function post(m){ parent.postMessage(Object.assign({ arcade: true }, m), '*'); }
-function fail(e){ state = 'error'; post({ type: 'error', message: String(e && e.message || e).slice(0, 300) }); cls(0); center('ERROR', HALF - 4*UI, 3, 2); }
+function fail(e){ state = 'error'; post({ type: 'error', message: String(e && e.message || e).slice(0, 300) }); cls(0); center('ERROR', H/2 - 4*UI, 3, 2); }
 // The console's own screens (PRESS A, GAME OVER) scale with the resolution.
 function center(s,y,c,k){ k = Math.max(1, Math.round((k||1)*UI)); text(s, HALF - textw(s,k)/2, y, c, k); }
-function box(lines){ var u = UI; rect(16*u,50*u,128*u,60*u,0); rectb(16*u,50*u,128*u,60*u,3); rectb(18*u,52*u,124*u,56*u,2); lines.forEach(function(l,i){ center(l, (58 + i*16)*u, 3, i === 0 ? 2 : 1); }); }
+function box(lines){ var u = UI, x = HALF - 64*u, y = H/2 - 30*u; rect(x,y,128*u,60*u,0); rectb(x,y,128*u,60*u,3); rectb(x+2*u,y+2*u,124*u,56*u,2); lines.forEach(function(l,i){ center(l, y + (8 + i*16)*u, 3, i === 0 ? 2 : 1); }); }
 
 // Smoke test: init + 600 frames with random input. Catches most runtime bugs before play.
+// Then the playtest: does the game answer the controls, and does it make any sound?
 function smoke(){
   game.init(); state = 'smoke';
   for (var f = 0; f < 600; f++) {
@@ -232,7 +324,33 @@ function smoke(){
     t = f; game.update(); prev = held.slice();
     if (state === 'smoke-over') { game.init(); state = 'smoke'; }
   }
+  var problems = playtest();
   held = [0,0,0,0,0,0,0,0]; prev = held.slice(); t = 0; state = 'title'; QUIET = false;
+  return problems;
+}
+// The same start played from the same random seed, once idle and once pressing one control
+// (released briefly every 24 frames, for games that only read a fresh press); if no control
+// ever changes the screen after 4 s, the player can't play.
+function replay(input){
+  var R = Math.random, s = 7;
+  Math.random = function(){ s = (s*1664525 + 1013904223) >>> 0; return s/4294967296; };
+  try {
+    game.init(); state = 'smoke';
+    for (var f = 0; f < 240 && state === 'smoke'; f++) {
+      held = [0,0,0,0,0,0,0,0]; if (input >= 0 && f % 24 < 20) held[input] = 1;
+      t = f; game.update(); prev = held.slice();
+    }
+    return C.getImageData(0, 0, W, H).data;
+  } finally { Math.random = R; }
+}
+function playtest(){
+  var still = replay(-1), moved = false;
+  var inputs = (OPTS.axes === 'x' ? [0, 1] : [0, 1, 2, 3]).concat(NOBTN ? [] : ['a', 'b', 'c', 'd'].map(function(k, i){ return LABELS[k] ? 4 + i : -1; }).filter(function(i){ return i >= 0; }));
+  for (var n = 0; n < inputs.length && !moved; n++) {
+    var shot = replay(inputs[n]);
+    for (var j = 0; j < shot.length; j += 4) if (shot[j] !== still[j] || shot[j+1] !== still[j+1] || shot[j+2] !== still[j+2]) { moved = true; break; }
+  }
+  return (moved ? [] : ['input']).concat(SOUNDS ? [] : ['sound']);
 }
 
 function go(){ return btnp(4); }
@@ -464,6 +582,16 @@ export function safeRes(res: unknown): number {
   return typeof res === 'number' && Number.isInteger(res) && res >= 128 && res <= 512 && res % 16 === 0 ? res : 160;
 }
 
+/** The screen, W x H: the game's first line "// screen WxH" (2D games made at the original's own
+ *  size, 128-320 in steps of 8), else the square res. */
+export function screenOf(code: string, res: unknown): [number, number] {
+  const m = /^\/\/ screen (\d+)x(\d+)\n/.exec(code);
+  const ok = (n: number) => n >= 128 && n <= 320 && n % 8 === 0;
+  if (m && ok(+m[1]) && ok(+m[2])) return [+m[1], +m[2]];
+  const r = safeRes(res);
+  return [r, r];
+}
+
 /** AI-painted art: https image URLs only ({ bg, sheet }), else none. */
 export function safeArt(art: unknown): { bg?: string; sheet?: string } | null {
   const a = (art ?? {}) as { bg?: unknown; sheet?: unknown };
@@ -479,16 +607,16 @@ export function buildArcadeHtml(
   opts: { style?: ArcadeStyle; buttons?: unknown; res?: number; axes?: 'x' | 'xy'; controls?: ControlMode; volume?: number; art?: unknown; shape?: ButtonShape } = {},
 ): string {
   const pal = safePalette(palette);
-  const res = safeRes(opts.res);
+  const [res, h] = screenOf(code, opts.res);
   const style: ArcadeStyle = opts.style === 'cyberpunk' ? 'cyberpunk' : 'retro';
-  const runtime = RUNTIME.replace('__RES__', String(res)).replace('__PALETTE__', JSON.stringify(pal)).replace('__LABELS__', JSON.stringify(safeLabels(opts.buttons)))
+  const runtime = RUNTIME.replace('__RES__', String(res)).replace('__H__', String(h)).replace('__PALETTE__', JSON.stringify(pal)).replace('__LABELS__', JSON.stringify(safeLabels(opts.buttons)))
     .replace('__OPTS__', JSON.stringify({ axes: opts.axes === 'x' ? 'x' : 'xy', controls: safeControls(opts.controls), volume: opts.volume ?? 3, art: safeArt(opts.art), shape: SHAPES.includes(opts.shape as ButtonShape) ? opts.shape : 'round', diff: /\bDIFF\b/.test(code) }).replace(/</g, '\\u003c'));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
 :root{--p0:${pal[0]};--p1:${pal[1]};--p2:${pal[2]};--p3:${pal[3]}}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--p0);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #w{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
-#screen{position:relative;width:min(100vw,56vh);height:min(100vw,56vh)}
+#screen{position:relative;width:min(100vw,${(56 * res / h).toFixed(2)}vh);aspect-ratio:${res}/${h}}
 canvas{display:block;image-rendering:pixelated}
 #screen canvas{width:100%;height:100%}
 #pad{width:min(100vw,56vh);display:flex;justify-content:space-between;align-items:center;padding:0 22px;box-sizing:border-box}
@@ -534,7 +662,7 @@ body:not(.modern) .mb{display:none}
 body.modern #sw{border-radius:50%;box-sizing:border-box;width:32px;height:32px;padding:9px;left:-10px;top:-14px}
 body.modern #vol{border-radius:50%;box-sizing:border-box;width:32px;height:32px;padding:9px 7px;top:-46px}
 ${STYLE_CSS[style]}
-</style></head><body><div id="w"><div id="screen"><canvas id="c" width="${res}" height="${res}"></canvas>${style === 'cyberpunk' ? '<div id="scan"></div>' : ''}</div>
+</style></head><body><div id="w"><div id="screen"><canvas id="c" width="${res}" height="${h}"></canvas>${style === 'cyberpunk' ? '<div id="scan"></div>' : ''}</div>
 <div id="pad"><div id="left"><canvas id="sw" width="9" height="9"></canvas><div id="stick"><canvas id="base" width="24" height="24"></canvas><canvas id="knob" width="12" height="13"></canvas></div>
 <div id="dpad"><span class="sp"></span><canvas id="d2" data-d="2" width="14" height="15"></canvas><span class="sp"></span><canvas id="d0" data-d="0" width="14" height="15"></canvas><span class="sp"></span><canvas id="d1" data-d="1" width="14" height="15"></canvas><span class="sp"></span><canvas id="d3" data-d="3" width="14" height="15"></canvas><span class="sp"></span></div><div id="disc"><span class="k" id="k2"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></span><span class="k" id="k0"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span><span class="k" id="k1"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span><span class="k" id="k3"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><i></i></div></div>
 <div class="ab" id="ab"><canvas id="vol" width="11" height="9"></canvas><div class="bw" id="wD"><canvas class="btn" id="bD" data-b="7" width="16" height="18"></canvas><canvas class="lbl" id="lD"></canvas><div class="mb" id="mD" data-m="7"><span></span></div></div><div class="bw" id="wC"><canvas class="btn" id="bC" data-b="6" width="16" height="18"></canvas><canvas class="lbl" id="lC"></canvas><div class="mb" id="mC" data-m="6"><span></span></div></div><div class="bw" id="wB"><canvas class="btn" id="bB" data-b="5" width="16" height="18"></canvas><canvas class="lbl" id="lB"></canvas><div class="mb" id="mB" data-m="5"><span></span></div></div><div class="bw" id="wA"><canvas class="btn" id="bA" data-b="4" width="16" height="18"></canvas><canvas class="lbl" id="lA"></canvas><div class="mb" id="mA" data-m="4"><span></span></div></div></div></div></div>
@@ -545,7 +673,7 @@ try {
 ${scriptSafe(code)}
 ;return { init: init, update: update };
   })();
-  smoke(); post({ type: 'ready' }); requestAnimationFrame(loop);
+  post({ type: 'ready', problems: smoke() }); requestAnimationFrame(loop);
 } catch (e) { fail(e); }
 </script></body></html>`;
 }
