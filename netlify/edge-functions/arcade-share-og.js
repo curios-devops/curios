@@ -17,8 +17,8 @@ const esc = (text = '') =>
 
 export function buildPage(g, id) {
   const title = `${g.title || 'Arcade game'} · Curios Arcade`;
-  const what = g.inspired_by ? `A game inspired by ${g.inspired_by}, made with AI.` : 'A game made with AI.';
-  const full = [what, g.how_to].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  // how_to is in the creator's language: no fixed English sentence beside it, only the inspiration.
+  const full = [g.inspired_by ? `🕹️ ${g.inspired_by}.` : '🕹️', g.how_to].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const description = full.length > 200 ? `${full.slice(0, 197)}…` : full;
   const url = `${SITE}/arcade/${id}`;
   const image = (g.art && (g.art.shot || g.art.bg)) || FALLBACK_IMAGE;
