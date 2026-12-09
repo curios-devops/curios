@@ -10,16 +10,20 @@
 // 5 s, out → sign-up / Pro modal) and the daily talk time (guest 1 min, free 3, Pro or a pack 10;
 // server-enforced, see talkTime.ts) — when it runs out the presenter says so and closes.
 // 30 s idle → freeze the last frame and close.
+// It opens with a welcome (welcome.ts: the name, the hour, the weather where you are) said as soon
+// as it is on stage — in the language you spoke (Auto Detect), or after asking when you speak
+// another one than the chosen one (Auto Detect off) — and goes straight on to the answer. The
+// conversation then goes on by voice: the mic is open whenever the presenter isn't speaking
+// (useHandsFree); typing stays available.
 
 import { CREDIT_COSTS } from '../../../config/proCredits.ts';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Mic, Send, Loader2, Users, ThumbsUp, Volume2, RotateCcw, PersonStanding, UserRound, Captions } from 'lucide-react';
+import { Mic, MicOff, Send, Loader2, Users, ThumbsUp, Volume2, RotateCcw, PersonStanding, UserRound, Captions } from 'lucide-react';
 import TopBar from '../../../components/results/TopBar';
 import DynamicShareRow from '../../../components/share/DynamicShareRow';
 import SaveButton from '../../space/components/SaveButton';
 import { useSession } from '../../../hooks/useSession';
-import { useVoiceRecording } from '../../../hooks/useVoiceRecording';
 import { transcribeAudioWithFallback } from '../../stt/transcriptionService';
 import { formatTimeAgo } from '../../../utils/time';
 import { resolveBuyIntent } from '../../search/buyIntent';
@@ -37,7 +41,12 @@ import { speakAnswer } from '../speechAnswer';
 import { decideTurn, type TurnDecision } from '../../auto/modelTier';
 import { groundTurn } from '../grounding';
 import { trackMoment, type Moment } from '../personalTouch';
-import { answerLanguage, listenLanguage } from '../../stt/language';
+import { avatarLanguage, browserLanguage } from '../../stt/language';
+import { welcomeLine } from '../welcome';
+import { useHandsFree } from '../useHandsFree';
+import { peekLocalWeather } from '../../../utils/localWeather';
+import { getUserFirstName } from '../../../utils/userName';
+import { heardPage, spokenWords } from '../../music/listen/songRecognition';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import SongListener from '../../music/listen/SongListener';
 import { useProCredits } from '../../../providers/ProCreditsProvider.tsx';
@@ -124,13 +133,16 @@ export default function CharacterResults() {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const initialQuery = params.get('q') || '';
-  const openMic = params.get('mic') === '1';
   // Auto's listener, "speech" button: the presenter connects while listening goes on over it; the
   // first question is what's heard, and the listener stays until the answer is ready.
   const listenFirst = params.get('listen') === '1';
   const [listening, setListening] = useState(listenFirst);
   const heardRef = useRef<(q: string) => void>(() => {});
   const [firstHeard] = useState(() => (listenFirst ? new Promise<string>((resolve) => { heardRef.current = resolve; }) : null));
+  // Where the speaker is (the listener tells): the welcome waits for the end of the sentence; nobody
+  // talking once the presenter is live → the listener closes and the welcome asks what to talk about.
+  const [speech, setSpeech] = useState<'unknown' | 'silent' | 'talking' | 'done'>(listenFirst ? 'unknown' : 'silent');
+  const welcomedRef = useRef(false);
 
   const { requestProAccess, promptUpgrade, tier, loading: creditsLoading } = useProCredits();
   const { t } = useTranslation();
@@ -142,7 +154,23 @@ export default function CharacterResults() {
   const modelRef = useRef<Promise<string> | undefined>(undefined);
   const { session } = useSession();
   const { currentLanguage, autoDetect } = useLanguage();
-  const { isRecording, startRecording, stopRecording, error: micError } = useVoiceRecording();
+  const langRef = useRef({ autoDetect, app: currentLanguage?.code || browserLanguage() });
+  langRef.current = { autoDetect, app: currentLanguage?.code || browserLanguage() };
+  // Auto Detect off and another language spoken: asked once per spoken language.
+  const [langAsk, setLangAsk] = useState<{ spoken: string; chosen: string; resolve: (lang: string) => void } | null>(null);
+  const choicesRef = useRef(new Map<string, Promise<string>>());
+  const resolveLanguage = useCallback((spoken: string | null): Promise<string> => {
+    const { autoDetect: auto, app } = langRef.current;
+    const lang = avatarLanguage(auto, spoken, app);
+    if (lang !== 'ask') return Promise.resolve(lang);
+    const key = spoken!.split('-')[0].toLowerCase();
+    let chosen = choicesRef.current.get(key);
+    if (!chosen) {
+      chosen = new Promise<string>((resolve) => setLangAsk({ spoken: key, chosen: app, resolve }));
+      choicesRef.current.set(key, chosen);
+    }
+    return chosen;
+  }, []);
 
   // Explicit URL (?body=…&c=…) wins; otherwise the remembered choice.
   const urlBody = params.get('body') === 'half' ? 'half' : params.get('body') === 'full' ? 'full' : null;
@@ -159,6 +187,9 @@ export default function CharacterResults() {
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  // The open mic (on by default): the presenter listens whenever it isn't speaking.
+  const [handsFree, setHandsFree] = useState(true);
   const [showPicker, setShowPicker] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(MINUTE_SECONDS);
   // Today's talk time (from the server) and, once it's over, the plan whose message shows.
@@ -306,7 +337,7 @@ export default function CharacterResults() {
   useEffect(() => {
     if (!isLive) return;
     const id = setInterval(async () => {
-      if (thinking || speakingRef.current || isRecording) return;
+      if (thinking || speakingRef.current) return;
       if (Date.now() - lastActivityRef.current < IDLE_PAUSE_MS) return;
       if (!engineRef.current) return;
       setFrozenFrame(captureFrame());
@@ -314,7 +345,7 @@ export default function CharacterResults() {
       setStatus('paused');
     }, 3000);
     return () => clearInterval(id);
-  }, [isLive, thinking, isRecording, closeEngine]);
+  }, [isLive, thinking, closeEngine]);
 
   // Half body: read the live video's real size so the stage never distorts it.
   useEffect(() => {
@@ -341,29 +372,48 @@ export default function CharacterResults() {
   /** Start generating an answer — independent of the live connection. */
   // The moment (city, weather) is looked up once, as the conversation starts.
   const momentRef = useRef<Moment | null>(null);
-  const prepare = useCallback((q: string, who: Presenter, history: Turn[], decision: Promise<TurnDecision> = decideTurn(q)): Prepared => {
+  /** The welcome in `language` (welcome.ts), from what is known now; the first answer then skips
+   *  its own personal opening (the weather is said). */
+  const welcomeFor = useCallback((language: string, question: boolean) => {
+    const local = peekLocalWeather();
+    momentRef.current?.opening();
+    return welcomeLine({ hour: new Date().getHours(), weather: local?.weather ?? null, temp: local?.temp ?? null, city: local?.city ?? '', name: getUserFirstName(session?.user) }, language, question);
+  }, [session?.user]);
+
+  // welcome: the conversation's first answer opens with the welcome, in the answer's language.
+  const prepare = useCallback((q: string, who: Presenter, history: Turn[], decision: Promise<TurnDecision> = decideTurn(q), welcome = false): Prepared => {
     const model = modelRef.current;
-    // Half body speaks a short line while fresh research runs (full body's script goes out whole).
+    // Half body speaks a short line while fresh research runs (full body's script goes out whole);
+    // after a welcome ("let me see…") it doesn't.
     const queue = new SpeechQueue();
-    const sources = groundTurn(q, decision, who.body === 'half' ? () => queue.push(`${t('charLookingUp')} `) : undefined);
-    // Answer in the language the question was asked in; the first answer opens personally.
+    const sources = groundTurn(q, decision, who.body === 'half' && !welcome ? () => queue.push(`${t('charLookingUp')} `) : undefined);
+    // The answer's language: the spoken one (Auto Detect), or the chosen one unless the user agrees
+    // to switch (avatarLanguage).
+    const language = decision.then((d) => resolveLanguage(d.language));
+    // Said first, as soon as the language is known: before the answer's first words (the answer
+    // waits for its sources and the same language).
+    const hello = welcome ? language.then((l) => welcomeFor(l, true)) : null;
     const moment = (momentRef.current ??= trackMoment(session?.user));
     const opening = () => {
-      if (!history.length) return { first: true, text: moment.opening() };
+      if (!history.length) return welcome ? undefined : { first: true, text: moment.opening() };
       const late = moment.late();
       return late ? { first: false, text: late } : undefined;
     };
-    const context = { model, sources, language: decision.then((d) => answerLanguage(d.language, currentLanguage?.code)), opening };
-    if (who.body === 'full') return { kind: 'full', turn: prepareFullTurn(q, who.preset, history, productRef.current, context) };
+    const context = { model, sources, language, opening };
+    const withHello = async (speech: string) => (hello ? `${await hello} ${speech}` : speech);
+    if (who.body === 'full') {
+      return { kind: 'full', turn: prepareFullTurn(q, who.preset, history, productRef.current, context).then(async (r) => ({ ...r, turn: { ...r.turn, speech: await withHello(r.turn.speech) } })) };
+    }
     if (isNuance(who)) {
       // Researched here, told by the persona in its own words (English).
       const told = speakAnswer({ question: q, name: who.preset.name, history, locale: 'en', onSpeech: () => {}, ...context, language: Promise.resolve('en') });
       return { kind: 'nuance', question: q, answer: told };
     }
+    if (hello) void hello.then((line) => queue.push(`${line} `));
     const answer = speakAnswer({ question: q, name: who.preset.name, history, locale: locale(), onSpeech: (t) => queue.push(t), ...context })
-      .then((r) => { queue.end(); return r; });
+      .then(async (r) => { queue.end(); return { ...r, speech: await withHello(r.speech) }; });
     return { kind: 'half', queue, answer };
-  }, [t, session?.user, currentLanguage?.code]);
+  }, [t, session?.user, resolveLanguage, welcomeFor]);
 
   /** Hand a prepared answer to the live engine, then record the turn. */
   const deliver = useCallback(async (p: Prepared) => {
@@ -432,6 +482,10 @@ export default function CharacterResults() {
     setCaptionText('');
     stopCaptionTimer();
     speakingRef.current = false;
+    setSpeaking(false);
+    // The page's first conversation opens with the welcome (Nuance's persona greets in its own way).
+    const welcome = !welcomedRef.current && !isNuance(picked);
+    welcomedRef.current = true;
 
     // Parallel: the first answer starts as soon as the question is known (heard, when listening),
     // while the session connects. Its quick decision also rates the conversation model (free: no Astra).
@@ -454,7 +508,7 @@ export default function CharacterResults() {
       setThinking(true);
       const history = turnsRef.current;
       addUserTurn(q);
-      return prepare(q, who, history, decision);
+      return prepare(q, who, history, decision, welcome && !isNuance(who));
     });
 
     try {
@@ -465,6 +519,7 @@ export default function CharacterResults() {
         live.onServerEvent((e) => {
           if (e.type === 'response.render.started') {
             speakingRef.current = true;
+            setSpeaking(true);
             mark('vivix: render started (speaking)');
             // Approximate captions: reveal the known line at speaking pace.
             const startedAt = Date.now();
@@ -474,6 +529,7 @@ export default function CharacterResults() {
           }
           if (e.type === 'response.render.stopped') {
             speakingRef.current = false;
+            setSpeaking(false);
             stopCaptionTimer();
             setCaptionText(speechRef.current);
             touch();
@@ -492,12 +548,12 @@ export default function CharacterResults() {
             setTalkLeft(time.secondsLeft);
             const video = document.getElementById(ANAM_VIDEO_ID) as HTMLVideoElement;
             const live = await startNuanceSession(preset, video, time.secondsLeft, onStatus);
-            live.onSpeaking((s) => { speakingRef.current = s; if (!s) touch(); });
+            live.onSpeaking((s) => { speakingRef.current = s; setSpeaking(s); if (!s) touch(); });
             live.onSpokenText((chunk) => setCaptionText((t) => t + chunk));
             return { kind: 'nuance', live };
           }
           const live = await startAnamSession(preset, ANAM_VIDEO_ID, onStatus);
-          live.onSpeaking((s) => { speakingRef.current = s; if (!s) { touch(); maybeRecordLoop(); } });
+          live.onSpeaking((s) => { speakingRef.current = s; setSpeaking(s); if (!s) { touch(); maybeRecordLoop(); } });
           live.onSpokenText((chunk) => { if (chunk) setCaptionText((t) => t + chunk); });
           return { kind: 'half', live };
         };
@@ -533,7 +589,7 @@ export default function CharacterResults() {
       // for the one that took over.
       if (prepared && prepared.kind !== engine.kind) {
         const q = await firstText;
-        prepared = prepare(q, who, turnsRef.current.filter((_, i, all) => i < all.length - 1));
+        prepared = prepare(q, who, turnsRef.current.filter((_, i, all) => i < all.length - 1), undefined, welcome && !isNuance(who));
       }
       if (prepared) {
         if (prepared.kind === 'full') await prepared.turn.catch(() => null);
@@ -541,8 +597,20 @@ export default function CharacterResults() {
         await deliver(prepared).catch((e) => setStatusDetail(e instanceof Error ? e.message : 'Something went wrong'));
         setThinking(false);
         touch();
-      } else if (openMic) {
-        void startRecording();
+      } else if (welcome && engine.kind !== 'nuance') {
+        // No question (nobody spoke): the welcome asks what to talk about; the open mic then listens.
+        const hello = welcomeFor(langRef.current.app, false);
+        if (engine.kind === 'half') {
+          const q = new SpeechQueue();
+          engine.live.attachSpeech(q);
+          q.push(hello);
+          q.end();
+        } else {
+          speechRef.current = hello;
+          engine.live.send(buildScriptEvent({ speech: hello, actions: ['smiles warmly and waves hello'] }));
+        }
+        turnsRef.current = [...turnsRef.current, { role: 'character', text: hello }];
+        setTurns(turnsRef.current);
       }
     } catch (e) {
       if (e instanceof DailyLimitError) {
@@ -560,7 +628,7 @@ export default function CharacterResults() {
       setStatusDetail(e instanceof AllDownError ? t('charAllDown' as never) : `${who.preset.name} couldn't get on stage right now. Please try again in a moment.`);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deliver, maybeRecordLoop, openMic, prepare, requestProAccess, startRecording, currentLanguage?.code]);
+  }, [deliver, maybeRecordLoop, prepare, requestProAccess, welcomeFor, currentLanguage?.code]);
 
   // Start once credits are known (checking earlier reads an empty balance).
   useEffect(() => {
@@ -636,21 +704,28 @@ export default function CharacterResults() {
     else void ask(q);
   };
 
-  const handleMic = async () => {
+  // Nobody talking once the presenter is live: the listener steps aside (no question) and the
+  // welcome asks what to talk about.
+  useEffect(() => {
+    if (!isLive || !listening || speech !== 'silent') return;
+    heardRef.current('');
+    setListening(false);
+  }, [isLive, listening, speech]);
+
+  // The open mic: what's said (after a pause) is transcribed in any language and sent.
+  const hear = async (clip: Blob) => {
     touch();
-    unlockSound();
-    if (!isRecording) { await startRecording(); return; }
     setTranscribing(true);
     try {
-      const blob = await stopRecording();
-      if (blob) {
-        const text = await transcribeAudioWithFallback(blob, listenLanguage(autoDetect, currentLanguage?.code));
-        if (text.trim()) send(text);
-      }
+      const text = await transcribeAudioWithFallback(clip, 'auto').catch(() => '');
+      // Noise and sound tags ("(music)", Whisper's "Subtítulos…") aren't a question.
+      if (heardPage(null, text)) send(spokenWords(text));
     } finally {
       setTranscribing(false);
     }
   };
+  const openMic = handsFree && status === 'live' && !speaking && !thinking && !transcribing && !listening && !langAsk && !isNuance(presenter);
+  const mic = useHandsFree(openMic, (clip) => void hear(clip));
 
   const handleLike = async () => {
     if (!savedNode || !session?.user?.id) return;
@@ -923,13 +998,15 @@ export default function CharacterResults() {
             />
             {!isNuance(presenter) && <button
               type="button"
-              onClick={() => void handleMic()}
-              disabled={!canTalk || transcribing}
-              aria-label={isRecording ? 'Stop and send' : 'Speak'}
-              className={`p-2 rounded-full ${isRecording ? 'animate-pulse' : ''} disabled:opacity-50`}
-              style={isRecording ? { backgroundColor: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' } : { color: 'var(--ui-text-secondary)' }}
+              onClick={() => { unlockSound(); setHandsFree((on) => !on); }}
+              disabled={!canTalk}
+              aria-pressed={handsFree}
+              aria-label={t((handsFree ? 'charOpenMicOn' : 'charOpenMicOff') as never)}
+              title={t((handsFree ? 'charOpenMicOn' : 'charOpenMicOff') as never)}
+              className={`p-2 rounded-full ${mic.listening ? 'animate-pulse' : ''} disabled:opacity-50`}
+              style={mic.listening ? { backgroundColor: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' } : { color: handsFree ? 'var(--accent-primary)' : 'var(--ui-text-secondary)' }}
             >
-              {transcribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
+              {transcribing ? <Loader2 size={18} className="animate-spin" /> : handsFree ? <Mic size={18} /> : <MicOff size={18} />}
             </button>}
             <button
               type="submit"
@@ -942,7 +1019,7 @@ export default function CharacterResults() {
             </button>
           </form>
           {statusDetail && status !== 'error' && <p className="text-xs text-red-500">{statusDetail}</p>}
-          {micError && <p className="text-xs text-red-500">{micError}</p>}
+          {mic.error && <p className="text-xs text-red-500">{mic.error}</p>}
         </section>
       </main>
 
@@ -963,6 +1040,8 @@ export default function CharacterResults() {
       {listening && (
         <SongListener
           listenFor="speech"
+          compact={isLive}
+          onSpeech={setSpeech}
           onHeard={(q) => heardRef.current(q)}
           onClose={() => { heardRef.current(''); setListening(false); }}
         >
@@ -978,6 +1057,31 @@ export default function CharacterResults() {
             </button>
           )}
         </SongListener>
+      )}
+      {langAsk && (
+        // Auto Detect off, another language spoken: which one should the presenter answer in?
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/50">
+          <div className="w-full max-w-sm rounded-2xl p-5 shadow-lg" style={{ backgroundColor: 'var(--ui-bg-elevated)', color: 'var(--ui-text-primary)' }}>
+            {(() => {
+              const names = new Intl.DisplayNames([langRef.current.app], { type: 'language' });
+              const fill = (key: string) => t(key as never).replace('{spoken}', names.of(langAsk.spoken) ?? langAsk.spoken).replace('{chosen}', names.of(langAsk.chosen) ?? langAsk.chosen).replace('{name}', name);
+              const pick = (lang: string) => { langAsk.resolve(lang); setLangAsk(null); };
+              return (
+                <>
+                  <p className="text-base font-medium">{fill('charLanguageAsk')}</p>
+                  <div className="mt-4 flex gap-2 justify-end">
+                    <button type="button" onClick={() => pick(langAsk.spoken)} className="px-4 py-2 rounded-full text-sm font-medium border" style={{ borderColor: 'var(--ui-border-default)', color: 'var(--ui-text-primary)' }}>
+                      {fill('charLanguageNo')}
+                    </button>
+                    <button type="button" onClick={() => pick(langAsk.chosen)} className="px-4 py-2 rounded-full text-sm font-semibold" style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' }}>
+                      {fill('charLanguageYes')}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
       )}
     </div>
   );

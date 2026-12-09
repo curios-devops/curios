@@ -24,7 +24,7 @@ export interface ArcadeGame {
   /** 'x' = left/right only (arrow pad shows ◀ ▶). */
   axes?: 'x' | 'xy';
   /** AI-painted background and sprite sheet (16-bit era and newer); null = drawn by code. */
-  art?: { bg?: string | null; sheet?: string | null; shot?: string | null } | null;
+  art?: { bg?: string | null; sheet?: string | null; shot?: string | null; gif?: string | null } | null;
   votesUp?: number;
   votesDown?: number;
   /** The model level that wrote it (the server picks by difficulty; remakes go one up). */
@@ -165,21 +165,37 @@ export function repairArcadeGame(id: string, error: string, model: string, langu
 
 /** The playtest's screen, scaled up with crisp pixels to a 1200x630 card on the game's
  *  background color, becomes the picture of the game's shared link (stored once per game). */
-export async function saveArcadeShot(id: string, png: string, bg: string): Promise<void> {
-  if (!png.startsWith('data:image/png')) return;
-  const img = new Image();
-  img.src = png;
-  await img.decode();
-  const card = document.createElement('canvas');
-  card.width = 1200; card.height = 630;
-  const c = card.getContext('2d');
-  if (!c || !img.width || !img.height) return;
-  c.fillStyle = bg; c.fillRect(0, 0, 1200, 630);
-  c.imageSmoothingEnabled = false;
-  const k = Math.min(1200 / img.width, 630 / img.height);
-  const w = Math.round(img.width * k), h = Math.round(img.height * k);
-  c.drawImage(img, (1200 - w) >> 1, (630 - h) >> 1, w, h);
-  await supabase.functions.invoke('arcade-generate', { body: { shot: { id, image: card.toDataURL('image/jpeg', 0.85) } } });
+/** The shared link's pictures, from the first good playtest: the still (1200×630 JPEG, every
+ *  preview) and, from its frames, a short GIF (previews that animate; arcadeGif.ts). Only what the
+ *  game is missing is sent; a GIF too big to build is skipped (the still stays). */
+export async function saveArcadeShot(game: Pick<ArcadeGame, 'id' | 'art'>, png: string, bg: string, frames: ImageData[] = []): Promise<void> {
+  const body: { id: string; image?: string; gif?: string } = { id: game.id };
+  if (!game.art?.shot && png.startsWith('data:image/png')) {
+    const img = new Image();
+    img.src = png;
+    await img.decode();
+    const card = document.createElement('canvas');
+    card.width = 1200; card.height = 630;
+    const c = card.getContext('2d');
+    if (c && img.width && img.height) {
+      c.fillStyle = bg; c.fillRect(0, 0, 1200, 630);
+      c.imageSmoothingEnabled = false;
+      const k = Math.min(1200 / img.width, 630 / img.height);
+      const w = Math.round(img.width * k), h = Math.round(img.height * k);
+      c.drawImage(img, (1200 - w) >> 1, (630 - h) >> 1, w, h);
+      body.image = card.toDataURL('image/jpeg', 0.85);
+    }
+  }
+  if (!game.art?.gif && frames.length > 1) {
+    const { encodeGif } = await import('./arcadeGif.ts');
+    const bytes = encodeGif(frames);
+    if (bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      body.gif = `data:image/gif;base64,${btoa(bin)}`;
+    }
+  }
+  if (body.image || body.gif) await supabase.functions.invoke('arcade-generate', { body: { shot: body } });
 }
 
 export async function fetchArcadeGame(id: string): Promise<ArcadeGame | null> {

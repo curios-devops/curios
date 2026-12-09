@@ -47,9 +47,12 @@ describe('arcade console page', () => {
     expect(html).toMatch(/\['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'\]\.forEach\(function\(n\)\{ addEventListener\(n, audio, true\)/);
     expect(html).toContain("navigator.audioSession.type = 'playback'");
   });
-  // A shared link shows the game in play: the playtest's last screen goes to the parent.
-  it('sends the playtest screen with ready', () => {
-    expect(buildArcadeHtml('function init(){} function update(){}', DEFAULT_PALETTE)).toContain("post({ type: 'ready', problems: smoke(), shot: SHOT })");
+  // A shared link shows the game in play: the playtest's last screen and, for previews that play
+  // GIFs, frames of that same play (only when a control moved the game, so it isn't a still loop).
+  it('sends the playtest screen and its frames with ready', () => {
+    const html = buildArcadeHtml('function init(){} function update(){}', DEFAULT_PALETTE);
+    expect(html).toContain("post({ type: 'ready', problems: smoke(), shot: SHOT, frames: FRAMES })");
+    expect(html).toContain('if (moved >= 0) { FRAMES = []; try { replay(moved, function(f){ if (f % 8 === 7) FRAMES.push(C.getImageData(0, 0, W, H)); }); }');
   });
   // The palette is injected into the page as code: only plain hex colors may get through.
   it('only accepts four hex colors as palette', () => {

@@ -3,30 +3,28 @@
 // and, only if that missed, the whole 12 s clip. Meanwhile it says where it is, like Shazam:
 // listening → searching → expanding search → this is tough (last try) → no result. The mic's voice
 // processing is off: echo cancellation and noise suppression treat music as noise and wipe it out.
-// In Auto it listens for anything: when someone talks and pauses, the clip goes to song
-// recognition and speech-to-text at once and the first that recognizes something wins — a song
-// opens its page, words open the Character with them as the first line. Only a pause sends the
-// clip to speech-to-text (music or noise never pause, and transcribing them makes up words).
-// The dual screen (Auto and Music): our face in the middle (eyes that follow the pointer) and two
-// choices under it, Talk and Music. Auto starts with neither: as soon as the meter hears speech
-// (words dip between syllables, songs don't) Talk lights up and the Avatar gets ready — its page
-// code and its presenter's session token — so the answer comes sooner. Music mode starts on Music
-// and still offers Talk. Tapping Talk before anything was said opens the Avatar at once (it listens
-// there while the presenter connects); tapping it mid-sentence keeps listening here and drops the
-// song search. ('speech': the Avatar's own listener; the words go to onHeard.) When nothing is
-// heard it just closes.
+// In Auto it listens for anything, and it's a race: whichever the meter hears first decides.
+// Speech first (words dip between syllables, songs don't) → the Avatar opens at once and the
+// recording goes with it (handoff.ts): the sentence keeps recording there while the presenter
+// connects, nothing said is lost. Music first (sound held without pauses) → it narrows to the song
+// search. Two choices under the meter do the same by hand: Talk and Music. Music mode starts on
+// Music and still offers Talk. A pause with words the meter didn't take for speech still goes to
+// speech-to-text (and its words to the Avatar). ('speech': the Avatar's own listener — it picks up
+// a handed-off recording, transcribes in any language (the Avatar checks which), and the words go
+// to onHeard; compact once the presenter is on screen.) When nothing is heard it just closes.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { CircleAlert, MessageCircle, Music, X } from 'lucide-react';
-import CuriosLogo from '../../../components/common/CuriosLogo.tsx';
 import { useSession } from '../../../hooks/useSession.ts';
 import { prefetchPresenter } from '../../character/prefetchPresenter.ts';
 import { useTranslation } from '../../../hooks/useTranslation.ts';
 import { transcribeAudioWithFallback } from '../../stt/transcriptionService.ts';
 import { listenLanguage } from '../../stt/language.ts';
+import { handOff, takeHandoff } from './handoff.ts';
+import { pauseAfterSound } from './meter.ts';
 import { useLanguage } from '../../../contexts/LanguageContext.tsx';
-import { heardPage, LEVEL_MS, recognizeSong, songPage, speechLikely, spokenWords, TRY_AT_MS, type HeardSong, type Recognition } from './songRecognition.ts';
+import { heardPage, musicLikely, recognizeSong, songPage, speechLikely, spokenWords, TRY_AT_MS, type HeardSong, type Recognition } from './songRecognition.ts';
 
 type Stage = 'listening' | 'searching' | 'expanding' | 'tough' | 'found' | 'heard' | 'missed' | 'denied' | 'limit' | 'signin' | 'error';
 
@@ -41,6 +39,11 @@ interface Props {
   startWith?: 'music';
   /** 'speech': what was said (the listener stays, showing it, until the parent closes it). */
   onHeard?: (text: string) => void;
+  /** 'speech': where the speaker is — 'silent' (nothing heard in 1.5 s), 'talking' (sound heard, or a
+   *  handed-off sentence), 'done' (the sentence is over and goes to speech-to-text). */
+  onSpeech?: (state: 'silent' | 'talking' | 'done') => void;
+  /** 'speech': a small bar at the bottom instead of the full screen (the presenter is on screen). */
+  compact?: boolean;
   onClose: () => void;
   onNeedSignIn?: () => void;
   /** Shown under the listener (the Character's "enable sound" while it listens over the presenter). */
@@ -49,37 +52,23 @@ interface Props {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** paused: resolves once there was sound and then a quiet second (someone finished talking; music
- *  rarely pauses). heardAny: whether the meter ever read sound — a meter that reads none can't be trusted. */
-function pauseAfterSound(stream: MediaStream, isOver: () => boolean, onLevel?: (rms: number) => void): { paused: Promise<void>; heardAny: () => boolean } {
-  let heard = false;
-  const paused = new Promise<void>((resolve) => {
-    const ctx = new AudioContext();
-    void ctx.resume(); // it can start suspended (no tap counted yet) and would read silence forever
-    const analyser = ctx.createAnalyser();
-    ctx.createMediaStreamSource(stream).connect(analyser);
-    // Chrome may not pull a mic source that leads nowhere (the analyser then reads silence): end it
-    // at the speakers, muted.
-    const mute = ctx.createGain();
-    mute.gain.value = 0;
-    analyser.connect(mute).connect(ctx.destination);
-    const samples = new Float32Array(analyser.fftSize);
-    let quietSince = 0;
-    const tick = setInterval(() => {
-      analyser.getFloatTimeDomainData(samples);
-      const rms = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
-      onLevel?.(rms);
-      const loud = rms > 0.02;
-      if (loud) { heard = true; quietSince = 0; } else if (heard && !quietSince) quietSince = Date.now();
-      const paused = heard && quietSince > 0 && Date.now() - quietSince >= 1000;
-      if (paused || isOver()) { clearInterval(tick); void ctx.close(); }
-      if (paused) resolve();
-    }, LEVEL_MS);
-  });
-  return { paused, heardAny: () => heard };
+/** The meter, drawn: five bars that follow the sound the mic hears (Shazam-like, in the accent). */
+function LevelBars({ level, size = 112 }: { level: number; size?: number }) {
+  const v = Math.min(1, level * 9);
+  return (
+    <span aria-hidden className="relative flex items-center justify-center gap-[6%]" style={{ width: size, height: size }}>
+      {[0.55, 0.8, 1, 0.8, 0.55].map((k, i) => (
+        <span
+          key={i}
+          className="rounded-full transition-[height] duration-100"
+          style={{ width: '11%', height: `${Math.max(12, Math.round((0.18 + 0.82 * v * k * (0.85 + 0.15 * Math.sin(Date.now() / 120 + i))) * 100))}%`, backgroundColor: 'var(--accent-primary)' }}
+        />
+      ))}
+    </span>
+  );
 }
 
-export default function SongListener({ listenFor = 'song', startWith, onHeard, onClose, onNeedSignIn, children }: Props) {
+export default function SongListener({ listenFor = 'song', startWith, onHeard, onSpeech, compact = false, onClose, onNeedSignIn, children }: Props) {
   const { session } = useSession();
   const userRef = useRef(session?.user);
   userRef.current = session?.user;
@@ -87,7 +76,9 @@ export default function SongListener({ listenFor = 'song', startWith, onHeard, o
   const navigate = useNavigate();
   const { currentLanguage, autoDetect } = useLanguage();
   const sttLanguage = useRef('auto');
-  sttLanguage.current = listenLanguage(autoDetect, currentLanguage?.code);
+  // The Avatar's listener always lets the engine tell the language: the Avatar compares it with
+  // the chosen one (avatarLanguage).
+  sttLanguage.current = listenFor === 'speech' ? 'auto' : listenLanguage(autoDetect, currentLanguage?.code);
   const [stage, setStage] = useState<Stage>('listening');
   const [song, setSong] = useState<HeardSong | null>(null);
   const [said, setSaid] = useState('');
@@ -98,54 +89,94 @@ export default function SongListener({ listenFor = 'song', startWith, onHeard, o
   closeRef.current = onClose;
   const heardRef = useRef(onHeard);
   heardRef.current = onHeard;
+  const speechRef = useRef(onSpeech);
+  speechRef.current = onSpeech;
+  const [level, setLevel] = useState(0);
+  const toAvatarRef = useRef<() => void>(() => {});
   const [onlySong, setOnlySong] = useState(startWith === 'music'); // narrowed to songs
   const onlySongRef = useRef(startWith === 'music');
   // Talk: heard (the meter recognized speech) or chosen mid-sentence (no more song search).
   const [talk, setTalk] = useState<'none' | 'heard' | 'chosen'>('none');
   const talkChosenRef = useRef(false);
-  const heardAnyRef = useRef<() => boolean>(() => false);
 
   useEffect(() => {
     let over = false;
     void (async () => {
       setStage('listening'); setSong(null); setSaid(''); setTalk(talkChosenRef.current ? 'chosen' : 'none');
+      const speechOnly = listenFor === 'speech';
+      // The Avatar's listener first takes the recording the Home listener handed over (the user is
+      // mid-sentence); otherwise it asks for the mic.
+      const taken = speechOnly && round === 0 ? takeHandoff() : null;
       let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      } catch {
-        if (!over) setStage('denied');
-        return;
+      let recorder: MediaRecorder;
+      let chunks: Blob[];
+      let stopped: Promise<unknown>;
+      if (taken) {
+        ({ stream, recorder, chunks, stopped } = taken);
+      } else {
+        try {
+          // Words only: the voice processing stays on, so the presenter's own voice isn't heard as the user's.
+          stream = await navigator.mediaDevices.getUserMedia({ audio: speechOnly ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        } catch {
+          if (!over) setStage('denied');
+          return;
+        }
+        if (over) { stream.getTracks().forEach((track) => track.stop()); return; } // closed while asking for the mic
+        const mimeType = ['audio/webm;codecs=opus', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
+        recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+        const own: Blob[] = (chunks = []);
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) own.push(e.data); };
+        const rec = recorder;
+        stopped = new Promise((r) => { rec.onstop = r; });
+        recorder.start(1000);
       }
-      if (over) { stream.getTracks().forEach((track) => track.stop()); return; } // closed while asking for the mic
-      const mimeType = ['audio/webm;codecs=opus', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-      const chunks: Blob[] = [];
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-      const stopped = new Promise((r) => { recorder.onstop = r; });
+      let handedOff = false;
       const stop = () => {
+        if (handedOff) return;
         if (recorder.state !== 'inactive') recorder.stop();
         stream.getTracks().forEach((track) => track.stop());
       };
       stopRef.current = () => { over = true; stop(); };
-      recorder.start(1000);
-      const speechOnly = listenFor === 'speech';
       const wantsSongs = () => !speechOnly && !talkChosenRef.current;
       const wantsSpeech = () => speechOnly || (listenFor === 'anything' && !onlySongRef.current);
       const songsOnly = () => listenFor === 'song' || onlySongRef.current;
       const never = new Promise<boolean>(() => {});
-      // Speech heard: Talk lights up and the Avatar gets ready while they finish.
+      // The race (Auto): speech heard first → the Avatar opens now, the recording goes with it;
+      // music heard first → song search only. On Music, speech heard just offers Talk.
+      const toAvatar = () => {
+        if (over) return;
+        over = true;
+        prefetchPresenter(userRef.current);
+        if (recorder.state === 'recording') { handedOff = true; handOff({ stream, recorder, chunks, stopped }); }
+        else stream.getTracks().forEach((track) => track.stop());
+        navigate('/character?listen=1');
+      };
+      toAvatarRef.current = toAvatar;
       const levels: number[] = [];
       let talkHeard = false;
+      let musicHeard = false;
+      let sounded = Boolean(taken);
+      if (taken) speechRef.current?.('talking');
       const onLevel = (rms: number) => {
+        setLevel(rms);
+        if (!sounded && rms > 0.02) { sounded = true; if (speechOnly) speechRef.current?.('talking'); }
         levels.push(rms);
         if (levels.length > 40) levels.shift();
-        if (talkHeard || listenFor !== 'anything' || !speechLikely(levels)) return;
-        talkHeard = true;
-        setTalk((v) => (v === 'none' ? 'heard' : v));
-        if (!onlySongRef.current) prefetchPresenter(userRef.current);
+        if (listenFor !== 'anything') return;
+        if (!talkHeard && speechLikely(levels)) {
+          talkHeard = true;
+          if (!onlySongRef.current) { toAvatar(); return; }
+          setTalk((v) => (v === 'none' ? 'heard' : v));
+        }
+        if (!talkHeard && !musicHeard && !onlySongRef.current && musicLikely(levels)) {
+          musicHeard = true;
+          onlySongRef.current = true;
+          setOnlySong(true);
+        }
       };
-      const meter = listenFor === 'song' ? null : pauseAfterSound(stream, () => over, onLevel);
-      heardAnyRef.current = () => meter?.heardAny() ?? false;
+      const meter = listenFor === 'song' ? null : pauseAfterSound(stream, () => over, onLevel, Boolean(taken));
+      // The Avatar waits for the end of the sentence before it speaks; nobody talking → at once.
+      if (speechOnly && !taken) setTimeout(() => { if (!over && !sounded) speechRef.current?.('silent'); }, 1500);
       const talked = meter ? meter.paused.then(() => (wantsSpeech() ? true : never)) : never;
       if (!speechOnly) SAYS_AT.forEach(([at, next]) => setTimeout(() => { if (!over) setStage(next); }, at));
 
@@ -181,6 +212,7 @@ export default function SongListener({ listenFor = 'song', startWith, onHeard, o
         elapsed = at;
         if (over) return;
         const last = paused || i === TRY_AT_MS.length - 1;
+        if (last && speechOnly) speechRef.current?.('done');
         if (last) { stop(); await stopped; if (paused) setStage('searching'); }
         const heard = clip();
         // Same clip to both, racing: whichever recognizes something first wins. In Auto a daily
@@ -200,6 +232,8 @@ export default function SongListener({ listenFor = 'song', startWith, onHeard, o
     })();
     return () => { over = true; stopRef.current(); };
   }, [round, navigate, listenFor]);
+  // A level reading after the listener is done must not keep re-rendering it.
+  useEffect(() => { if (stage !== 'listening' && stage !== 'searching' && stage !== 'expanding' && stage !== 'tough') setLevel(0); }, [stage]);
 
   const close = () => { stopRef.current(); clearTimeout(openTimer.current); onClose(); };
   const busy = stage === 'listening' || stage === 'searching' || stage === 'expanding' || stage === 'tough';
@@ -227,15 +261,12 @@ export default function SongListener({ listenFor = 'song', startWith, onHeard, o
     missed: t('musicNotHeardHint'),
   }[stage as string] ?? '';
 
-  // Talk: before a word was said, the Avatar opens now (it listens there while the presenter
-  // connects); mid-sentence, it keeps listening here and stops looking for a song.
+  // Talk: the Avatar opens now; whatever is being said goes with it (it keeps listening there
+  // while the presenter connects).
   const chooseTalk = () => {
     onlySongRef.current = false;
-    setOnlySong(false);
-    if (!heardAnyRef.current()) { stopRef.current(); navigate('/character?listen=1'); return; }
     talkChosenRef.current = true;
-    setTalk('chosen');
-    prefetchPresenter(userRef.current);
+    toAvatarRef.current();
   };
   const chooseMusic = () => {
     onlySongRef.current = true;
@@ -246,6 +277,28 @@ export default function SongListener({ listenFor = 'song', startWith, onHeard, o
   const choice = (active: boolean) => (active
     ? { backgroundColor: 'var(--accent-primary)', borderColor: 'var(--accent-primary)', color: 'var(--ui-text-on-accent)' }
     : { borderColor: 'var(--ui-border-default)', color: 'var(--ui-text-secondary)' });
+
+  // The presenter is on screen: a small bar at the bottom says it is listening (and what was heard).
+  if (compact) {
+    return createPortal(
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed left-1/2 -translate-x-1/2 bottom-6 z-[100] flex flex-col items-center gap-2 px-4 py-2.5 rounded-full border shadow-lg max-w-[92vw]"
+        style={{ backgroundColor: 'var(--ui-bg-elevated)', borderColor: 'var(--ui-border-default)', color: 'var(--ui-text-primary)' }}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <LevelBars level={busy ? level : 0.04} size={28} />
+          <span className="text-sm font-medium truncate">{stage === 'heard' ? title : t('listenSpeech')}</span>
+          <button type="button" onClick={close} aria-label={t('close')} className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center" style={{ color: 'var(--ui-text-secondary)' }}>
+            <X size={16} />
+          </button>
+        </div>
+        {children}
+      </div>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <div
@@ -274,12 +327,9 @@ export default function SongListener({ listenFor = 'song', startWith, onHeard, o
               <span key={i} aria-hidden className="song-ring absolute inset-0 rounded-full" style={{ animationDelay: `${i * 0.8}s` }} />
             ))}
             {busy || stage === 'found' || stage === 'heard' ? (
-              // Our face, in ink (white at night, black by day): its eyes follow the pointer.
-              <span
-                className={`relative w-28 h-28 flex items-center justify-center${stage === 'heard' ? ' song-found' : ''}`}
-                style={{ color: 'var(--ui-text-primary)' }}
-              >
-                <CuriosLogo size={104} eyes colorOverride="currentColor" frameColor="currentColor" />
+              // The meter: bars that follow what the mic hears.
+              <span className={`relative w-28 h-28 flex items-center justify-center${stage === 'heard' ? ' song-found' : ''}`}>
+                <LevelBars level={busy ? level : 0.04} />
               </span>
             ) : (
               // No result (or no mic, no tries left): a quiet sign instead of the face.

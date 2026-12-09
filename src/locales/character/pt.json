@@ -15,5 +15,10 @@
   "settingsAvatar": "Avatar",
   "settingsAvatarDesc": "Quem conversa com você quando você fala com o Curios.",
   "narratorSameAsAvatar": "Igual ao avatar",
-  "charAllDown": "Nossos avatares estão fazendo uma pequena pausa agora. Volte um pouco mais tarde ou, enquanto isso, experimente outra coisa no Curios."
+  "charAllDown": "Nossos avatares estão fazendo uma pequena pausa agora. Volte um pouco mais tarde ou, enquanto isso, experimente outra coisa no Curios.",
+  "charLanguageAsk": "Você está falando {spoken}. Quer que {name} responda em {chosen}?",
+  "charLanguageYes": "Sim ({chosen})",
+  "charLanguageNo": "Não ({spoken})",
+  "charOpenMicOn": "Microfone aberto",
+  "charOpenMicOff": "Microfone fechado"
 }

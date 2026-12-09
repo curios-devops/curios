@@ -4,9 +4,12 @@
 // crawlers (WhatsApp, X, LinkedIn, Facebook, Googlebot…) get a small page with the game's own Open
 // Graph tags: its title, what it is and how to play, and a picture of the game in play (the screen
 // its first playtest saw, stored in art.shot; else its painted background; else the Curios card).
+// Previews that play GIFs (Discord, Telegram, Slack) get a few seconds of it in play (art.gif)
+// instead; WhatsApp, X, Facebook, iMessage… show only a GIF's first frame, so they keep the still.
 // Any failure falls back to the SPA.
 
 const CRAWLER_REGEX = /bot|crawler|spider|facebookexternalhit|facebot|embedly|quora link preview|whatsapp|slackbot|telegram|pinterest|discord|vkshare|redditbot|linkedinbot|twitterbot|googlebot|bingbot|applebot|duckduckbot|yandex|gptbot|perplexitybot|claudebot|validator/i;
+const ANIMATES = /discordbot|telegrambot|slackbot/i;
 const SITE = 'https://curiosai.com';
 const FALLBACK_IMAGE = `${SITE}/curios-og-image-1200x627.png`;
 const SUPABASE_URL = Deno.env.get('VITE_SUPABASE_URL') || 'https://gpfccicfqynahflehpqo.supabase.co';
@@ -15,13 +18,13 @@ const SUPABASE_ANON_KEY = Deno.env.get('VITE_SUPABASE_ANON_KEY') || '';
 const esc = (text = '') =>
   String(text).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c] || c));
 
-export function buildPage(g, id) {
+export function buildPage(g, id, animated = false) {
   const title = `${g.title || 'Arcade game'} · Curios Arcade`;
   // how_to is in the creator's language: no fixed English sentence beside it, only the inspiration.
   const full = [g.inspired_by ? `🕹️ ${g.inspired_by}.` : '🕹️', g.how_to].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const description = full.length > 200 ? `${full.slice(0, 197)}…` : full;
   const url = `${SITE}/arcade/${id}`;
-  const image = (g.art && (g.art.shot || g.art.bg)) || FALLBACK_IMAGE;
+  const image = (g.art && ((animated && g.art.gif) || g.art.shot || g.art.bg)) || FALLBACK_IMAGE;
   return `<!doctype html><html><head><meta charset="utf-8">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
@@ -37,7 +40,8 @@ export function buildPage(g, id) {
 export default async (request, context) => {
   try {
     const id = new URL(request.url).pathname.replace(/^\/arcade\//, '').split('/')[0];
-    const isCrawler = CRAWLER_REGEX.test(request.headers.get('user-agent') || '');
+    const agent = request.headers.get('user-agent') || '';
+    const isCrawler = CRAWLER_REGEX.test(agent);
     if (!isCrawler || !/^[0-9a-f-]{36}$/i.test(id) || !SUPABASE_ANON_KEY) return context.next();
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/arcade_games?id=eq.${id}&select=title,inspired_by,how_to,art&limit=1`,
@@ -45,9 +49,9 @@ export default async (request, context) => {
     );
     const game = res.ok ? (await res.json())[0] : null;
     if (!game) return context.next();
-    return new Response(buildPage(game, id), {
+    return new Response(buildPage(game, id, ANIMATES.test(agent)), {
       status: 200,
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' },
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600', Vary: 'User-Agent' },
     });
   } catch {
     return context.next();

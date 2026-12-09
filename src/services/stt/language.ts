@@ -10,3 +10,14 @@ export function answerLanguage(detected: string | null, appLanguage: string | nu
 /** Speech-to-text: 'auto' lets the engine tell the spoken language when Auto Detect is on. */
 export const listenLanguage = (autoDetect: boolean, appLanguage: string | null | undefined): string =>
   autoDetect ? 'auto' : appLanguage || browserLanguage();
+
+/**
+ * The Avatar's answer language once the spoken one is known. Auto Detect on: the spoken language.
+ * Off: the chosen (app) language — but speaking another one is asked about ('ask': "you're speaking
+ * English, should the avatar answer in Spanish?"), never silently overridden either way.
+ */
+export function avatarLanguage(autoDetect: boolean, spoken: string | null, appLanguage: string): string | 'ask' {
+  const said = spoken?.split('-')[0].toLowerCase() || null;
+  if (autoDetect) return said || appLanguage;
+  return !said || said === appLanguage.split('-')[0].toLowerCase() ? appLanguage : 'ask';
+}

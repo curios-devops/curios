@@ -23,7 +23,7 @@ import { streamLLMText } from '../../search/providers/llmProvider.ts';
 import { ARCGIS_KEY, MAPBOX_TOKEN, MAP_STYLE_URL, areaColor, basemapConfig, setSatellite, setStreetLabels } from '../mapStyle';
 import { MODE_ORDER, TRAVEL_MODES, fetchRoute, formatDuration, likelyRoute, type Route, type TravelMode } from '../directions';
 import { transitRoute } from '../cities';
-import TransitSteps from './TransitSteps';
+import TransitSteps, { TurnSteps } from './TransitSteps';
 import { runMapTurn, type MapPlace, type MapTurn } from '../mapsAgent';
 import { answerParts } from '../mapStream';
 import { layoutLabels, leaderPath, type LabelIn } from '../labels';
@@ -573,6 +573,7 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
   autoRoute?: boolean; onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const { answerLanguage } = useLanguage(); // the written turns come in the question's language
   const [more, setMore] = useState('');
   const [writing, setWriting] = useState(true);
   const col = areaColor(place.color);
@@ -596,7 +597,7 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
   const routeTo = useCallback(async (origin: LngLat, signal?: AbortSignal) => {
     setRouting(true);
     const transit = transitRoute(origin, place.at, signal);
-    const found = await Promise.all(TRAVEL_MODES.map((m) => fetchRoute(m, origin, place.at, signal)));
+    const found = await Promise.all(TRAVEL_MODES.map((m) => fetchRoute(m, origin, place.at, signal, answerLanguage)));
     if (signal?.aborted) return;
     const ok = found.filter((r): r is Route => r !== null);
     setRoutes(ok);
@@ -604,7 +605,7 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
     if (autoRoute) onRoute(likelyRoute(ok));
     const tr = await transit;
     if (tr && !signal?.aborted) setRoutes((rs) => [...(rs ?? []), tr].sort(byMode));
-  }, [place.at, autoRoute, onRoute]);
+  }, [place.at, autoRoute, onRoute, answerLanguage]);
   const fromKey = from ? from.join(',') : '';
   useEffect(() => {
     setRoutes(null);
@@ -691,7 +692,8 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
                 <Clock size={12} />{t('mapsDeparts').replace('{time}', route.departs)}{route.live ? ` · ${t('mapsLive')}` : ''} · TMB
               </p>
             )}
-            {route?.legs?.length ? <TransitSteps route={route} destination={place.name} /> : null}
+            {route?.legs?.length ? <TransitSteps route={route} destination={place.name} />
+              : route?.steps?.length ? <TurnSteps route={route} /> : null}
             {routes ? null : (
               <button type="button" onClick={askRoute} disabled={routing} className="maps-chip rounded-[var(--radius-lg)] px-3 py-2.5 flex items-center gap-2 text-sm">
                 <Navigation size={15} /> {routing ? <span className="maps-shimmer">{t('mapsDirections')}</span> : t('mapsDirections')}

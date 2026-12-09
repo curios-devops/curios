@@ -123,7 +123,7 @@ Default to surfacing uncertainty, not hiding it.
 5. When done: commit, open/merge the PR with CI green, and confirm the deploy is live, so the
    user can test on the phone (same as "test on my phone").
 6. Release caffeinate (stop the process) so the Mac can sleep, and end with a short report.
-   Claude cannot run /compact itself: the report ends by asking the user to run /compact.
+   Do not ask the user to run /compact; they do it themselves.
 If time runs out before the work is done: stop, commit what is verified to the branch,
 release caffeinate, and report what is left.
 
