@@ -566,6 +566,18 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const asked = levelOf(body?.model);
     const language = typeof body?.language === "string" ? body.language.slice(0, 5) : "en";
+    // A shared link's picture: the first player whose playtest passes sends the game's screen
+    // (once per game; later calls get the stored one). No model, no credit.
+    if (body?.shot?.id) {
+      const image = String(body.shot.image ?? "");
+      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 400_000) return json({ error: "Bad image" }, 400);
+      const row = await getRow(body.shot.id);
+      if (!row) return json({ error: "Not found" }, 404);
+      if (row.art?.shot) return json({ shot: row.art.shot });
+      const shot = await storeMedia(image, { folder: "games", publicId: `${row.id}-shot`, resourceType: "image" });
+      await db(`arcade_games?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ art: { ...(row.art ?? {}), shot } }) });
+      return json({ shot });
+    }
     const creator = body?.repair || body?.questions ? null : await creatorOf(req);
     const v2 = body?.v === 2;
 

@@ -7,7 +7,7 @@ import { useTranslation } from '../../../hooks/useTranslation.ts';
 import { buildArcadeHtml, paletteRoles, safeControls, safeLabels, PLAYTEST_PROBLEMS, type PlaytestProblem } from './arcadeRuntime.ts';
 import { lookOf, shapeOf } from './arcadeStyles.ts';
 import {
-  arcadeControls, arcadeVolume, countArcadePlay, fetchBoards, isArcadeSaved, setArcadeControls, setArcadeVolume, myVote, postScore, toggleSavedArcade, voteArcadeGame,
+  arcadeControls, arcadeVolume, countArcadePlay, fetchBoards, isArcadeSaved, saveArcadeShot, setArcadeControls, setArcadeVolume, myVote, postScore, toggleSavedArcade, voteArcadeGame,
   type ArcadeGame, type ArcadeScore,
 } from './arcadeService.ts';
 
@@ -101,6 +101,8 @@ export default function ArcadeScreen({ game, failed = false, onClose, onError, o
       if (e.data.type === 'ready') {
         const found = (Array.isArray(e.data.problems) ? e.data.problems : []).filter((p: unknown): p is PlaytestProblem => typeof p === 'string' && p in PLAYTEST_PROBLEMS);
         if (!found.length || !onProblems?.(found)) setTested(true);
+        // A playable game without a link picture yet: its playtest screen becomes it.
+        if (!found.length && game && !game.art?.shot && typeof e.data.shot === 'string') void saveArcadeShot(game.id, e.data.shot, game.palette[0] || '#000').catch(() => {});
       }
       if (e.data.type === 'controls') setArcadeControls(safeControls(e.data.mode));
       if (e.data.type === 'volume') setArcadeVolume(Number(e.data.level) || 0);

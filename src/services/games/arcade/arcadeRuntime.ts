@@ -153,8 +153,14 @@ function line(a,b,x,y,c){ C.strokeStyle = col(c); C.lineWidth = 1; C.beginPath()
 // test and at volume 0; the AudioContext starts on the first touch / key (browser rule).
 // Volume: 0 off … 3 full, set with the console's speaker button.
 var AC = null, VOL = [0, 1, 2, 3].indexOf(OPTS.volume) >= 0 ? OPTS.volume : 3, GAIN = [0, .3, .6, 1], QUIET = true, LAST = {}, NOISE = null, SOUNDS = 0;
-function audio(){ if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); }
-addEventListener('pointerdown', audio, true); addEventListener('keydown', audio, true);
+// A touch's pointerdown is not a user gesture to the browser (only its pointerup / touchend is),
+// so on phones the context must also be woken there. 'playback' lets an iPhone with the ringer
+// switch on silent still sound, like a video does; the speaker button still mutes the game.
+function audio(){
+  if (!AC) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state !== 'running') AC.resume();
+}
+['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(function(n){ addEventListener(n, audio, true); });
 function live(){ return !QUIET && VOL > 0 && AC && AC.state === 'running'; }
 function tone(f, ms, wave, vol, f2){
   SOUNDS++; if (!live()) return;
@@ -355,6 +361,8 @@ function replay(input){
     return C.getImageData(0, 0, W, H).data;
   } finally { Math.random = R; }
 }
+// The playtest's last screen (the game in play) is the picture a shared link shows.
+var SHOT = '';
 function playtest(){
   var still = replay(-1), moved = false;
   var inputs = (OPTS.axes === 'x' ? [0, 1] : [0, 1, 2, 3]).concat(NOBTN ? [] : ['a', 'b', 'c', 'd'].map(function(k, i){ return LABELS[k] ? 4 + i : -1; }).filter(function(i){ return i >= 0; }));
@@ -362,6 +370,7 @@ function playtest(){
     var shot = replay(inputs[n]);
     for (var j = 0; j < shot.length; j += 4) if (shot[j] !== still[j] || shot[j+1] !== still[j+1] || shot[j+2] !== still[j+2]) { moved = true; break; }
   }
+  try { SHOT = C.canvas.toDataURL('image/png'); } catch (e) {}
   return (moved ? [] : ['input']).concat(MAZE_ODD ? ['maze'] : [], SOUNDS ? [] : ['sound']);
 }
 
@@ -685,7 +694,7 @@ try {
 ${scriptSafe(code)}
 ;return { init: init, update: update };
   })();
-  post({ type: 'ready', problems: smoke() }); requestAnimationFrame(loop);
+  post({ type: 'ready', problems: smoke(), shot: SHOT }); requestAnimationFrame(loop);
 } catch (e) { fail(e); }
 </script></body></html>`;
 }

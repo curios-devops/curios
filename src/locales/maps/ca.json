@@ -29,5 +29,14 @@
   "mapsSatellite": "Satèl·lit",
   "mapsMap": "Mapa",
   "mapsDeparts": "Surt a les {time}",
-  "mapsLive": "en temps real"
+  "mapsLive": "en temps real",
+  "mapsStepWalkTo": "Camina fins a {place}",
+  "mapsStepWalk": "Camina",
+  "mapsStepTowards": "Direcció {place}",
+  "mapsStepStops": "{n} parades",
+  "mapsStepGetOff": "Baixa a {place}",
+  "mapsStepArrive": "Arribada",
+  "mapsSteps": "Passos",
+  "mapsShowMap": "Veure mapa",
+  "mapsShowSteps": "Veure passos"
 }

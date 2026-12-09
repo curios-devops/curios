@@ -29,5 +29,14 @@
   "mapsSatellite": "Satellite",
   "mapsMap": "Map",
   "mapsDeparts": "Leaves at {time}",
-  "mapsLive": "live"
+  "mapsLive": "live",
+  "mapsStepWalkTo": "Walk to {place}",
+  "mapsStepWalk": "Walk",
+  "mapsStepTowards": "Towards {place}",
+  "mapsStepStops": "{n} stops",
+  "mapsStepGetOff": "Get off at {place}",
+  "mapsStepArrive": "Arrive",
+  "mapsSteps": "Steps",
+  "mapsShowMap": "Show map",
+  "mapsShowSteps": "Show steps"
 }

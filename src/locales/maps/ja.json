@@ -29,5 +29,14 @@
   "mapsSatellite": "航空写真",
   "mapsMap": "地図",
   "mapsDeparts": "{time} 発",
-  "mapsLive": "リアルタイム"
+  "mapsLive": "リアルタイム",
+  "mapsStepWalkTo": "{place}まで歩く",
+  "mapsStepWalk": "徒歩",
+  "mapsStepTowards": "{place}方面",
+  "mapsStepStops": "{n}駅・停留所",
+  "mapsStepGetOff": "{place}で降りる",
+  "mapsStepArrive": "到着",
+  "mapsSteps": "経路",
+  "mapsShowMap": "地図を表示",
+  "mapsShowSteps": "経路を表示"
 }

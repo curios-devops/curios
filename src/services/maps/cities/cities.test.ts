@@ -41,6 +41,15 @@ describe('TMB planner answer → one transit route', () => {
     expect(r).toMatchObject({ mode: 'transit', durationS: 1260, distanceM: 3000, departs: '14:32', live: true });
     expect(r.legs!.map((l) => [l.walk, l.line, l.color])).toEqual([[true, '', null], [false, 'L4', '#FFC400'], [true, '', null]]);
   });
+  // The card writes the trip out (walk to the stop, take the line towards…, ride N stops, get off at…):
+  // each leg must carry its stop names, direction, times and stop count, never "Origin" as a place.
+  it('keeps what the written steps need: stops, direction, times and how many stops', () => {
+    const bus = { ...metro, mode: 'BUS', routeShortName: 'V15', from: { name: 'Pg de Joan de Borbó' }, to: { name: 'Sagrada Família' },
+      headsign: 'Vall d\'Hebron', endTime: AT_1432 + 12 * 60000, duration: 720, intermediateStops: [{}, {}, {}, {}, {}] };
+    const r = transitFrom({ plan: { itineraries: [{ duration: 1260, legs: [{ ...walk(BARCELONETA, STOP_A), from: { name: 'Origin' }, to: { name: 'Pg de Joan de Borbó' }, duration: 240 }, bus, walk(STOP_B, SAGRADA_FAMILIA)] }] } })!;
+    expect(r.legs![0]).toMatchObject({ walk: true, from: undefined, to: 'Pg de Joan de Borbó', durationS: 240 });
+    expect(r.legs![1]).toMatchObject({ kind: 'BUS', line: 'V15', from: 'Pg de Joan de Borbó', to: 'Sagrada Família', headsign: 'Vall d\'Hebron', start: '14:32', end: '14:44', durationS: 720, stops: 6 });
+  });
   it('drops an itinerary with a leg it cannot draw instead of guessing a line', () => {
     const broken = { duration: 600, legs: [walk(BARCELONETA, STOP_A), { ...metro, legGeometry: { points: '' } }] };
     expect(transitFrom({ plan: { itineraries: [broken] } })).toBeNull();

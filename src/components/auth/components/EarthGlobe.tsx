@@ -142,13 +142,16 @@ function buildMap(img: HTMLImageElement): Uint8Array {
   return out;
 }
 
-export default function EarthGlobe() {
+/** onReady: the first frame is on screen (or the globe can't be drawn), so the card may come in. */
+export default function EarthGlobe({ onReady }: { onReady?: () => void } = {}) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
 
   useEffect(() => {
     const canvas = ref.current;
     const gl = canvas?.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false, powerPreference: 'low-power' });
-    if (!canvas || !gl) return;
+    if (!canvas || !gl) { readyRef.current?.(); return; }
     let disposed = false;
     let raf = 0;
     let cleanup = () => {};
@@ -208,6 +211,7 @@ export default function EarthGlobe() {
       };
       size();
       draw(performance.now());
+      readyRef.current?.();
 
       let last = 0;
       let running = false;
@@ -239,6 +243,7 @@ export default function EarthGlobe() {
         gl.deleteBuffer(buf);
       };
     };
+    img.onerror = () => readyRef.current?.();
     img.src = landUrl;
     return () => { disposed = true; cleanup(); };
   }, []);
