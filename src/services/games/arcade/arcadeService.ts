@@ -24,7 +24,7 @@ export interface ArcadeGame {
   /** 'x' = left/right only (arrow pad shows ◀ ▶). */
   axes?: 'x' | 'xy';
   /** AI-painted background and sprite sheet (16-bit era and newer); null = drawn by code. */
-  art?: { bg?: string | null; sheet?: string | null } | null;
+  art?: { bg?: string | null; sheet?: string | null; shot?: string | null } | null;
   votesUp?: number;
   votesDown?: number;
   /** The model level that wrote it (the server picks by difficulty; remakes go one up). */
@@ -161,6 +161,25 @@ export function improveArcadeGame(id: string, feedback: string, model: string, l
 /** The game threw in the smoke test → one server-side fix of the stored game. */
 export function repairArcadeGame(id: string, error: string, model: string, language: string): Promise<ArcadeGame> {
   return invokeArcade({ repair: { id, error }, model, language });
+}
+
+/** The playtest's screen, scaled up with crisp pixels to a 1200x630 card on the game's
+ *  background color, becomes the picture of the game's shared link (stored once per game). */
+export async function saveArcadeShot(id: string, png: string, bg: string): Promise<void> {
+  if (!png.startsWith('data:image/png')) return;
+  const img = new Image();
+  img.src = png;
+  await img.decode();
+  const card = document.createElement('canvas');
+  card.width = 1200; card.height = 630;
+  const c = card.getContext('2d');
+  if (!c || !img.width || !img.height) return;
+  c.fillStyle = bg; c.fillRect(0, 0, 1200, 630);
+  c.imageSmoothingEnabled = false;
+  const k = Math.min(1200 / img.width, 630 / img.height);
+  const w = Math.round(img.width * k), h = Math.round(img.height * k);
+  c.drawImage(img, (1200 - w) >> 1, (630 - h) >> 1, w, h);
+  await supabase.functions.invoke('arcade-generate', { body: { shot: { id, image: card.toDataURL('image/jpeg', 0.85) } } });
 }
 
 export async function fetchArcadeGame(id: string): Promise<ArcadeGame | null> {

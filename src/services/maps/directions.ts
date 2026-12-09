@@ -13,8 +13,14 @@ export const TRAVEL_MODES: MapboxMode[] = ['driving', 'walking', 'cycling'];
 /** The order the mode buttons appear in. */
 export const MODE_ORDER: TravelMode[] = ['driving', 'walking', 'transit', 'cycling'];
 
-/** One leg of a transit trip: a walk, or a ride on one line. */
-export interface RouteLeg { walk: boolean; line: string; color: string | null; path: LngLat[] }
+/** One leg of a transit trip: a walk, or a ride on one line. The rest is what the written steps say
+ *  (Google / Apple Maps style): the kind of ride, where it starts and ends, towards where, when, how
+ *  long and how many stops. */
+export interface RouteLeg {
+  walk: boolean; line: string; color: string | null; path: LngLat[];
+  kind?: string; from?: string; to?: string; headsign?: string; start?: string; end?: string;
+  durationS?: number; distanceM?: number; stops?: number;
+}
 
 export interface Route {
   mode: TravelMode; durationS: number; distanceM: number; path: LngLat[];

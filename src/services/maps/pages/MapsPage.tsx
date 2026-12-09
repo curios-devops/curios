@@ -23,6 +23,7 @@ import { streamLLMText } from '../../search/providers/llmProvider.ts';
 import { ARCGIS_KEY, MAPBOX_TOKEN, MAP_STYLE_URL, areaColor, basemapConfig, setSatellite, setStreetLabels } from '../mapStyle';
 import { MODE_ORDER, TRAVEL_MODES, fetchRoute, formatDuration, likelyRoute, type Route, type TravelMode } from '../directions';
 import { transitRoute } from '../cities';
+import TransitSteps from './TransitSteps';
 import { runMapTurn, type MapPlace, type MapTurn } from '../mapsAgent';
 import { answerParts } from '../mapStream';
 import { layoutLabels, leaderPath, type LabelIn } from '../labels';
@@ -624,11 +625,27 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
     : place.hours !== undefined ? t('mapsHoursUnknown') : '';
   const walk = place.distanceM !== undefined ? walkMinutes(place.distanceM) : null;
 
+  // Drag the handle (or tap it) to raise the card over the map (read the steps) or lower it (see the
+  // map), as in Apple / Google Maps. A route with written steps raises it once.
+  const [raised, setRaised] = useState(false);
+  const dragY = useRef<number | null>(null);
+  const hasSteps = !!route?.legs?.length;
+  useEffect(() => { if (hasSteps) setRaised(true); }, [hasSteps]);
+
   return (
-    <div className="maps-sheet absolute inset-x-0 bottom-0 z-10 rounded-t-[var(--radius-2xl,22px)] max-h-[70vh] overflow-y-auto">
+    <div data-raised={raised ? '' : undefined} className="maps-sheet absolute inset-x-0 bottom-0 z-10 rounded-t-[var(--radius-2xl,22px)] overflow-y-auto">
       <div className="mx-auto max-w-xl">
-        <div className="px-4 pt-3 pb-3" style={{ background: `color-mix(in srgb, ${col.fill} 35%, var(--ui-bg-primary))` }}>
-          <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-[var(--ui-border-default)]" />
+        <div className="sticky top-0 z-[1] px-4 pt-1 pb-3 bg-[var(--ui-bg-primary)]">
+          <button type="button" aria-label={raised ? t('mapsShowMap') : t('mapsShowSteps')} aria-expanded={raised}
+            className="maps-handle block w-full pt-2 pb-2 touch-none"
+            onPointerDown={(e) => { dragY.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
+            onPointerUp={(e) => {
+              const dy = dragY.current === null ? 0 : e.clientY - dragY.current;
+              dragY.current = null;
+              setRaised(Math.abs(dy) < 8 ? !raised : dy < 0);
+            }}>
+            <span className="mx-auto block h-1 w-9 rounded-full bg-[var(--ui-border-default)]" />
+          </button>
           <div className="flex items-start gap-3">
             <div className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center" style={{ background: col.fill, color: col.ink }}><Icon size={18} /></div>
             <div className="flex-1 min-w-0">
@@ -674,6 +691,7 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
                 <Clock size={12} />{t('mapsDeparts').replace('{time}', route.departs)}{route.live ? ` · ${t('mapsLive')}` : ''} · TMB
               </p>
             )}
+            {route?.legs?.length ? <TransitSteps route={route} destination={place.name} /> : null}
             {routes ? null : (
               <button type="button" onClick={askRoute} disabled={routing} className="maps-chip rounded-[var(--radius-lg)] px-3 py-2.5 flex items-center gap-2 text-sm">
                 <Navigation size={15} /> {routing ? <span className="maps-shimmer">{t('mapsDirections')}</span> : t('mapsDirections')}
@@ -690,4 +708,3 @@ function PlaceSheet({ place, area, query, placeName, language, targetTime, from,
     </div>
   );
 }
-

@@ -6,7 +6,8 @@ import type { Route, RouteLeg } from '../../directions';
 
 interface PlannerLeg {
   mode?: string; routeShortName?: string; route?: string; routeColor?: string;
-  startTime?: number; distance?: number; realTime?: boolean;
+  startTime?: number; endTime?: number; duration?: number; distance?: number; realTime?: boolean;
+  from?: { name?: string }; to?: { name?: string }; headsign?: string; intermediateStops?: unknown[];
   legGeometry?: { points?: string };
 }
 interface PlannerItinerary { duration?: number; legs?: PlannerLeg[] }
@@ -29,6 +30,10 @@ export function decodePolyline(s: string): LngLat[] {
   return out;
 }
 
+// OpenTripPlanner names the trip's two ends "Origin" / "Destination" (or leaves them empty):
+// those say nothing in a step, so the step falls back to its own words.
+const placeName = (n?: string) => (n && !/^(origin|destination)$/i.test(n.trim()) ? n.trim() : undefined);
+
 const clock = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false }).format(ms);
 
 /**
@@ -46,7 +51,13 @@ export function transitFrom(json: PlannerResponse): Route | null {
       const path = decodePolyline(l.legGeometry?.points ?? '');
       if (path.length < 2) { legs.length = 0; break; }
       const walk = l.mode === 'WALK';
-      legs.push({ walk, line: walk ? '' : (l.routeShortName || l.route || l.mode || ''), color: !walk && /^[0-9a-f]{6}$/i.test(l.routeColor ?? '') ? `#${l.routeColor}` : null, path });
+      legs.push({
+        walk, line: walk ? '' : (l.routeShortName || l.route || l.mode || ''), color: !walk && /^[0-9a-f]{6}$/i.test(l.routeColor ?? '') ? `#${l.routeColor}` : null, path,
+        kind: l.mode, from: placeName(l.from?.name), to: placeName(l.to?.name), headsign: l.headsign || undefined,
+        start: typeof l.startTime === 'number' ? clock(l.startTime) : undefined, end: typeof l.endTime === 'number' ? clock(l.endTime) : undefined,
+        durationS: typeof l.duration === 'number' ? l.duration : undefined, distanceM: typeof l.distance === 'number' ? l.distance : undefined,
+        stops: !walk && Array.isArray(l.intermediateStops) ? l.intermediateStops.length + 1 : undefined,
+      });
     }
     if (!legs.length) continue;
     const ride = it.legs!.find((l) => l.mode !== 'WALK')!;

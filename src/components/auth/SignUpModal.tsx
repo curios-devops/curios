@@ -12,8 +12,8 @@ interface SignUpModalProps {
   title?: string;
 }
 
-// Sign up is the same screen as sign in ("Log in or create your account"): the email code creates
-// the account when it's new. Kept so callers can keep asking for "sign up".
+// Sign up is the welcome screen ("Log in or create your account", over the world): the email code
+// creates the account when it's new.
 export default function SignUpModal(props: SignUpModalProps) {
-  return <SignInModal {...props} />;
+  return <SignInModal {...props} welcome />;
 }

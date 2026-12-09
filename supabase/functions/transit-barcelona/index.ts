@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
   const q = new URLSearchParams({
     app_id: env("TMB_APP_ID"), app_key: env("TMB_APP_KEY"),
     fromPlace: `${from[1]},${from[0]}`, toPlace: `${to[1]},${to[0]}`,
-    date, time, arriveBy: "false", mode: "TRANSIT,WALK", showIntermediateStops: "false", numItineraries: "3",
+    date, time, arriveBy: "false", mode: "TRANSIT,WALK", showIntermediateStops: "true", numItineraries: "3",
   });
   try {
     const res = await fetch(`https://api.tmb.cat/v1/planner/plan?${q}`, { signal: AbortSignal.timeout(3500) });

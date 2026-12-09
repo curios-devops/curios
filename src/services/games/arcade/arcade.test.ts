@@ -40,6 +40,17 @@ describe('arcade console page', () => {
     expect(html).not.toContain('text("</script>"');
     expect(scriptSafe('a</SCRIPT>b')).toBe('a<\\/SCRIPT>b');
   });
+  // On phones a touch's pointerdown is not a user gesture (its pointerup / touchend is): waking the
+  // audio only on pointerdown left every phone game silent.
+  it('wakes the sound on the touch end too, and plays with an iPhone on silent', () => {
+    const html = buildArcadeHtml('function init(){} function update(){}', DEFAULT_PALETTE);
+    expect(html).toMatch(/\['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'\]\.forEach\(function\(n\)\{ addEventListener\(n, audio, true\)/);
+    expect(html).toContain("navigator.audioSession.type = 'playback'");
+  });
+  // A shared link shows the game in play: the playtest's last screen goes to the parent.
+  it('sends the playtest screen with ready', () => {
+    expect(buildArcadeHtml('function init(){} function update(){}', DEFAULT_PALETTE)).toContain("post({ type: 'ready', problems: smoke(), shot: SHOT })");
+  });
   // The palette is injected into the page as code: only plain hex colors may get through.
   it('only accepts four hex colors as palette', () => {
     expect(safePalette(['#000', '#111111', '#abc', '#fff'])).toEqual(['#000', '#111111', '#abc', '#fff']);

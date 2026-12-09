@@ -29,5 +29,14 @@
   "mapsSatellite": "Satélite",
   "mapsMap": "Mapa",
   "mapsDeparts": "Sai às {time}",
-  "mapsLive": "em tempo real"
+  "mapsLive": "em tempo real",
+  "mapsStepWalkTo": "Caminhe até {place}",
+  "mapsStepWalk": "Caminhe",
+  "mapsStepTowards": "Sentido {place}",
+  "mapsStepStops": "{n} paragens",
+  "mapsStepGetOff": "Saia em {place}",
+  "mapsStepArrive": "Chegada",
+  "mapsSteps": "Passos",
+  "mapsShowMap": "Ver mapa",
+  "mapsShowSteps": "Ver passos"
 }

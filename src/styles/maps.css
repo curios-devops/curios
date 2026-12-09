@@ -60,6 +60,20 @@
 
 /* Place card: slides up from the bottom. */
 .maps-sheet { animation: maps-sheet-up 380ms cubic-bezier(.2,.9,.3,1) both; background: var(--ui-bg-primary); box-shadow: var(--ui-shadow-elevated); }
+/* Lowered, the card leaves the map in view; raised (drag or tap the handle), it holds the steps. */
+.maps-sheet { max-height: 46vh; transition: max-height 280ms cubic-bezier(.2,.9,.3,1); }
+.maps-sheet[data-raised] { max-height: 86vh; }
+.maps-handle { cursor: grab; }
+/* Written steps: a rail down the left — dotted for walks, the line's colour for rides. */
+.maps-steps ol { list-style: none; margin: 0; padding: 0; }
+.maps-step { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding-bottom: 14px; }
+.maps-step-rail { position: relative; display: flex; justify-content: center; }
+.maps-step-rail::before { content: ''; position: absolute; top: 26px; bottom: -14px; left: 50%; width: 4px; translate: -50% 0; border-radius: 9999px; background: var(--leg, var(--ui-border-default)); }
+.maps-step[data-walk] .maps-step-rail::before { width: 0; border-left: 3px dotted var(--ui-text-muted); background: none; }
+.maps-step[data-end] .maps-step-rail::before { display: none; }
+.maps-step-icon { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 9999px; display: grid; place-items: center; background: var(--ui-bg-elevated, var(--ui-bg-primary)); border: 1px solid var(--ui-border-subtle); color: var(--ui-text-secondary); }
+.maps-step-body { min-width: 0; padding-top: 3px; }
+.maps-line-pill { display: inline-block; min-width: 28px; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; text-align: center; }
 @keyframes maps-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
