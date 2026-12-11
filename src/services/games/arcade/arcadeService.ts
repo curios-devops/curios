@@ -67,46 +67,53 @@ export function nextArcadeModel(level: string): ArcadeLevel {
   return LADDER[Math.min(LADDER.length - 1, i < 0 ? 2 : i + 1)];
 }
 
-// v: 2 = this console has spr() / grad() / painted art (older app versions get the old prompt).
-async function invokeArcade(body: object): Promise<ArcadeGame> {
-  const { data, error } = await supabase.functions.invoke('arcade-generate', { body: { ...body, v: 2 } });
-  if (error || !data?.code) throw new Error(error?.message ?? data?.error ?? 'arcade-generate failed');
-  return data as ArcadeGame;
-}
-
 export type BuildEvent = { type: 'progress'; chars: number } | { type: 'fixing' } | { type: 'painting' };
 
+/** The server writes something at least every 15 s (progress, or a ": ping" line); this long
+ *  without a byte, the stream is dead (phone asleep, network gone) and the studio says so. */
+export const STREAM_STALL_MS = 45_000;
+
+// v: 2 = this console has spr() / grad() / painted art (older app versions get the old prompt).
 async function streamArcade(body: object, onEvent: (e: BuildEvent) => void): Promise<ArcadeGame> {
   // The user's token when signed in, so the game is credited to them ("Creative" cards).
   const { data: { session } } = await supabase.auth.getSession();
-  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/arcade-generate`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${session?.access_token ?? import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-    },
-    body: JSON.stringify({ ...body, v: 2 }),
-  });
-  if (!res.ok || !res.body) throw new Error(`arcade-generate ${res.status}`);
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const events = buffer.split('\n\n');
-    buffer = events.pop() ?? '';
-    for (const raw of events) {
-      if (!raw.startsWith('data: ')) continue;
-      const ev = JSON.parse(raw.slice(6));
-      if (ev.type === 'done') return ev.game as ArcadeGame;
-      if (ev.type === 'error') throw new Error('arcade-generate failed');
-      onEvent(ev);
+  const stall = new AbortController();
+  let timer = setTimeout(() => stall.abort(), STREAM_STALL_MS);
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => stall.abort(), STREAM_STALL_MS); };
+  try {
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/arcade-generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${session?.access_token ?? import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+      },
+      body: JSON.stringify({ ...body, v: 2 }),
+      signal: stall.signal,
+    });
+    if (!res.ok || !res.body) throw new Error(`arcade-generate ${res.status}`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      alive();
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop() ?? '';
+      for (const raw of events) {
+        if (!raw.startsWith('data: ')) continue;
+        const ev = JSON.parse(raw.slice(6));
+        if (ev.type === 'done') return ev.game as ArcadeGame;
+        if (ev.type === 'error') throw new Error('arcade-generate failed');
+        onEvent(ev);
+      }
     }
+    throw new Error('arcade-generate: stream ended');
+  } finally {
+    clearTimeout(timer);
   }
-  throw new Error('arcade-generate: stream ended');
 }
 
 /** Streams the generation: progress events (characters written so far) while the model works. */
@@ -158,9 +165,10 @@ export function improveArcadeGame(id: string, feedback: string, model: string, l
   return streamArcade({ improve: { id, feedback }, model, language }, onEvent);
 }
 
-/** The game threw in the smoke test → one server-side fix of the stored game. */
-export function repairArcadeGame(id: string, error: string, model: string, language: string): Promise<ArcadeGame> {
-  return invokeArcade({ repair: { id, error }, model, language });
+/** The game threw (smoke test or mid-play) or failed its playtest → one server-side fix of the
+ *  stored game, streamed like a build. */
+export function repairArcadeGame(id: string, error: string, model: string, language: string, onEvent: (e: BuildEvent) => void): Promise<ArcadeGame> {
+  return streamArcade({ repair: { id, error }, model, language }, onEvent);
 }
 
 /** The playtest's screen, scaled up with crisp pixels to a 1200x630 card on the game's

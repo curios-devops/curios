@@ -27,7 +27,8 @@ THEME = DARK
 ### SEASON — seasonal look on the landing (welcome screen only)
 CHRISTMAS = green logo mark with a red centre and a Santa hat, light snowfall (in Space: tiny
 stars that shine and fade in ever-new spots above the question box, and one bigger Christmas star
-with a swelling halo) and a quiet "Merry Christmas from Curios" greeting. It only shows from 1 December to 6 January,
+with a swelling halo) and a quiet "Merry Christmas from Curios" greeting. Only on a first visit: someone
+coming back (a later visit, or signed in) gets the usual landing. It only shows from 1 December to 6 January,
 so it can stay on; the rest of the app never changes. OFF = never. Default = OFF
 ```
 SEASON = CHRISTMAS
@@ -244,9 +245,8 @@ PROMO_STYLE = GARLAND
 ### Promo animation over the price (no setting: a folder)
 While PROMO_LABEL and PROMO_REGULAR_MONTHLY are on, the pricing window opens on the regular
 price and a small animation plays over the Premium price, then the price drops to the promo one.
-Each animation is a folder in `src/promos/` (today `christmas-santa`: Santa's sleigh rising across
-the window with sleigh bells, the prices halving as he passes). Delete the folder and the window just
-shows the promo price; drop in another folder to replace it.
+Each animation is a folder in `src/promos/` (none today: the Christmas Santa sleigh was removed on
+2026-12-11). With no folder the window just shows the promo price; drop in a folder to add one.
 
 ### PROMO_REGULAR_MONTHLY — regular monthly price, shown struck through next to the price
 Default = OFF · any price text (e.g. $10), or OFF

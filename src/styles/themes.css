@@ -158,10 +158,13 @@ html[data-accent="system"] [data-home-look] .home-composer {
     linear-gradient(180deg, color-mix(in srgb, var(--ui-text-primary) 4.5%, transparent), transparent 42%),
     var(--ui-bg-elevated);
 }
+/* The comet is a conic gradient whose start angle turns (@property), drawn inside the frame's own
+   rounded box: no overflow clipping, so the box's mode menu opens over the page instead of being
+   cut off at the box's edge (seen on phones, where it opens upward). */
+@property --system-sweep { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 html[data-accent="system"] [data-home-look="silk"] .home-composer-frame {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
   padding: 1px;
   border-radius: 19px;
   background: color-mix(in srgb, var(--ui-text-primary) 10%, transparent);
@@ -172,17 +175,14 @@ html[data-accent="system"] [data-home-look="silk"] .home-composer-frame:focus-wi
 html[data-accent="system"] [data-home-look="silk"] .home-composer-frame::before {
   content: '';
   position: absolute;
-  left: 50%;
-  top: 50%;
+  inset: 0;
   z-index: -1;
-  width: max(200%, 24rem);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: conic-gradient(transparent 0deg, transparent 62%, rgb(0 153 255 / 0.95) 78%, rgb(255 255 255 / 0.95) 86%, transparent 94%);
+  border-radius: inherit;
+  background: conic-gradient(from var(--system-sweep), transparent 0deg, transparent 62%, rgb(0 153 255 / 0.95) 78%, rgb(255 255 255 / 0.95) 86%, transparent 94%);
   animation: system-sweep 4.5s linear infinite;
   pointer-events: none;
 }
-@keyframes system-sweep { to { rotate: 1turn; } }
+@keyframes system-sweep { to { --system-sweep: 1turn; } }
 html[data-accent="system"] [data-home-look="sober"] .home-composer {
   border: 1px solid var(--accent-primary);
   box-shadow:
@@ -353,6 +353,18 @@ html[data-accent="space"] {
 html[data-accent="space"] :is(h1, h2, h3).font-bricolage {
   font-weight: 700;
   letter-spacing: -0.035em;
+}
+
+/* The Home question in Instrument Serif (Google Fonts, OFL), as alphasignal.ai's headline: one
+   regular weight, set large and nearly untracked. The greeting above it stays D-DIN. */
+html[data-accent="space"] {
+  --home-title-size: clamp(40px, 8vw, 66px);
+  --home-title-weight: 400;
+  --home-title-tracking: -0.01em;
+  --home-title-leading: 1.04;
+}
+html[data-accent="space"] .home-title .home-line:not(.home-title__greeting) {
+  font-family: 'Instrument Serif', Georgia, serif;
 }
 
 /* No logo mark for now — the wordmark alone, as xgenlabs' "XGEN Labs". */
