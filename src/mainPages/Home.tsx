@@ -29,6 +29,8 @@ import { christmasLanding } from '../config/season.ts';
 import DayNightToggle from '../components/theme/DayNightToggle.tsx';
 import HomeTiles from '../components/home/HomeTiles.tsx';
 import SilkBackground from '../components/home/SilkBackground.tsx';
+import DotField from '../components/home/DotField.tsx';
+import ShootingStars from '../components/home/ShootingStars.tsx';
 import { getUserFirstName } from '../utils/userName.ts';
 import { useWelcomeScreen } from '../hooks/useWelcomeScreen.ts';
 
@@ -68,18 +70,22 @@ export default function Home() {
       : '#1F2937'
     : accentColors.hover;
   const isWelcome = useWelcomeScreen();
-  // Christmas look (app-settings.md → SEASON): the landing only; back on Home it is the usual page.
-  const christmas = isWelcome && christmasLanding();
   // The "visual curiosity engine" line introduces Curios to newcomers only: never for a
   // signed-in user, nor on a later visit (remembered on this device), nor back on Home.
   const [firstVisit] = useState(() => !localStorage.getItem(SUBTITLE_SEEN_KEY));
   const showSubtitle = isWelcome && firstVisit && !session;
-  // System (gluestack.io): a newcomer gets the blue silk and the sweeping border; once we know them
-  // (signed in, this device signed in before, or a later visit) the calm rapidnative.com page: only
-  // the question, no logo mark, nothing moving.
+  // Someone we know: signed in, this device signed in before, or a later visit.
   const [knownUser] = useState(() => { try { return localStorage.getItem('curios_known_user') === '1'; } catch { return false; } });
-  const homeLook = selectedAccentColor === 'system' ? (session || knownUser || !firstVisit ? 'sober' : 'silk') : undefined;
+  const returning = !!session || knownUser || !firstVisit;
+  // Christmas look (app-settings.md → SEASON): the landing of a first visit only; someone coming
+  // back (and Home after another page) gets the usual page.
+  const christmas = isWelcome && christmasLanding() && !returning;
+  // System (gluestack.io): a newcomer gets the blue silk and the sweeping border; once we know them
+  // the calm rapidnative.com page: only the question, no logo mark, nothing moving.
+  const homeLook = selectedAccentColor === 'system' ? (returning ? 'sober' : 'silk') : undefined;
   const sober = homeLook === 'sober';
+  // Space, coming back: the dot field born at the question box (DotField.tsx, after alphasignal).
+  const spaceDots = selectedAccentColor === 'space' && returning;
   // The big mark's effect rotates per visit: Search's radar ping, the classic pulse, or eyes
   // that follow the pointer. ?logo=ping|pulse|eyes forces one (to preview it).
   const [logoEffect] = useState<'ping' | 'pulse' | 'eyes'>(() => {
@@ -177,6 +183,7 @@ export default function Home() {
     <div
       className="nebula-sky min-h-screen relative isolate transition-colors duration-200"
       data-home-look={homeLook}
+      data-space-look={spaceDots ? 'dots' : undefined}
       style={{
         backgroundColor: 'var(--ui-bg-primary)',
         color: 'var(--ui-text-primary)',
@@ -189,6 +196,8 @@ export default function Home() {
       {homeLook === 'silk' && <SilkBackground dark={isDarkMode} />}
       {/* Space at Christmas: stars over the whole hero, down to the question box. */}
       {christmas && selectedAccentColor === 'space' && <ChristmasStars />}
+      {spaceDots && <DotField dark={isDarkMode} />}
+      {selectedAccentColor === 'space' && <ShootingStars />}
       {/* Top right: Login and Get Started buttons. Theme is now chosen from the
           sidebar (icons next to the logo); accent color moved to Settings
           (signed-in only) — see Sidebar.tsx / GeneralSection.tsx. */}

@@ -7,7 +7,7 @@
 // of each fade). Reduced motion: still stars.
 import { useEffect, useRef } from 'react';
 
-const STARS = 56;
+const STARS = 28; // half the first sky: quieter
 
 const place = (el: HTMLElement) => {
   el.style.left = `${Math.random() * 98 + 1}%`;
@@ -50,9 +50,9 @@ export default function ChristmasStars() {
             style={{
               width: size,
               height: size,
-              ['--peak' as string]: (0.45 + Math.random() * 0.5).toFixed(2),
-              animationDelay: `${-Math.random() * 7}s`,
-              animationDuration: `${3 + Math.random() * 4}s`,
+              ['--peak' as string]: (0.2 + Math.random() * 0.35).toFixed(2),
+              animationDelay: `${-Math.random() * 11}s`,
+              animationDuration: `${6 + Math.random() * 5}s`,
             }}
           />
         );

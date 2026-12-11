@@ -80,11 +80,11 @@ export default function ArcadeStudio({ info, query, onClose }: { info: GameInfo;
     return () => clearInterval(id);
   }, [phase]);
 
-  const onBuildEvent = (e: BuildEvent) => {
+  const onBuildEvent = useCallback((e: BuildEvent) => {
     if (e.type === 'fixing') { setFixing(true); setPct(93); }
     else if (e.type === 'painting') { setPainting(true); setPct(94); }
     else setPct((p) => Math.max(p, 12 + 80 * Math.min(1, e.chars / EXPECTED_CHARS[mode])));
-  };
+  }, [mode]);
 
   // One credit, then stream the build (a new game, or a better version of the current one).
   const run = async (make: () => Promise<ArcadeGame>, onAccess?: () => void) => {
@@ -152,18 +152,20 @@ export default function ArcadeStudio({ info, query, onClose }: { info: GameInfo;
     return run(() => improveArcadeGame(game.id, text, stronger, currentLanguage.code, onBuildEvent), () => setModel(stronger));
   };
 
-  // The console's smoke test threw, or its playtest found the game can't be played or is silent
-  // → one free fix of the same game by the next model up, then give up.
+  // The game threw (smoke test or mid-play), or its playtest found it can't be played or is
+  // silent → one free fix of the same game by the next model up, then give up. The bar follows
+  // the rewrite like a build (it used to sit at 95% with no news until the answer came, or never).
   const fix = useCallback((message: string) => {
     if (!game) return;
     repairedRef.current = true;
     setFixing(true);
-    setPct(95);
+    setPainting(false);
+    setPct(3);
     setPhase('build');
-    repairArcadeGame(game.id, message, model, currentLanguage.code)
+    repairArcadeGame(game.id, message, model, currentLanguage.code, onBuildEvent)
       .then((fixed) => { setGame(fixed); if (fixed.level) setModel(fixed.level); setPhase('play'); })
       .catch(() => setPhase('error'));
-  }, [game, model, currentLanguage.code]);
+  }, [game, model, currentLanguage.code, onBuildEvent]);
   const onGameError = useCallback((message: string) => {
     if (!game || repairedRef.current) setPhase('error');
     else fix(message);

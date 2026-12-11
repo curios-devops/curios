@@ -124,12 +124,12 @@ themes. Read it before writing any UI. Every line here should change what you bu
     visit on a device (`curios_intro_seen` in localStorage).
     Back on Home after another page, only the headline and the composer.
   - **Seasonal landing (Christmas, `SEASON` in app-settings.md, 1 Dec–6 Jan):** only on the welcome
-    screen. The mark's C turns the map palette's green ink (#4E8C3F) with the logo red (#E5484D)
+    screen of a first visit (someone coming back or signed in gets the usual landing). The mark's C turns the map palette's green ink (#4E8C3F) with the logo red (#E5484D)
     centre and a small Santa hat that settles once; ~20 small muted flakes fall slowly behind it
-    (35 % opacity, none with reduced motion). Space (black and white, a sky) gets 56 tiny stars (1–2.6px) in
-    ink instead, over the whole hero but never below the top of the question box: each fades in,
-    shines and fades out, then comes back somewhere else. One four-point Christmas star (24px, right
-    of the headline), much bigger than the rest, glows slowly with a halo that swells to ~150px;
+    (35 % opacity, none with reduced motion). Space (black and white, a sky) gets 28 tiny stars (1–2.6px) in
+    ink instead, over the whole hero but never below the top of the question box: each fades in
+    (to 20–55 %), shines and fades out over 6–11 s, then comes back somewhere else. One four-point
+    Christmas star (24px, right of the headline), much bigger than the rest, glows slowly (8 s);
     still with reduced motion.
     The greeting "Merry Christmas from Curios" is a quiet note over "What are you curious about
     today?": the UI face, max(14px, .36em), regular, plain case, muted ink, never the display style.
@@ -201,6 +201,14 @@ fonts a theme needs beyond index.html are fetched only when it is picked (`THEME
   (`[data-logo-mark]`), and the Nebula sky (a few tiny stars drifting, `.nebula-sky`) on dark Home.
   No tile wall on Space's Home (2026-12-08): its black sky has only the stars; the Christmas star
   is tilted 15° and its light stretches along its four points (a +), never a round halo.
+  Space Home (2026-12-11): the question is set in **Instrument Serif** 400 (alphasignal.ai's
+  headline face, Google Fonts), clamp(40px, 8vw, 66px), −0.01em; the greeting above stays D-DIN.
+  Every 9–20 s a shooting star (a 110px ink line with a 3px head, ~1 s, at most 75 %) crosses the
+  top of the sky. A returning visitor gets the dot field instead of the drifting stars (after
+  alphasignal.ai/newsletter): 1px ink dots every 4px, about half lit at uneven levels (max 34 %
+  at night, 22 % by day), born at the question box and opening outward in a wide ellipse in
+  2 s with a brighter front, then breathing slowly; fades out over the bottom 30 % of the screen.
+  None of it moves with reduced motion.
 - Header account button, every theme: guests see Sign up, free accounts Upgrade, Pro their photo
   (or initials) with a small crown in a circle at the bottom right (`UserBadge`). Incognito
   (Settings → General) swaps the photo for a ghost.

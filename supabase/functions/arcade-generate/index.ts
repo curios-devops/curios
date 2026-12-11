@@ -11,7 +11,7 @@
 // Body { improve: { id, feedback }, model, language }  → a better version of that game (new row)
 //   Both answer with Server-Sent Events: { type: 'progress', chars } while the model writes,
 //   { type: 'fixing' }, then { type: 'done', game } or { type: 'error' }.
-// Body { repair: { id, error }, model, language } → JSON game, after one fix (not streamed).
+// Body { repair: { id, error }, model, language } → SSE like a build, then the fixed game.
 // Body { questions: { inspiredBy, genres, description, query, can3d, styles }, language } → { questions }:
 //   the studio's 1-3 questions for this game (Luna), each with options, the first one recommended.
 const corsHeaders = {
@@ -532,6 +532,9 @@ function streamGame(
   const stream = new ReadableStream({
     async start(controller) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      // A comment line every 15 s: the connection never looks dead (between models, while one
+      // thinks), so the client can tell a stalled stream from a slow model.
+      const ping = setInterval(() => { try { controller.enqueue(encoder.encode(": ping\n\n")); } catch { /* closed */ } }, 15_000);
       try {
         const { game, model } = await withFallback(chain, async (w) =>
           checked(await w.stream(user, spec, (chars) => send({ type: "progress", chars })), w, spec, () => send({ type: "fixing" })));
@@ -544,6 +547,7 @@ function streamGame(
         console.error("arcade-generate stream error", err);
         send({ type: "error" });
       }
+      clearInterval(ping);
       controller.close();
     },
   });
@@ -638,21 +642,20 @@ Never ask about difficulty, lives or controls: the console already has them.`,
       return json({ questions });
     }
 
-    // The client's smoke test threw at runtime, or its playtest found the game can't be played or
-    // is silent → one fix of the stored game, by the next model up (the one that wrote it missed it).
+    // The game threw (smoke test or mid-play), or its playtest found it can't be played or is
+    // silent → one fix of the stored game, by the next model up (the one that wrote it missed it).
+    // Streamed like a build: a whole game rewritten by a bigger model can take minutes, and a
+    // silent request hung the studio on "fixing a detail".
     if (body?.repair?.id) {
       const row = await getRow(body.repair.id);
       if (!row) return json({ error: "Not found" }, 404);
       const spec = specOf(row, language, v2);
       const current = { title: row.title, howTo: row.how_to, buttons: row.buttons, axes: row.axes, palette: row.palette, code: bareCode(row.code) };
       const level = REPAIR_UP[levelOf(row.model)];
-      const { game: fixed, model } = await withFallback(chainFor(level, level === "sol"), async (w) =>
-        checked(await w.ask(fixRequest(current, String(body.repair.error ?? "").slice(0, 800)), spec), w, spec, () => {}));
-      const [updated] = await db(`arcade_games?id=eq.${row.id}`, {
+      return streamGame(chainFor(level, level === "sol"), fixRequest(current, String(body.repair.error ?? "").slice(0, 800)), spec, async (fixed, model) => (await db(`arcade_games?id=eq.${row.id}`, {
         method: "PATCH",
         body: JSON.stringify({ code: withScreen(fixed.code, spec), palette: fixed.palette, buttons: buttonLabels(fixed.buttons), axes: fixed.axes === "x" ? "x" : "xy", model }),
-      });
-      return json(out(updated));
+      }))[0]);
     }
 
     // Remake: the player said what to improve → a better version (stronger model), new row.
