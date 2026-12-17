@@ -92,6 +92,7 @@ function MovieRoute() {
 const GameFactPage = lazyRetry(() => import('./services/games/pages/GameFactPage.tsx'));
 const MusicFactPage = lazyRetry(() => import('./services/music/pages/MusicFactPage.tsx'));
 const MapsPage = lazyRetry(() => import('./services/maps/pages/MapsPage.tsx'));
+const SocialResults = lazyRetry(() => import('./services/social/pages/SocialResults.tsx'));
 const SongPage = lazyRetry(() => import('./services/music/song/SongPage.tsx'));
 const ExplainSongPage = lazyRetry(() => import('./services/music/song/ExplainSongPage.tsx'));
 const TelePage = lazyRetry(() => import('./services/telemetry/TelePage.tsx'));
@@ -178,6 +179,7 @@ const router = createBrowserRouter(
         { path: '/games-results', element: <LazyPageWrapper><GameFactPage /></LazyPageWrapper> },
         { path: '/music-results', element: <LazyPageWrapper><MusicFactPage /></LazyPageWrapper> },
         { path: '/maps-results', element: <LazyPageWrapper><MapsPage /></LazyPageWrapper> },
+        { path: '/social-results', element: <LazyPageWrapper><SocialResults /></LazyPageWrapper> },
         { path: '/song/:id', element: <LazyPageWrapper><SongPage /></LazyPageWrapper> },
         { path: '/song-explain', element: <LazyPageWrapper><ExplainSongPage /></LazyPageWrapper> },
         { path: '/arcade', element: <LazyPageWrapper><ArcadeCatalog /></LazyPageWrapper> },

@@ -151,6 +151,8 @@ export default function ButtonBar({
         return t('music') || 'Music';
       case 'maps':
         return t('maps') || 'Maps';
+      case 'social':
+        return t('social') || 'Social';
       case 'character':
         return t('character') || 'Character';
       case 'avatar':

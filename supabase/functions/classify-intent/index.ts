@@ -6,7 +6,7 @@
 // A third question rates difficulty (tier: easy|normal|complex) → the client answers with
 // Luna / Sol / Astra. Body { query, only: "tier" } asks just that (explicit modes skip routing);
 // with news: true it also returns news (probability the answer depends on current events).
-// Returns { mode, probabilities?, buyProbability, movieProbability, musicProbability, gameProbability, mapsProbability
+// Returns { mode, probabilities?, buyProbability, movieProbability, musicProbability, gameProbability, mapsProbability, socialProbability
 // (each null when unknown), tier (null when unknown), backend }. The topic predicates send a film,
 // a song/artist/album or a video game to its own page.
 // Body { query, location?, only: "magazine" } → { sections: [main, …3 more], news, tier } for Magazine.
@@ -177,6 +177,10 @@ const GAME_INSTRUCTIONS =
 // Maps 🗺️: same call. Questions whose answer is best shown on a map go to the AI map page.
 const MAPS_INSTRUCTIONS =
   "The answer is best shown on a map: places near the user or in a named city, neighborhood or region (restaurants, cafes, bars, shops, pharmacies, parks, beaches, hotels, sights), what is open nearby now or later, where to stay, live or go in a place, which areas or neighborhoods to explore, trip or road-trip plans across places, distances or directions between places. Not general facts about a country or city (history, population, economy, politics), news, weather alone, or buying a product online.";
+
+// Social 💬: the user wants what PEOPLE POST — videos and threads on TikTok, Instagram, YouTube or Reddit.
+const SOCIAL_INSTRUCTIONS =
+  "The user wants to see what people post on social platforms: TikTok, Instagram, YouTube or Reddit videos, reels, shorts, posts, threads or discussions; what people, users, developers or fans are saying or think about something; reactions, opinions, reviews by creators, viral or trending posts; videos showing people doing something. Not a plain question about a topic answered by facts, news articles, a how-to explanation or an explainer video made for the user, and not a film, song or game fact sheet.";
 
 const SYSTEM_PROMPT = `You are an intent router. ${MODE_INSTRUCTIONS}
 Classify the user's query into exactly ONE mode:
@@ -414,6 +418,7 @@ Deno.serve(async (req: Request) => {
       { type: "predicate", name: "music", instructions: MUSIC_INSTRUCTIONS },
       { type: "predicate", name: "game", instructions: GAME_INSTRUCTIONS },
       { type: "predicate", name: "maps", instructions: MAPS_INSTRUCTIONS },
+      { type: "predicate", name: "social", instructions: SOCIAL_INSTRUCTIONS },
       tierQuestion,
       languageQuestion,
     ], DECISIONS_TIMEOUT_MS);
@@ -427,6 +432,7 @@ Deno.serve(async (req: Request) => {
         const music = answers?.music?.probability;
         const game = answers?.game?.probability;
         const maps = answers?.maps?.probability;
+        const social = answers?.social?.probability;
         return jsonResponse({
           mode: top.value,
           probabilities,
@@ -435,6 +441,7 @@ Deno.serve(async (req: Request) => {
           musicProbability: typeof music === "number" ? music : null,
           gameProbability: typeof game === "number" ? game : null,
           mapsProbability: typeof maps === "number" ? maps : null,
+          socialProbability: typeof social === "number" ? social : null,
           tier: topTier(answers),
           language: topLanguage(answers),
           backend: "decisions",

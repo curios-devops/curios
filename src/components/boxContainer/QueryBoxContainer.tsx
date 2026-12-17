@@ -18,6 +18,7 @@ import { classifyIntent, detectLanguage } from '../../services/auto/intentRouter
 import { useLanguage } from '../../contexts/LanguageContext.tsx';
 import { resolveBuyIntent } from '../../services/search/buyIntent.ts';
 import { isMovieQuery } from '../../services/auto/movieDetection.ts';
+import { socialLevel } from '../../services/social/socialRoute.ts';
 
 const BUY_PROBABILITY_THRESHOLD = 0.5;
 const MOVIE_PROBABILITY_THRESHOLD = 0.5;
@@ -102,6 +103,8 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
         return '/music-results';
       case 'maps':
         return '/maps-results';
+      case 'social':
+        return '/social-results';
       case 'character':
         return '/character';
       case 'avatar':
@@ -158,6 +161,7 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
     // Explicit modes (selectedMode !== 'auto') are honored as-is — no classification.
     let resolvedMode = selectedMode;
     let buyIntentDetected = false;
+    let socialTab = false;
     // Movie 🍿: a film query in Auto or Video goes straight to Video with movie behavior —
     // local detection, so Auto also skips the router call. Other modes are left as chosen.
     let isMovie = (selectedMode === 'movies' && !hasImages) ||
@@ -178,16 +182,22 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
       buyIntentDetected = intent.buyProbability !== null
         ? intent.buyProbability >= BUY_PROBABILITY_THRESHOLD
         : (await resolveBuyIntent(trimmedQuery)).isBuyIntent;
+      // Social 💬 (what people post on TikTok, Instagram, YouTube, Reddit) — asking for posts
+      // beats the topic, so it comes right after buying. Weaker → Search with the Social tab.
+      const social = buyIntentDetected ? null : socialLevel(intent.socialProbability);
+      const isSocial = social === 'page';
+      socialTab = social === 'tab';
       // Movie 🍿 the local list missed (any title, actor, director, showtimes…).
       // Buying (e.g. merch, tickets deals) keeps priority for the sponsor carousel.
-      isMovie = !buyIntentDetected && (intent.movieProbability ?? 0) >= MOVIE_PROBABILITY_THRESHOLD;
+      isMovie = !buyIntentDetected && !isSocial && (intent.movieProbability ?? 0) >= MOVIE_PROBABILITY_THRESHOLD;
       // Music 🎵 (a song, singer, band or album) — same call, after buying and films.
-      const isMusic = !buyIntentDetected && !isMovie && (intent.musicProbability ?? 0) >= MUSIC_PROBABILITY_THRESHOLD;
+      const isMusic = !buyIntentDetected && !isSocial && !isMovie && (intent.musicProbability ?? 0) >= MUSIC_PROBABILITY_THRESHOLD;
       // Games 🎮 (a video game or franchise) — same call, after music.
-      const isGame = !buyIntentDetected && !isMovie && !isMusic && (intent.gameProbability ?? 0) >= GAME_PROBABILITY_THRESHOLD;
+      const isGame = !buyIntentDetected && !isSocial && !isMovie && !isMusic && (intent.gameProbability ?? 0) >= GAME_PROBABILITY_THRESHOLD;
       // Maps 🗺️ (places, nearby, open later, where to stay, trips) — same call, after games.
-      const isMaps = !buyIntentDetected && !isMovie && !isMusic && !isGame && (intent.mapsProbability ?? 0) >= MAPS_PROBABILITY_THRESHOLD;
+      const isMaps = !buyIntentDetected && !isSocial && !isMovie && !isMusic && !isGame && (intent.mapsProbability ?? 0) >= MAPS_PROBABILITY_THRESHOLD;
       resolvedMode = buyIntentDetected ? 'fastsearch'
+        : isSocial ? 'social'
         : isMovie ? 'movie'
         : isMusic ? 'music'
         : isGame ? 'games'
@@ -211,13 +221,15 @@ export default function QueryBoxContainer({ onModeChange, rotateHint }: QueryBox
     // (explicit "Search" mode selections still self-detect on the results page).
     const buyParam = buyIntentDetected ? '&buy=1' : '';
     const movieParam = isMovie ? '&movie=1' : '';
+    // Some social intent, not enough for the Social page: Search also asks the social sources.
+    const socialParam = socialTab && resolvedMode === 'fastsearch' ? '&social=1' : '';
 
     // Launched — drop the saved draft so we don't restore a stale query later.
     try { sessionStorage.removeItem('home_search_draft'); } catch { /* ignore */ }
 
     // No question with a file: the file's name stands in (Search summarizes or describes it).
     const askedQuery = trimmedQuery || fileRefs.map((f) => f.name).join(', ');
-    navigate(`${route}${route.includes('?') ? '&' : '?'}q=${encodeURIComponent(askedQuery)}${filesParam}${buyParam}${movieParam}`);
+    navigate(`${route}${route.includes('?') ? '&' : '?'}q=${encodeURIComponent(askedQuery)}${filesParam}${buyParam}${movieParam}${socialParam}`);
   };
 
   // Enter no longer launches the search — it inserts a newline (use the arrow
