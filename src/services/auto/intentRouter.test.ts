@@ -31,6 +31,11 @@ describe('classifyIntent (Auto mode router)', () => {
     expect((await classifyIntent('restaurantes cerca abiertos en dos horas')).mapsProbability).toBe(0.94);
   });
 
+  it('passes the social predicate through (it picks the Social page or tab)', async () => {
+    mockResponse = { data: { mode: 'search', buyProbability: 0.02, socialProbability: 0.88, backend: 'decisions' }, error: null };
+    expect((await classifyIntent('what are people saying about cursor on reddit')).socialProbability).toBe(0.88);
+  });
+
   beforeEach(() => {
     mockResponse = { data: null, error: null };
   });
@@ -44,7 +49,7 @@ describe('classifyIntent (Auto mode router)', () => {
 
   it('passes Video (movie) and Character decisions through', async () => {
     mockResponse = { data: { mode: 'movie', buyProbability: 0.02, backend: 'decisions' }, error: null };
-    expect(await classifyIntent('how do black holes form')).toEqual({ mode: 'movie', buyProbability: 0.02, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, language: null });
+    expect(await classifyIntent('how do black holes form')).toEqual({ mode: 'movie', buyProbability: 0.02, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, socialProbability: null, language: null });
 
     mockResponse = { data: { mode: 'character', buyProbability: 0.01, backend: 'decisions' }, error: null };
     expect((await classifyIntent('can we practice my job interview')).mode).toBe('character');
@@ -53,7 +58,7 @@ describe('classifyIntent (Auto mode router)', () => {
   // Cinematic was merged into Video and must never be a route target, even if the server sends it.
   it('maps retired or unknown modes to search', async () => {
     mockResponse = { data: { mode: 'cinematic', buyProbability: null }, error: null };
-    expect(await classifyIntent('x')).toEqual({ mode: 'search', buyProbability: null, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, language: null });
+    expect(await classifyIntent('x')).toEqual({ mode: 'search', buyProbability: null, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, socialProbability: null, language: null });
   });
 
   // buyProbability null tells the caller the server fell back and it must resolve buy intent
@@ -66,7 +71,7 @@ describe('classifyIntent (Auto mode router)', () => {
   // Auto must never block the user.
   it('degrades to search on errors and empty input', async () => {
     mockResponse = { data: null, error: new Error('boom') };
-    expect(await classifyIntent('anything')).toEqual({ mode: 'search', buyProbability: null, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, language: null });
-    expect(await classifyIntent('   ')).toEqual({ mode: 'search', buyProbability: null, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, language: null });
+    expect(await classifyIntent('anything')).toEqual({ mode: 'search', buyProbability: null, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, socialProbability: null, language: null });
+    expect(await classifyIntent('   ')).toEqual({ mode: 'search', buyProbability: null, movieProbability: null, musicProbability: null, gameProbability: null, mapsProbability: null, socialProbability: null, language: null });
   });
 });

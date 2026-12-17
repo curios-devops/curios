@@ -1,4 +1,4 @@
-import { Clock, Search, Image, Video, Newspaper, ArrowLeft } from 'lucide-react';
+import { Clock, Search, Image, Video, Newspaper, ArrowLeft, MessagesSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useGoBack } from '../../hooks/useGoBack.ts';
 import ShareMenu from '../ShareMenu';
@@ -17,6 +17,8 @@ interface TopBarProps {
   // When provided, renders this instead of the Share button (Fast Search uses
   // it for the Ask Deeper toggle, since its own DynamicShareRow replaces Share).
   rightSlot?: ReactNode;
+  // Search's Social tab: present only while the social sources have results.
+  showSocial?: boolean;
 }
 
 export default function TopBar({
@@ -28,7 +30,8 @@ export default function TopBar({
   shareTitle = '',
   shareText = '',
   images,
-  rightSlot
+  rightSlot,
+  showSocial = false
 }: TopBarProps) {
   const goBack = useGoBack();
   const { t } = useTranslation();
@@ -36,6 +39,7 @@ export default function TopBar({
   const tabs = [
     { id: 'answer', label: t('tabOverview'), icon: Search },
     { id: 'images', label: t('images'), icon: Image },
+    ...(showSocial ? [{ id: 'social', label: t('social'), icon: MessagesSquare }] : []),
     { id: 'videos', label: t('tabVideos'), icon: Video },
     { id: 'news', label: t('sources'), icon: Newspaper },
   ];

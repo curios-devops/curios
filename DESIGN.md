@@ -263,6 +263,17 @@ blue `#9CC3EE`/`#3C78B8`, coral `#F19C8F`/`#B8493B`, teal `#8CCFC2`/`#2F8C7C`.
 - Motion: camera flies (1.8 s), search ring wanders, dots pop (420 ms), shapes swell (750 ms,
   ease-out-back), labels fade in; all off under `prefers-reduced-motion`.
 
+## Social (`/social-results`, and the Social tab in Search) — 2026-12-17
+One grid for both (`SocialResultsGrid`): **Short videos** (TikTok, Instagram, Shorts) in 9:16 cards,
+2 / 3 / 4 columns; **YouTube** in 16:9, 1 / 2 columns; **Conversations** (Reddit) as full-width text
+cards. Cards are `rounded-lg`, `1px var(--ui-border-default)` on `--ui-bg-elevated`; title
+`text-sm font-semibold`; byline platform · community · author · date in `--ui-text-secondary`; only the
+numbers the provider returned (views, likes, ▲ score, comments) in `--ui-text-tertiary`. Platform name
+and duration sit on the thumbnail in `bg-black/60` pills. Tapping a video opens the platform's own
+embed player in a dark overlay (`bg-black/80`, the one `shadow-lg`) with "Open on <platform>"; nothing
+is downloaded. Sources appear as they answer; an empty or failed search goes to Search, never an empty page.
+The Social tab sits right after Images and exists only while it has results.
+
 ## Do's and Don'ts
 - Do open the page in light and dark, on Space and one other theme,
   and compare it to this file.

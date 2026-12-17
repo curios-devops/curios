@@ -31,6 +31,8 @@ import ProductCard from '../../../components/shopping/ProductCard';
 import ExploreFurther, { useExplorePrep } from '../components/ExploreFurther';
 import { getCached, setCached } from '../searchCache.ts';
 import { useLanguage } from '../../../contexts/LanguageContext.tsx';
+import { useSocialSearch } from '../../social/useSocialSearch';
+import SocialResultsGrid from '../../social/SocialResultsGrid';
 
 // Sponsor/product carousel is capped here — legacy search capped at 4, this replaces
 // it with up to 10 so the carousel has enough tiles to actually scroll.
@@ -179,6 +181,13 @@ export default function FastSearchResults() {
   const [sponsorProducts, setSponsorProducts] = useState<AmazonProduct[]>([]);
   const [followUpQuestions, setFollowUpQuestions] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState('answer');
+  // Social tab: Auto saw some social intent (&social=1). The sources are asked in the background;
+  // the tab exists only while they have results, and an emptied tab sends the reader back.
+  const social = useSocialSearch(query, searchParams.get('social') === '1');
+  const hasSocial = social.results.length > 0;
+  useEffect(() => {
+    if (activeTab === 'social' && !hasSocial) setActiveTab('answer');
+  }, [activeTab, hasSocial]);
   // The persisted curiosity node (authenticated only). Drives the Share snapshot.
   const [savedNode, setSavedNode] = useState<SavedNodeRef | null>(null);
 
@@ -485,6 +494,7 @@ export default function FastSearchResults() {
         timeAgo={timeAgo}
         activeTab={activeTab}
         onTabChange={setActiveTab}
+        showSocial={hasSocial}
         rightSlot={
           <button
             type="button"
@@ -733,6 +743,11 @@ export default function FastSearchResults() {
         {/* Images Tab */}
         {activeTab === 'images' && images.length > 0 && (
           <ImagesGrid images={images} />
+        )}
+
+        {/* Social Tab — the same grid as the Social page */}
+        {activeTab === 'social' && hasSocial && (
+          <SocialResultsGrid results={social.results} loading={social.loading} />
         )}
 
         {/* Videos Tab */}
